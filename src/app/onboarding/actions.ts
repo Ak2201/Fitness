@@ -1,0 +1,66 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth/session";
+import { buildPlan } from "@/lib/nutrition";
+import { resolveToday, toBodyMetricUpsert, toPlanInput, toPlanInsert, toProfileUpdate } from "@/lib/plans/mapping";
+import { makeOnboardingSchema } from "@/lib/validation/onboarding";
+
+export interface CreatePlanResult {
+  error: string;
+  fieldErrors?: Record<string, string>;
+}
+
+/**
+ * Validates onboarding answers, recomputes the plan on the server (client numbers are never trusted),
+ * saves profile + today's weigh-in + a new plan version, then redirects to the review page.
+ * Errors never include the user's health values.
+ */
+export async function createPlan(values: unknown, clientToday?: string): Promise<CreatePlanResult> {
+  const { supabase, userId } = await requireUser();
+  const today = resolveToday(typeof clientToday === "string" ? clientToday : undefined);
+
+  const parsed = makeOnboardingSchema(today).safeParse(values);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "form");
+      fieldErrors[key] ??= issue.message;
+    }
+    return { error: "Some answers need another look.", fieldErrors };
+  }
+  const v = parsed.data;
+  const numbers = buildPlan(toPlanInput(v), today);
+
+  const profile = await supabase.from("profiles").update(toProfileUpdate(v)).eq("id", userId);
+  if (profile.error) return failure("profile", profile.error.code);
+
+  const metric = await supabase
+    .from("body_metrics")
+    .upsert(toBodyMetricUpsert(v, userId, today), { onConflict: "user_id,measured_on" });
+  if (metric.error) return failure("body_metrics", metric.error.code);
+
+  const latest = await supabase
+    .from("plans")
+    .select("version")
+    .eq("user_id", userId)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (latest.error) return failure("plans.select", latest.error.code);
+
+  const inserted = await supabase
+    .from("plans")
+    .insert(toPlanInsert(v, numbers, userId, (latest.data?.version ?? 0) + 1))
+    .select("id")
+    .single();
+  if (inserted.error) return failure("plans.insert", inserted.error.code);
+
+  redirect(`/plan/${inserted.data.id}`);
+}
+
+function failure(step: string, code: string | undefined): CreatePlanResult {
+  // Log only the step and DB error code — never user values.
+  console.error(`[createPlan] ${step} failed`, code ?? "unknown");
+  return { error: "We couldn't save your plan. Please try again." };
+}

@@ -3,8 +3,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CalendarDays, CircleAlert, Dumbbell, Footprints, RefreshCw } from "lucide-react";
-import { ComingSoon } from "@/components/ComingSoon";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { CardioPlanCard } from "@/components/training/CardioPlanCard";
+import { DayTypeTargets } from "@/components/training/DayTypeTargets";
+import { GenerateScheduleForm } from "@/components/training/GenerateScheduleForm";
+import { WeekList } from "@/components/training/WeekList";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -21,6 +24,8 @@ import {
   type SafetyFlag,
 } from "@/lib/nutrition";
 import { getProfile } from "@/lib/plans/queries";
+import { sessionMinutes, SPLIT_LABELS, toWeekDays, type SplitId } from "@/lib/training";
+import { getProgramForPlan } from "@/lib/training/queries";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Your plan" };
@@ -45,11 +50,23 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
 
   const { supabase, userId } = await requireUser();
   // RLS guarantees users can only read their own plans.
-  const [{ data: plan }, profile] = await Promise.all([
+  const [{ data: plan }, profile, loaded] = await Promise.all([
     supabase.from("plans").select("*").eq("id", planId).maybeSingle(),
     getProfile(supabase, userId),
+    getProgramForPlan(supabase, planId),
   ]);
   if (!plan) notFound();
+
+  const week = loaded
+    ? toWeekDays(
+        loaded.sessions.map((s) => ({
+          ...s,
+          exerciseCount: s.exercises.length,
+          minutes: sessionMinutes(s.exercises),
+        })),
+        loaded.program.cardio_plan,
+      )
+    : null;
 
   const goal = plan.goal as Goal;
   const activity = (profile?.activity_level ?? null) as ActivityLevel | null;
@@ -204,12 +221,46 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
         </CardContent>
       </Card>
 
-      <ComingSoon
-        icon={CalendarDays}
-        title="Weekly workout schedule"
-        phase={2}
-        description="Your split, exercises sized to your session length, training vs rest-day calories, and a cardio plan."
-      />
+      {/* Weekly schedule (Phase 2) */}
+      {loaded && week ? (
+        <>
+          <section className="grid gap-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Weekly schedule</h2>
+              <p className="text-sm text-muted-foreground">
+                {SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}
+              </p>
+            </div>
+            <WeekList days={week} />
+            <p className="text-sm text-muted-foreground">
+              Add weight when you hit the top of the rep range on every set. Every {loaded.program.deload_every_weeks}th
+              week is a lighter deload week.
+            </p>
+          </section>
+
+          {plan.training_day_calories !== null &&
+            plan.rest_day_calories !== null &&
+            plan.training_day_carb_g !== null &&
+            plan.rest_day_carb_g !== null && (
+              <section className="grid gap-3">
+                <h2 className="text-lg font-semibold">Training vs rest days</h2>
+                <DayTypeTargets
+                  training={{ calories: plan.training_day_calories, carbG: plan.training_day_carb_g }}
+                  rest={{ calories: plan.rest_day_calories, carbG: plan.rest_day_carb_g }}
+                  proteinG={plan.protein_g}
+                  fatG={plan.fat_g}
+                />
+              </section>
+            )}
+
+          <section className="grid gap-3">
+            <h2 className="text-lg font-semibold">Cardio plan</h2>
+            <CardioPlanCard plan={loaded.program.cardio_plan} />
+          </section>
+        </>
+      ) : (
+        <GenerateScheduleForm planId={plan.id} />
+      )}
 
       <p className="text-center text-sm text-muted-foreground">{DISCLAIMER}</p>
 

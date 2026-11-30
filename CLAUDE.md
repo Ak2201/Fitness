@@ -31,6 +31,9 @@ Single user first, but always multi-user safe (auth + RLS).
 - Safety: flag unsafe targets (below minimum calories, aggressive rate, under 18); never silently clamp.
   Show "This is not medical advice." wherever a plan or recommendation is displayed.
 
+- Exercise library: edit `src/data/exercises.json`, then `npm run db:seed-exercises`. Once the seed migration has
+  been deployed, write the regenerated SQL to a NEW migration file instead of editing the old one.
+
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
   Every new user table gets a cross-user isolation test in `tests/integration`.

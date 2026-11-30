@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Activity, ChevronRight, CircleAlert, Dumbbell, Scale, Utensils } from "lucide-react";
+import { Activity, ChevronRight, CircleAlert, Scale, Utensils } from "lucide-react";
 import { ComingSoon } from "@/components/ComingSoon";
 import { PageSkeleton } from "@/components/PageSkeleton";
-import { CalorieRing } from "@/components/today/CalorieRing";
-import { MacroBar } from "@/components/today/MacroBar";
+import { TodayOverview } from "@/components/today/TodayOverview";
 import { TodayDate } from "@/components/today/TodayDate";
-import { Card, CardContent } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
+import { sessionMinutes, toWeekDays } from "@/lib/training";
+import { getProgramForPlan } from "@/lib/training/queries";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -30,6 +30,23 @@ async function TodayContent() {
     getLatestWeight(supabase, userId),
   ]);
   if (!plan) redirect("/onboarding");
+  const loaded = await getProgramForPlan(supabase, plan.id);
+  const week = loaded
+    ? toWeekDays(
+        loaded.sessions.map((s) => ({ ...s, exerciseCount: s.exercises.length, minutes: sessionMinutes(s.exercises) })),
+        loaded.program.cardio_plan,
+      )
+    : null;
+  const dayTypes =
+    plan.training_day_calories !== null &&
+    plan.rest_day_calories !== null &&
+    plan.training_day_carb_g !== null &&
+    plan.rest_day_carb_g !== null
+      ? {
+          training: { calories: plan.training_day_calories, carbG: plan.training_day_carb_g },
+          rest: { calories: plan.rest_day_calories, carbG: plan.rest_day_carb_g },
+        }
+      : null;
 
   // Food logging arrives in Phase 3; until then intake is zero.
   const eaten = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
@@ -45,21 +62,12 @@ async function TodayContent() {
         </h1>
       </header>
 
-      <Card>
-        <CardContent className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
-          <div className="grid justify-items-center gap-2">
-            <CalorieRing eaten={eaten.kcal} target={plan.calorie_target} />
-            <p className="text-sm tabular-nums text-muted-foreground">
-              {eaten.kcal.toLocaleString("en-US")} / {plan.calorie_target.toLocaleString("en-US")} kcal eaten
-            </p>
-          </div>
-          <div className="grid gap-4">
-            <MacroBar label="Protein" value={eaten.protein} target={plan.protein_g} color="bg-sky-500" />
-            <MacroBar label="Carbs" value={eaten.carbs} target={plan.carb_g} color="bg-emerald-500" />
-            <MacroBar label="Fat" value={eaten.fat} target={plan.fat_g} color="bg-amber-500" />
-          </div>
-        </CardContent>
-      </Card>
+      <TodayOverview
+        base={{ calories: plan.calorie_target, proteinG: plan.protein_g, fatG: plan.fat_g, carbG: plan.carb_g }}
+        dayTypes={dayTypes}
+        week={week}
+        eaten={eaten}
+      />
 
       {plan.safety_flags.length > 0 && (
         <Link
@@ -92,13 +100,6 @@ async function TodayContent() {
           </p>
         </div>
       </div>
-
-      <ComingSoon
-        icon={Dumbbell}
-        title="Today's workout"
-        phase={2}
-        description="Which session is on today (for example Upper A, 7 exercises), with a Start button that pre-fills your sets."
-      />
       <ComingSoon
         icon={Utensils}
         title="Meals"

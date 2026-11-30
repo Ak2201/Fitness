@@ -7,3 +7,5 @@ export * from "./progression";
 export * from "./cardio";
 export * from "./selectExercises";
 export * from "./buildProgram";
+export * from "./week";
+export * from "./format";

@@ -34,7 +34,7 @@ async function MoreContent() {
         <Row href="/onboarding" icon={RefreshCw} label={plan ? "Update my plan" : "Set up my plan"} />
         <Row icon={HeartPulse} label="Activity & Apple Health" phase={5} />
         <Row icon={Bot} label="Coach" phase={6} />
-        <Row icon={User} label="Profile" phase={2} />
+        <Row icon={User} label="Profile" phase={4} />
       </ul>
 
       <form action={logOut}>

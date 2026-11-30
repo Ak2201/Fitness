@@ -10,3 +10,4 @@ export { targetWeightFromBodyFat } from "./targets";
 export { buildPlan, type PlanInput, type PlanNumbers } from "./buildPlan";
 export { SAFETY_FLAG_MESSAGES } from "./flags";
 export { addDays, formatISODate, parseISODate } from "./dates";
+export { splitByDayType, type DayTarget, type DayTypeSplit } from "./dayTypes";

@@ -1,0 +1,41 @@
+@AGENTS.md
+
+# Fitness app — project rules
+
+Personal fitness web app: workout planning/logging, food & calorie tracking, activity/Apple Health data.
+Single user first, but always multi-user safe (auth + RLS).
+
+## Stack
+- Next.js 16 (App Router, TypeScript, `src/`), Tailwind v4, shadcn/ui (base-ui primitives)
+  - Next 16: `middleware` is now `src/proxy.ts`; `params`/`searchParams`/`cookies()` are async.
+  - Check `node_modules/next/dist/docs/` before using an unfamiliar Next API.
+- Supabase (Postgres + RLS + email auth), local dev via `supabase start` (needs Docker)
+- zod for validation, react-hook-form for forms
+- Vitest (unit: `npm test`; DB integration: `npm run test:db`), Playwright smoke test from Phase 4
+- Deploy: Vercel, source on GitHub. AI (Anthropic API) only behind server routes.
+
+## Working method (every phase)
+- Plan first (files, migration, tests, open questions) and wait for approval.
+- At most 3 clarifying questions at a time; state sensible defaults and continue.
+- Small steps; run `npm test` and `npm run lint` after each; commit on branch `phase-N-<name>`.
+- A phase is done only when `npm test`, `npm run lint`, `npm run build` all pass.
+- End of phase: list done / unresolved / what the user must check manually. Stop for approval.
+
+## Code rules
+- Business logic (nutrition math, plan building, progression, regression) lives in pure functions
+  under `src/lib/**` with unit tests written first. UI and server actions call into them.
+- Server actions recompute derived numbers; never trust numbers sent from the client.
+- Validate every form and route input with zod (shared schemas in `src/lib/validation`).
+- Store values-at-time-of-logging in log rows so later data changes never rewrite history.
+- Safety: flag unsafe targets (below minimum calories, aggressive rate, under 18); never silently clamp.
+  Show "This is not medical advice." wherever a plan or recommendation is displayed.
+
+## Security & privacy
+- RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
+  Every new user table gets a cross-user isolation test in `tests/integration`.
+- No health data in logs, error messages, or analytics.
+- `.env.local` never committed; keep `.env.example` updated with placeholder names.
+- Service-role key is for integration tests only — never imported by app code.
+
+## Environment notes
+- Node is 20.11 → Vitest pinned to v3 / Vite 6 (Vitest 5 needs Node ≥ 20.19). Upgrade Node to 22 LTS to unpin.

@@ -1,12 +1,13 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import tsconfigPaths from "vite-tsconfig-paths";
 
 // Integration tests that need a running local Supabase (`supabase start`).
 export default defineConfig({
-  plugins: [tsconfigPaths()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
     environment: "node",
     include: ["tests/integration/**/*.test.ts"],
     testTimeout: 20000,
+    fileParallelism: false,
   },
 });

@@ -12,7 +12,8 @@ Single user first, but always multi-user safe (auth + RLS).
 - Supabase (Postgres + RLS + email auth): hosted free dev project (no Docker). Migrations via `npm run db:push`,
   auth settings via `supabase config push`, types via `npm run db:types`.
 - zod for validation, react-hook-form for forms
-- Vitest (unit: `npm test`; DB integration: `npm run test:db`), Playwright smoke test from Phase 4
+- Vitest (`npm test`: unit, jsdom components, PGlite migrations/RLS; `npm run test:db`: hosted RLS check),
+  Playwright smoke (`npm run test:e2e`, needs the hosted project in .env.local)
 - Deploy: Vercel, source on GitHub. AI (Anthropic API) only behind server routes.
 
 ## Working method (every phase)
@@ -33,6 +34,9 @@ Single user first, but always multi-user safe (auth + RLS).
 
 - Exercise library: edit `src/data/exercises.json`, then `npm run db:seed-exercises`. Once the seed migration has
   been deployed, write the regenerated SQL to a NEW migration file instead of editing the old one.
+
+- Charts: Recharts client components using the validated `--viz-series-*` tokens in globals.css; always a legend
+  for 2+ series, a tooltip, and a "Show as table" view.
 
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.

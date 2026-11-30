@@ -18,8 +18,9 @@ Hosted Supabase's built-in email sender is rate-limited (a few emails per hour),
 ## Scripts
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests (nutrition math, validation, helpers) |
+| `npm test` | Unit, component and embedded-Postgres (PGlite) migration/RLS tests |
 | `npm run test:db` | RLS isolation tests against the project in `.env.local` (creates and deletes two throwaway users) |
+| `npm run test:e2e` | Playwright smoke test (sign up → onboarding → log a set) against the project in `.env.local`; skips if unset. Set `E2E_BASE_URL` to reuse a running dev server |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
 | `npm run db:push` | Apply new migrations to the linked project |
@@ -30,6 +31,7 @@ Hosted Supabase's built-in email sender is rate-limited (a few emails per hour),
 - `src/lib/nutrition/`: pure, unit-tested calculation functions (BMR, TDEE, targets, macros, timeline, safety flags)
 - `src/lib/training/`: pure, unit-tested program generator (split, session size, exercise selection, schedule, progression, cardio)
 - `src/lib/food/`: food search converters (USDA, Open Food Facts), nutrition math, recent foods; `/api/foods/*` routes
+- `src/lib/workouts/`, `src/lib/progress/`: e1RM, weight suggestions, workout summary, 7-day average and trend
 - `src/data/exercises.json`: the exercise library (source of truth; seeded into the `exercises` table)
 - `src/lib/validation/`: zod schemas shared by forms and server actions
 - `src/app/(auth)`: sign up / log in · `src/app/onboarding`: plan wizard · `src/app/(app)`: signed-in app (Today, Food, Workout, Progress, More, Plan)

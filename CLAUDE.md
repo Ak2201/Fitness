@@ -38,6 +38,10 @@ Single user first, but always multi-user safe (auth + RLS).
 - Charts: Recharts client components using the validated `--viz-series-*` tokens in globals.css; always a legend
   for 2+ series, a tooltip, and a "Show as table" view.
 
+- Apple Health import runs entirely in the browser (Web Worker + fflate streaming unzip); only daily
+  totals, workouts and weigh-ins are sent to the server in batches of at most 500. Never upload the raw file.
+- Calorie balance: with Apple active energy, don't add imported workouts or gym sessions again.
+
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
   Every new user table gets a cross-user isolation test in `tests/integration`.

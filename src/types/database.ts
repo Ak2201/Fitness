@@ -198,6 +198,88 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["program_exercises"]["Insert"]>;
         Relationships: [];
       };
+      custom_foods: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          serving_label: string;
+          grams_per_serving: number | null;
+          kcal: number;
+          protein_g: number;
+          carbs_g: number;
+          fat_g: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          name: string;
+          serving_label: string;
+          grams_per_serving?: number | null;
+          kcal: number;
+          protein_g: number;
+          carbs_g: number;
+          fat_g: number;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["custom_foods"]["Insert"]>;
+        Relationships: [];
+      };
+      food_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          logged_on: string;
+          meal: string;
+          name: string;
+          brand: string | null;
+          note: string | null;
+          source: string;
+          source_id: string | null;
+          source_url: string | null;
+          quantity: number;
+          unit: string;
+          grams_per_unit: number | null;
+          unit_kcal: number;
+          unit_protein: number;
+          unit_carbs: number;
+          unit_fat: number;
+          calories: number;
+          protein_g: number;
+          carbs_g: number;
+          fat_g: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          logged_on: string;
+          meal: string;
+          name: string;
+          brand?: string | null;
+          note?: string | null;
+          source: string;
+          source_id?: string | null;
+          source_url?: string | null;
+          quantity: number;
+          unit: string;
+          grams_per_unit?: number | null;
+          unit_kcal: number;
+          unit_protein: number;
+          unit_carbs: number;
+          unit_fat: number;
+          calories: number;
+          protein_g: number;
+          carbs_g: number;
+          fat_g: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["food_logs"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {

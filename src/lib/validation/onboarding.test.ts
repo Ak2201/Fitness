@@ -129,3 +129,12 @@ describe("goalIssues", () => {
     expect(paths).toEqual(["timelineWeeks", "targetWeightKg"]);
   });
 });
+
+describe("unrealistic rate", () => {
+  it("rejects more than 2 kg/week", () => {
+    expect(issuesFor({ ...valid, targetWeightKg: 60, timelineWeeks: 8 })).toContain("timelineWeeks"); // 2.5/wk
+  });
+  it("allows exactly 2 kg/week (flagged later, not rejected)", () => {
+    expect(issuesFor({ ...valid, targetWeightKg: 64, timelineWeeks: 8 })).toEqual([]);
+  });
+});

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ageFromDob, parseISODate, targetWeightFromBodyFat } from "@/lib/nutrition";
 
+
 export const SEXES = ["male", "female"] as const;
 export const ACTIVITY_LEVELS = ["sedentary", "light", "moderate", "very_active"] as const;
 export const GOALS = ["lose", "maintain", "gain"] as const;
@@ -19,6 +20,14 @@ export const CARDIO_TYPES = [
 ] as const;
 
 export const MIN_AGE = 13;
+/** Rates above this are rejected outright (aggressive-but-possible rates are only flagged). */
+export const MAX_WEEKLY_RATE_KG = 2;
+
+function rateTooHigh(weightKg: number, targetKg: number, weeks: number | undefined): boolean {
+  return weeks !== undefined && weeks > 0 && Math.abs(weightKg - targetKg) / weeks > MAX_WEEKLY_RATE_KG;
+}
+
+const RATE_MSG = `That's more than ${MAX_WEEKLY_RATE_KG} kg per week. Choose a longer timeline.`;
 export const MAX_AGE = 100;
 
 const num = (min: number, max: number, label: string) =>
@@ -74,6 +83,8 @@ export function goalIssues(v: GoalFields): FieldIssue[] {
       issues.push({ path: "targetWeightKg", message: "Enter a target weight" });
     } else if (wantsLower ? v.targetWeightKg >= v.weightKg : v.targetWeightKg <= v.weightKg) {
       issues.push({ path: "targetWeightKg", message: `Target ${directionMsg} weight` });
+    } else if (rateTooHigh(v.weightKg, v.targetWeightKg, v.timelineWeeks)) {
+      issues.push({ path: "timelineWeeks", message: RATE_MSG });
     }
     return issues;
   }
@@ -87,6 +98,8 @@ export function goalIssues(v: GoalFields): FieldIssue[] {
     const implied = targetWeightFromBodyFat(v.weightKg, v.bodyFatPct, v.targetBodyFatPct);
     if (wantsLower ? implied >= v.weightKg : implied <= v.weightKg) {
       issues.push({ path: "targetBodyFatPct", message: `Target ${directionMsg} body fat` });
+    } else if (rateTooHigh(v.weightKg, implied, v.timelineWeeks)) {
+      issues.push({ path: "timelineWeeks", message: RATE_MSG });
     }
   }
   return issues;

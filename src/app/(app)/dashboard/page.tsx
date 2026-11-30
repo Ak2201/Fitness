@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Activity, ChevronRight, CircleAlert, Scale, Utensils } from "lucide-react";
-import { ComingSoon } from "@/components/ComingSoon";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { TodayOverview } from "@/components/today/TodayOverview";
 import { TodayDate } from "@/components/today/TodayDate";
@@ -12,6 +11,8 @@ import { getLogsForDate } from "@/lib/food/queries";
 import { MEAL_LABELS, MEALS, sumMacros } from "@/lib/food/nutrition";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
 import { rollingAverage } from "@/lib/progress/weight";
+import { dayBalance } from "@/lib/activity/balance";
+import { getBalanceInputs } from "@/lib/activity/queries";
 import { getUserToday } from "@/lib/time/server";
 import { OpenWorkoutBanner } from "@/components/workout/OpenWorkoutBanner";
 import { getOpenWorkout } from "@/lib/workouts/queries";
@@ -59,6 +60,13 @@ async function TodayContent() {
     getOpenWorkout(supabase),
     supabase.from("body_metrics").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(14),
   ]);
+  const todayIso = await getUserToday();
+  const latestKg = weight ? Number(weight.weight_kg) : Number(plan.start_weight_kg);
+  const [todayInputs] = await getBalanceInputs(supabase, [todayIso]);
+  const todayBalance = dayBalance(todayInputs, { bmr: plan.bmr, tdee: plan.tdee, calorieTarget: plan.calorie_target, weightKg: latestKg });
+  const activityKcal = Math.round(
+    (todayInputs.appleActiveKcal ?? 0) + todayInputs.manualKcal + (todayInputs.appleActiveKcal === null ? todayInputs.importedWorkoutKcal : 0),
+  );
   const weekAvg = rollingAverage((recentWeights ?? []).map((w) => ({ date: w.measured_on, weightKg: Number(w.weight_kg) }))).at(-1);
   const eaten = sumMacros(
     todayLogs.map((l) => ({ kcal: Number(l.calories), protein: Number(l.protein_g), carbs: Number(l.carbs_g), fat: Number(l.fat_g) })),
@@ -132,12 +140,19 @@ async function TodayContent() {
           {weekAvg && <p className="text-xs text-muted-foreground tabular-nums">7-day avg {weekAvg.avgKg} kg</p>}
         </Link>
       </div>
-      <ComingSoon
-        icon={Activity}
-        title="Activity"
-        phase={5}
-        description="Cardio such as badminton, plus Apple Health imports, counted as calories burned."
-      />
+      <Link href="/activity" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">
+        <Activity className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="font-medium">
+            Activity {activityKcal > 0 ? <span className="tabular-nums">· {activityKcal} kcal</span> : <span className="font-normal text-muted-foreground">· add cardio or import Apple Health</span>}
+          </p>
+          <p className="text-muted-foreground tabular-nums">
+            Burned ≈ {todayBalance.burned.toLocaleString("en-US")} kcal{todayBalance.basis === "estimate" ? " (estimate)" : ""}
+            {todayBalance.balance !== null && ` · balance ${todayBalance.balance > 0 ? "+" : todayBalance.balance < 0 ? "−" : ""}${Math.abs(todayBalance.balance)} so far`}
+          </p>
+        </div>
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </Link>
     </div>
   );
 }

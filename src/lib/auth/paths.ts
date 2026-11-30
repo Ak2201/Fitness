@@ -1,4 +1,4 @@
-const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/plan", "/food", "/workout", "/progress", "/more"];
+const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/plan", "/food", "/workout", "/progress", "/more", "/activity"];
 const AUTH_PAGES = ["/login", "/signup"];
 
 const matches = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);

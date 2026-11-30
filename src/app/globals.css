@@ -72,6 +72,9 @@
   --viz-series-2: #eb6834;
   --viz-series-3: #1baf7a;
   --viz-grid: #e4e3df;
+  /* Diverging pair (deficit ↔ surplus) */
+  --viz-negative: #2a78d6;
+  --viz-positive: #e34948;
   --viz-axis: #6b6a66;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -113,6 +116,8 @@
   --viz-series-2: #d95926;
   --viz-series-3: #199e70;
   --viz-grid: #2e2e2c;
+  --viz-negative: #3987e5;
+  --viz-positive: #e66767;
   --viz-axis: #a3a29b;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);

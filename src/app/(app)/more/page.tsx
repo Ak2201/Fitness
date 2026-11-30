@@ -32,7 +32,7 @@ async function MoreContent() {
       <ul className="divide-y overflow-hidden rounded-xl border bg-card">
         {plan && <Row href={`/plan/${plan.id}`} icon={ClipboardList} label="My plan" detail={`v${plan.version}`} />}
         <Row href="/onboarding" icon={RefreshCw} label={plan ? "Update my plan" : "Set up my plan"} />
-        <Row icon={HeartPulse} label="Activity & Apple Health" phase={5} />
+        <Row href="/activity" icon={HeartPulse} label="Activity & Apple Health" />
         <Row icon={Bot} label="Coach" phase={6} />
         <Row icon={User} label="Profile" phase={4} />
       </ul>

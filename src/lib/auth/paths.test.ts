@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isAuthPage, isProtectedPath, safeNextPath } from "./paths";
 
 describe("isProtectedPath", () => {
-  it.each(["/dashboard", "/onboarding", "/plan/abc", "/dashboard/x", "/food", "/workout", "/progress", "/more"])("%s is protected", (p) => {
+  it.each(["/dashboard", "/onboarding", "/plan/abc", "/dashboard/x", "/food", "/workout", "/progress", "/more", "/activity", "/activity/import"])("%s is protected", (p) => {
     expect(isProtectedPath(p)).toBe(true);
   });
   it.each(["/", "/login", "/signup", "/auth/confirm", "/dashboards", "/planner"])("%s is public", (p) => {

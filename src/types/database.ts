@@ -41,6 +41,7 @@ export type Database = {
           weight_kg: number;
           body_fat_pct: number | null;
           created_at: string;
+          source: string;
         };
         Insert: {
           id?: string;
@@ -49,6 +50,7 @@ export type Database = {
           weight_kg: number;
           body_fat_pct?: number | null;
           created_at?: string;
+          source?: string;
         };
         Update: Partial<Database["public"]["Tables"]["body_metrics"]["Insert"]>;
         Relationships: [];
@@ -342,6 +344,60 @@ export type Database = {
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["workout_sets"]["Insert"]>;
+        Relationships: [];
+      };
+      activity_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          performed_on: string;
+          started_at: string | null;
+          type: string;
+          name: string | null;
+          duration_min: number;
+          intensity: string | null;
+          calories: number;
+          calories_estimated: boolean;
+          met: number | null;
+          source: string;
+          external_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          performed_on: string;
+          started_at?: string | null;
+          type: string;
+          name?: string | null;
+          duration_min: number;
+          intensity?: string | null;
+          calories: number;
+          calories_estimated?: boolean;
+          met?: number | null;
+          source?: string;
+          external_id?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["activity_logs"]["Insert"]>;
+        Relationships: [];
+      };
+      daily_energy: {
+        Row: {
+          user_id: string;
+          logged_on: string;
+          source: string;
+          active_kcal: number;
+          updated_at: string;
+        };
+        Insert: {
+          user_id?: string;
+          logged_on: string;
+          source?: string;
+          active_kcal: number;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["daily_energy"]["Insert"]>;
         Relationships: [];
       };
     };

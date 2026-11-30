@@ -33,6 +33,7 @@ Hosted Supabase's built-in email sender is rate-limited (a few emails per hour),
 - `src/lib/food/`: food search converters (USDA, Open Food Facts), nutrition math, recent foods; `/api/foods/*` routes
 - `src/lib/workouts/`, `src/lib/progress/`: e1RM, weight suggestions, workout summary, 7-day average and trend
 - `src/lib/activity/`: MET estimates (2024 Compendium), Apple Health export reader (streaming, runs in `src/workers/`), daily calorie balance
+- `src/lib/ai/`, `src/lib/adaptive/`: AI features (typed food logging, coach, weekly calorie check). Claude is called only from server routes/actions; decisions and nutrition numbers come from code, not the model
 - `src/data/exercises.json`: the exercise library (source of truth; seeded into the `exercises` table)
 - `src/lib/validation/`: zod schemas shared by forms and server actions
 - `src/app/(auth)`: sign up / log in · `src/app/onboarding`: plan wizard · `src/app/(app)`: signed-in app (Today, Food, Workout, Progress, More, Plan)

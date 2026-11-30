@@ -42,6 +42,11 @@ Single user first, but always multi-user safe (auth + RLS).
   totals, workouts and weigh-ins are sent to the server in batches of at most 500. Never upload the raw file.
 - Calorie balance: with Apple active energy, don't add imported workouts or gym sessions again.
 
+- AI: model `claude-opus-5-5` (src/lib/ai/config.ts) with server-side refusal fallback; only server code imports
+  src/lib/ai/client.ts. The model never supplies nutrition numbers or calorie decisions: it parses text, explains
+  numbers decided in code, or coaches from a delimited <user_data> block. Every AI route: auth, zod, ai_quota_take,
+  token usage recorded, logs without prompt/response text. Tests fake the Anthropic client (no real API calls).
+
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
   Every new user table gets a cross-user isolation test in `tests/integration`.

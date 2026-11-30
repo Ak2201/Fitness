@@ -1,0 +1,43 @@
+{
+ "hits": [
+  {
+   "code": "8901058892819",
+   "brands": [
+    "maggi"
+   ],
+   "nutriments": {
+    "energy-kcal_100g": 388.57142857143,
+    "fat_100g": 13.571428571429,
+    "saturated-fat_100g": 8.1428571428571,
+    "carbohydrates_100g": 59.571428571429,
+    "sugars_100g": 1.8571428571428998,
+    "proteins_100g": 8.1428571428571,
+    "fiber_100g": 2.0,
+    "salt_100g": 2.5707142857142,
+    "sodium_100g": 1.02828571428568
+   },
+   "product_name": "Maggi Noodles",
+   "_score": 15.951934
+  },
+  {
+   "code": "8901058022193",
+   "brands": [
+    "xx:maggi"
+   ],
+   "quantity": "70g",
+   "serving_quantity": 70.0,
+   "serving_size": "70g",
+   "product_name": "Maggi Noodles",
+   "_score": 15.951934
+  },
+  {
+   "code": "77782717",
+   "brands": [
+    "xx:maggi"
+   ],
+   "product_name": "Maggi noodles",
+   "_score": 15.891146
+  }
+ ],
+ "count": 94
+}

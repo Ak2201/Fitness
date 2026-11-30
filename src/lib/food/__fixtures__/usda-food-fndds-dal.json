@@ -1,0 +1,69 @@
+{
+ "fdcId": 2707427,
+ "description": "Dal",
+ "dataType": "Survey (FNDDS)",
+ "foodNutrients": [
+  {
+   "nutrient": {
+    "id": 1003,
+    "name": "Protein",
+    "unitName": "g"
+   },
+   "amount": 8.6
+  },
+  {
+   "nutrient": {
+    "id": 1004,
+    "name": "Total lipid (fat)",
+    "unitName": "g"
+   },
+   "amount": 4.31
+  },
+  {
+   "nutrient": {
+    "id": 1005,
+    "name": "Carbohydrate, by difference",
+    "unitName": "g"
+   },
+   "amount": 19.2
+  },
+  {
+   "nutrient": {
+    "id": 1008,
+    "name": "Energy",
+    "unitName": "kcal"
+   },
+   "amount": 145
+  },
+  {
+   "nutrient": {
+    "id": 1079,
+    "name": "Fiber, total dietary",
+    "unitName": "g"
+   },
+   "amount": 7.5
+  }
+ ],
+ "foodPortions": [
+  {
+   "modifier": "10205",
+   "portionDescription": "1 cup",
+   "measureUnit": {
+    "id": 9999,
+    "name": "undetermined",
+    "abbreviation": "undetermined"
+   },
+   "gramWeight": 240
+  },
+  {
+   "modifier": "90000",
+   "portionDescription": "Quantity not specified",
+   "measureUnit": {
+    "id": 9999,
+    "name": "undetermined",
+    "abbreviation": "undetermined"
+   },
+   "gramWeight": 240
+  }
+ ]
+}

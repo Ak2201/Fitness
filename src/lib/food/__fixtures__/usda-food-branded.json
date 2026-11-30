@@ -1,0 +1,91 @@
+{
+ "fdcId": 2012128,
+ "description": "BANANA",
+ "dataType": "Branded",
+ "brandOwner": "Wonder Natural Foods Corp",
+ "brandName": "BETTER'N PEANUT BUTTER",
+ "servingSize": 32.0,
+ "servingSizeUnit": "g",
+ "householdServingFullText": "2 Tbsp",
+ "labelNutrients": {
+  "fat": {
+   "value": 2.0
+  },
+  "saturatedFat": {
+   "value": 0.0
+  },
+  "transFat": {
+   "value": 0.0
+  },
+  "cholesterol": {
+   "value": 0.0
+  },
+  "sodium": {
+   "value": 190
+  },
+  "carbohydrates": {
+   "value": 13.0
+  },
+  "fiber": {
+   "value": 1.98
+  },
+  "sugars": {
+   "value": 2.0
+  },
+  "protein": {
+   "value": 4.0
+  },
+  "calcium": {
+   "value": 40.0
+  },
+  "iron": {
+   "value": 0.358
+  },
+  "calories": {
+   "value": 99.8
+  }
+ },
+ "foodNutrients": [
+  {
+   "nutrient": {
+    "id": 1003,
+    "name": "Protein",
+    "unitName": "g"
+   },
+   "amount": 12.5
+  },
+  {
+   "nutrient": {
+    "id": 1008,
+    "name": "Energy",
+    "unitName": "kcal"
+   },
+   "amount": 312.0
+  },
+  {
+   "nutrient": {
+    "id": 1005,
+    "name": "Carbohydrate, by difference",
+    "unitName": "g"
+   },
+   "amount": 40.62
+  },
+  {
+   "nutrient": {
+    "id": 1079,
+    "name": "Fiber, total dietary",
+    "unitName": "g"
+   },
+   "amount": 6.2
+  },
+  {
+   "nutrient": {
+    "id": 1004,
+    "name": "Total lipid (fat)",
+    "unitName": "g"
+   },
+   "amount": 6.25
+  }
+ ],
+ "foodPortions": []
+}

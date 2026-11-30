@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BookOpen, ChevronRight, Dumbbell } from "lucide-react";
-import { ComingSoon } from "@/components/ComingSoon";
+import { BookOpen, ChevronRight } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { CardioPlanCard } from "@/components/training/CardioPlanCard";
 import { GenerateScheduleForm } from "@/components/training/GenerateScheduleForm";
@@ -12,6 +11,8 @@ import { requireUser } from "@/lib/auth/session";
 import { getLatestPlan } from "@/lib/plans/queries";
 import { sessionMinutes, SPLIT_LABELS, toWeekDays, type SplitId } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
+import { OpenWorkoutBanner } from "@/components/workout/OpenWorkoutBanner";
+import { getOpenWorkout, getRecentWorkouts } from "@/lib/workouts/queries";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Workout" };
@@ -43,7 +44,11 @@ async function WorkoutContent() {
     );
   }
 
-  const loaded = await getProgramForPlan(supabase, plan.id);
+  const [loaded, open, recent] = await Promise.all([
+    getProgramForPlan(supabase, plan.id),
+    getOpenWorkout(supabase),
+    getRecentWorkouts(supabase, 8),
+  ]);
   if (!loaded) return <GenerateScheduleForm planId={plan.id} />;
 
   const week = toWeekDays(
@@ -53,6 +58,7 @@ async function WorkoutContent() {
 
   return (
     <>
+      {open && <OpenWorkoutBanner workout={open} />}
       <section className="grid gap-3">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">This week</h2>
@@ -71,12 +77,26 @@ async function WorkoutContent() {
         <CardioPlanCard plan={loaded.program.cardio_plan} />
       </section>
 
-      <ComingSoon
-        icon={Dumbbell}
-        title="Live session logging"
-        phase={4}
-        description="Log weight, reps and RPE per set, with last session's numbers next to today's targets."
-      />
+      <section className="grid gap-3">
+        <h2 className="text-lg font-semibold">History</h2>
+        {recent.length ? (
+          <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+            {recent.map((w) => (
+              <li key={w.id}>
+                <Link href={`/workout/history/${w.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
+                  <span className="flex-1 font-medium">{w.name}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {new Date(`${w.performed_on}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">Finished workouts will show up here.</p>
+        )}
+      </section>
     </>
   );
 }

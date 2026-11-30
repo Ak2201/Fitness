@@ -9,6 +9,8 @@ import { requireUser } from "@/lib/auth/session";
 import { EXERCISES_BY_SLUG, formatRest, incrementFor, sessionMinutes } from "@/lib/training";
 import { DAY_NAMES } from "@/lib/training/schedule";
 import { getSession } from "@/lib/training/queries";
+import { StartWorkoutForm } from "@/components/workout/StartWorkoutForm";
+import { getOpenWorkout } from "@/lib/workouts/queries";
 
 export const metadata: Metadata = { title: "Session" };
 
@@ -32,7 +34,7 @@ async function SessionContent({ params }: { params: Promise<{ sessionId: string 
   const { sessionId } = await params;
   if (!UUID.test(sessionId)) notFound();
   const { supabase } = await requireUser();
-  const data = await getSession(supabase, sessionId); // RLS: own sessions only
+  const [data, open] = await Promise.all([getSession(supabase, sessionId), getOpenWorkout(supabase)]); // RLS: own rows only
   if (!data) notFound();
   const { session, exercises, program } = data;
 
@@ -61,6 +63,8 @@ async function SessionContent({ params }: { params: Promise<{ sessionId: string 
           including warm-up
         </p>
       </header>
+
+      <StartWorkoutForm sessionId={session.id} openWorkout={open ? { id: open.id, name: open.name } : null} />
 
       <ol className="grid gap-3">
         {exercises.map((e) => {

@@ -12,6 +12,8 @@ import { getLogsForDate } from "@/lib/food/queries";
 import { MEAL_LABELS, MEALS, sumMacros } from "@/lib/food/nutrition";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
 import { getUserToday } from "@/lib/time/server";
+import { OpenWorkoutBanner } from "@/components/workout/OpenWorkoutBanner";
+import { getOpenWorkout } from "@/lib/workouts/queries";
 import { sessionMinutes, toWeekDays } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
 
@@ -51,7 +53,7 @@ async function TodayContent() {
         }
       : null;
 
-  const todayLogs = await getLogsForDate(supabase, await getUserToday());
+  const [todayLogs, openWorkout] = await Promise.all([getLogsForDate(supabase, await getUserToday()), getOpenWorkout(supabase)]);
   const eaten = sumMacros(
     todayLogs.map((l) => ({ kcal: Number(l.calories), protein: Number(l.protein_g), carbs: Number(l.carbs_g), fat: Number(l.fat_g) })),
   );
@@ -70,6 +72,8 @@ async function TodayContent() {
           {profile?.display_name ? `Hi, ${profile.display_name}` : "Today"}
         </h1>
       </header>
+
+      {openWorkout && <OpenWorkoutBanner workout={openWorkout} />}
 
       <TodayOverview
         base={{ calories: plan.calorie_target, proteinG: plan.protein_g, fatG: plan.fat_g, carbG: plan.carb_g }}

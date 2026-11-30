@@ -1,0 +1,42 @@
+import { splitByDayType, type DayTypeSplit, type Goal, type Sex } from "@/lib/nutrition";
+import { liftingDays, type CardioType, type Level, type ProgramInput } from "@/lib/training";
+import { CARDIO_TYPES, EXPERIENCE_LEVELS, GOALS } from "@/lib/validation/onboarding";
+import type { Tables } from "@/types/database";
+
+/** Training vs rest-day targets for a plan; "training days" means lifting days (7 → 6 + recovery). */
+export function dayTypesFor(input: { calorieTarget: number; carbG: number; trainingDays: number; sex: Sex }): DayTypeSplit {
+  return splitByDayType({
+    calorieTarget: input.calorieTarget,
+    carbG: input.carbG,
+    liftingDays: liftingDays(input.trainingDays).length,
+    sex: input.sex,
+  });
+}
+
+export function dayTypeColumns(split: DayTypeSplit) {
+  return {
+    training_day_calories: split.training.calories,
+    rest_day_calories: split.rest.calories,
+    training_day_carb_g: split.training.carbG,
+    rest_day_carb_g: split.rest.carbG,
+  };
+}
+
+const isGoal = (v: string): v is Goal => (GOALS as readonly string[]).includes(v);
+const isLevel = (v: string | null | undefined): v is Level => !!v && (EXPERIENCE_LEVELS as readonly string[]).includes(v);
+const isCardio = (v: string): v is CardioType => (CARDIO_TYPES as readonly string[]).includes(v);
+
+/** Rebuilds the generator input from a stored plan (for plans created before Phase 2). */
+export function programInputFromPlan(
+  plan: Pick<Tables<"plans">, "training_days" | "minutes_per_session" | "goal" | "cardio_types">,
+  experience: string | null | undefined,
+): ProgramInput {
+  if (!isGoal(plan.goal)) throw new RangeError("plan has an unknown goal");
+  return {
+    trainingDays: plan.training_days,
+    minutesPerSession: plan.minutes_per_session,
+    goal: plan.goal,
+    experience: isLevel(experience) ? experience : "beginner",
+    cardioTypes: plan.cardio_types.filter(isCardio),
+  };
+}

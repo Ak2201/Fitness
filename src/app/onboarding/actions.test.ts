@@ -8,6 +8,11 @@ let responder: (op: Op) => { data: unknown; error: { code: string } | null };
 
 function fakeSupabase() {
   return {
+    rpc(name: string, args: unknown) {
+      const op: Op = { table: `rpc:${name}`, calls: [["rpc", [name, args]]] };
+      ops.push(op);
+      return Promise.resolve(responder(op));
+    },
     from(table: string) {
       const op: Op = { table, calls: [] };
       ops.push(op);
@@ -102,6 +107,31 @@ describe("createPlan", () => {
 
     const insert = call(opFor("plans", "insert"), "insert")?.[0];
     expect(insert).toMatchObject({ user_id: "user-1", version: 3, calorie_target: 2209, protein_g: 144 });
+  });
+
+  it("stores training/rest-day targets and creates the weekly program for the new plan", async () => {
+    await run(valid);
+    expect(call(opFor("plans", "insert"), "insert")?.[0]).toMatchObject({
+      training_day_calories: 2397,
+      rest_day_calories: 1957,
+      training_day_carb_g: 318,
+      rest_day_carb_g: 208,
+    });
+
+    const rpc = ops.find((o) => o.table === "rpc:create_program");
+    const [, args] = rpc!.calls[0][1] as [string, { p_plan_id: string; p_program: { split: string; sessions: { name: string }[] } }];
+    expect(args.p_plan_id).toBe("plan-123");
+    expect(args.p_program.split).toBe("upper_lower");
+    expect(args.p_program.sessions.map((s) => s.name)).toEqual(["Upper A", "Lower A", "Upper B", "Lower B"]);
+  });
+
+  it("still redirects to the plan if program creation fails (the page offers a retry)", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const base = responder;
+    responder = (op) => (op.table === "rpc:create_program" ? { data: null, error: { code: "P0001" } } : base(op));
+    const { redirectedTo } = await run(valid);
+    expect(redirectedTo).toBe("/plan/plan-123");
+    expect(JSON.stringify(spy.mock.calls)).toContain("P0001");
   });
 
   it("ignores numbers sent by the client and recomputes on the server", async () => {

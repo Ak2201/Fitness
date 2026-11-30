@@ -1,36 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FitPlan
 
-## Getting Started
+Personal fitness app: workout planning and logging, food and calorie tracking, activity and Apple Health data.
 
-First, run the development server:
+## Stack
+Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Supabase (Postgres, RLS, email auth) · zod · Vitest
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Local setup
+1. Install Docker Desktop (or OrbStack) and start it.
+2. `npm install`
+3. `supabase start`, then copy the URL, Publishable key and Secret key from `supabase status` into `.env.local` (see `.env.example`).
+4. `npm run dev` → http://localhost:3000
+5. Confirmation emails land in the local mail inbox shown by `supabase status` (Mailpit, usually http://127.0.0.1:54324).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
+| Command | What it does |
+|---|---|
+| `npm test` | Unit tests (nutrition math, validation, helpers) |
+| `npm run test:db` | RLS isolation tests against local Supabase (skips if it isn't running) |
+| `npm run lint` | ESLint |
+| `npm run build` | Production build |
+| `supabase db reset` | Re-apply migrations to the local DB |
+| `supabase gen types typescript --local > src/types/database.ts` | Regenerate DB types |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Layout
+- `src/lib/nutrition/`: pure, unit-tested calculation functions (BMR, TDEE, targets, macros, timeline, safety flags)
+- `src/lib/validation/`: zod schemas shared by forms and server actions
+- `src/app/(auth)`: sign up / log in · `src/app/onboarding`: plan wizard · `src/app/(app)`: signed-in app (Today, Food, Workout, Progress, More, Plan)
+- `supabase/migrations/`: schema + RLS policies
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This is not medical advice.

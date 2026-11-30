@@ -5,22 +5,25 @@ Personal fitness app: workout planning and logging, food and calorie tracking, a
 ## Stack
 Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Supabase (Postgres, RLS, email auth) · zod · Vitest
 
-## Local setup
-1. Install Docker Desktop (or OrbStack) and start it.
-2. `npm install`
-3. `supabase start`, then copy the URL, Publishable key and Secret key from `supabase status` into `.env.local` (see `.env.example`).
-4. `npm run dev` → http://localhost:3000
-5. Confirmation emails land in the local mail inbox shown by `supabase status` (Mailpit, usually http://127.0.0.1:54324).
+## Setup (hosted Supabase dev project)
+1. Create a free project at supabase.com and note its project ref (the `xxxx` in `https://xxxx.supabase.co`).
+2. `npm install`, then `cp .env.example .env.local` and fill in the URL, Publishable key and Secret key from **Project Settings → API Keys**.
+3. `supabase login`, then `supabase link --project-ref <ref>` (asks for the database password).
+4. `npm run db:push` applies `supabase/migrations/` to the project.
+5. `supabase config diff`, then `supabase config push` sends the auth settings in `supabase/config.toml` (site URL, redirect URLs, email confirmation, confirmation email template).
+6. `npm run dev` → http://localhost:3000
+
+Hosted Supabase's built-in email sender is rate-limited (a few emails per hour), which is fine for a single user. Add custom SMTP before inviting others.
 
 ## Scripts
 | Command | What it does |
 |---|---|
 | `npm test` | Unit tests (nutrition math, validation, helpers) |
-| `npm run test:db` | RLS isolation tests against local Supabase (skips if it isn't running) |
+| `npm run test:db` | RLS isolation tests against the project in `.env.local` (creates and deletes two throwaway users) |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
-| `supabase db reset` | Re-apply migrations to the local DB |
-| `supabase gen types typescript --local > src/types/database.ts` | Regenerate DB types |
+| `npm run db:push` | Apply new migrations to the linked project |
+| `npm run db:types` | Regenerate `src/types/database.ts` from the linked project |
 
 ## Layout
 - `src/lib/nutrition/`: pure, unit-tested calculation functions (BMR, TDEE, targets, macros, timeline, safety flags)

@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "vitest run --config vitest.db.config.mts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:push": "supabase db push --remote",
+    "db:types": "supabase gen types --remote --lang typescript --schema public > src/types/database.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

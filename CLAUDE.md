@@ -9,7 +9,8 @@ Single user first, but always multi-user safe (auth + RLS).
 - Next.js 16 (App Router, TypeScript, `src/`), Tailwind v4, shadcn/ui (base-ui primitives)
   - Next 16: `middleware` is now `src/proxy.ts`; `params`/`searchParams`/`cookies()` are async.
   - Check `node_modules/next/dist/docs/` before using an unfamiliar Next API.
-- Supabase (Postgres + RLS + email auth), local dev via `supabase start` (needs Docker)
+- Supabase (Postgres + RLS + email auth): hosted free dev project (no Docker). Migrations via `npm run db:push`,
+  auth settings via `supabase config push`, types via `npm run db:types`.
 - zod for validation, react-hook-form for forms
 - Vitest (unit: `npm test`; DB integration: `npm run test:db`), Playwright smoke test from Phase 4
 - Deploy: Vercel, source on GitHub. AI (Anthropic API) only behind server routes.

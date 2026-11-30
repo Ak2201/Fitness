@@ -2,8 +2,9 @@
  * RLS isolation: user B must not be able to read, change, or delete user A's rows,
  * and signed-out (anon) requests must see nothing.
  *
- * Needs local Supabase: `supabase start`, then put the URL/keys from `supabase status` in .env.local.
- * Skips (with a message) when Supabase isn't reachable so `npm run test:db` never hangs.
+ * Runs against the Supabase project in .env.local (hosted dev project). Creates two throwaway users
+ * via the admin API (no emails sent) and deletes them afterwards.
+ * Skips (with a message) when Supabase isn't configured/reachable so `npm run test:db` never hangs.
  */
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -33,7 +34,7 @@ async function reachable(): Promise<boolean> {
 const canRun = await reachable();
 if (!canRun) {
   console.warn(
-    "[rls.test] Skipping: local Supabase not reachable. Run `supabase start` and fill .env.local from `supabase status`.",
+    "[rls.test] Skipping: Supabase not reachable. Fill .env.local with your project URL and keys.",
   );
 }
 

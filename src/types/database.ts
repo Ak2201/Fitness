@@ -400,12 +400,54 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["daily_energy"]["Insert"]>;
         Relationships: [];
       };
+      ai_usage: {
+        Row: { id: string; user_id: string; feature: string; input_tokens: number; output_tokens: number; created_at: string };
+        Insert: { id?: string; user_id?: string; feature: string; input_tokens?: number; output_tokens?: number; created_at?: string };
+        Update: Partial<Database["public"]["Tables"]["ai_usage"]["Insert"]>;
+        Relationships: [];
+      };
+      plan_adjustments: {
+        Row: {
+          id: string;
+          user_id: string;
+          plan_id: string;
+          created_on: string;
+          observed_kg_per_week: number;
+          planned_kg_per_week: number;
+          suggested_delta: number;
+          reason: string;
+          explanation: string | null;
+          status: string;
+          applied_plan_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          plan_id: string;
+          created_on: string;
+          observed_kg_per_week: number;
+          planned_kg_per_week: number;
+          suggested_delta: number;
+          reason: string;
+          explanation?: string | null;
+          status?: string;
+          applied_plan_id?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["plan_adjustments"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
       create_program: {
         Args: { p_plan_id: string; p_program: Json };
         Returns: string;
+      };
+      ai_quota_take: {
+        Args: { p_feature: string; p_per_hour: number; p_per_day: number };
+        Returns: string | null;
       };
     };
     Enums: { [_ in never]: never };

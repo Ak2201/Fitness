@@ -280,6 +280,70 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["food_logs"]["Insert"]>;
         Relationships: [];
       };
+      workout_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          session_id: string | null;
+          name: string;
+          performed_on: string;
+          started_at: string;
+          finished_at: string | null;
+          is_deload: boolean;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          session_id?: string | null;
+          name: string;
+          performed_on: string;
+          started_at?: string;
+          finished_at?: string | null;
+          is_deload?: boolean;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["workout_logs"]["Insert"]>;
+        Relationships: [];
+      };
+      workout_sets: {
+        Row: {
+          id: string;
+          user_id: string;
+          workout_log_id: string;
+          exercise_slug: string;
+          position: number;
+          set_number: number;
+          weight_kg: number;
+          reps: number;
+          rpe: number | null;
+          is_warmup: boolean;
+          target_rep_min: number | null;
+          target_rep_max: number | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          workout_log_id: string;
+          exercise_slug: string;
+          position: number;
+          set_number: number;
+          weight_kg: number;
+          reps: number;
+          rpe?: number | null;
+          is_warmup?: boolean;
+          target_rep_min?: number | null;
+          target_rep_max?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["workout_sets"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {

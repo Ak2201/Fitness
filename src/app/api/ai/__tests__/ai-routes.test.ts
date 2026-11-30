@@ -154,7 +154,7 @@ describe("POST /api/ai/coach", () => {
       { role: "user", content: "hi" },
       { role: "assistant", content: "Hello!" },
     ]);
-    expect(params.messages[2].content).toMatch(/^<user_data>\n\{.*\}\n<\/user_data>\n\nAm I on track\?$/s);
+    expect(params.messages[2].content).toMatch(/^<user_data>\n\{[\s\S]*\}\n<\/user_data>\n\nAm I on track\?$/);
     expect(recordUsage).toHaveBeenCalled();
   });
 

@@ -13,3 +13,11 @@ export async function requireUser() {
   if (!userId) redirect("/login");
   return { supabase, userId, email: (data.claims.email as string | undefined) ?? null };
 }
+
+/** For route handlers: the verified user, or null (respond 401 instead of redirecting). */
+export async function getApiUser() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  return userId ? { supabase, userId } : null;
+}

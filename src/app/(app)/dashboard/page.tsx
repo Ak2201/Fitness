@@ -11,6 +11,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getLogsForDate } from "@/lib/food/queries";
 import { MEAL_LABELS, MEALS, sumMacros } from "@/lib/food/nutrition";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
+import { rollingAverage } from "@/lib/progress/weight";
 import { getUserToday } from "@/lib/time/server";
 import { OpenWorkoutBanner } from "@/components/workout/OpenWorkoutBanner";
 import { getOpenWorkout } from "@/lib/workouts/queries";
@@ -53,7 +54,12 @@ async function TodayContent() {
         }
       : null;
 
-  const [todayLogs, openWorkout] = await Promise.all([getLogsForDate(supabase, await getUserToday()), getOpenWorkout(supabase)]);
+  const [todayLogs, openWorkout, { data: recentWeights }] = await Promise.all([
+    getLogsForDate(supabase, await getUserToday()),
+    getOpenWorkout(supabase),
+    supabase.from("body_metrics").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(14),
+  ]);
+  const weekAvg = rollingAverage((recentWeights ?? []).map((w) => ({ date: w.measured_on, weightKg: Number(w.weight_kg) }))).at(-1);
   const eaten = sumMacros(
     todayLogs.map((l) => ({ kcal: Number(l.calories), protein: Number(l.protein_g), carbs: Number(l.carbs_g), fat: Number(l.fat_g) })),
   );
@@ -112,9 +118,10 @@ async function TodayContent() {
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
           </p>
         </Link>
-        <div className="rounded-xl border bg-card px-4 py-3">
+        <Link href="/progress" className="rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Scale className="size-4" aria-hidden /> Latest weight
+            <Scale className="size-4" aria-hidden /> Weight
+            <span className="ml-auto text-xs font-medium text-primary">+ Weight</span>
           </p>
           <p className="mt-0.5 font-medium tabular-nums">
             {weight ? `${Number(weight.weight_kg)} kg` : "—"}
@@ -122,7 +129,8 @@ async function TodayContent() {
               <span className="font-normal text-muted-foreground"> → {Number(plan.target_weight_kg)} kg</span>
             )}
           </p>
-        </div>
+          {weekAvg && <p className="text-xs text-muted-foreground tabular-nums">7-day avg {weekAvg.avgKg} kg</p>}
+        </Link>
       </div>
       <ComingSoon
         icon={Activity}

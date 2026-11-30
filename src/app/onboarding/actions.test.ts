@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OnboardingValues } from "@/lib/validation/onboarding";
+
+/** Records every Supabase query the action builds and answers each with a canned result. */
+type Op = { table: string; calls: [string, unknown[]][] };
+const ops: Op[] = [];
+let responder: (op: Op) => { data: unknown; error: { code: string } | null };
+
+function fakeSupabase() {
+  return {
+    from(table: string) {
+      const op: Op = { table, calls: [] };
+      ops.push(op);
+      const builder: Record<string, unknown> = {};
+      for (const m of ["select", "update", "upsert", "insert", "eq", "order", "limit", "maybeSingle", "single"]) {
+        builder[m] = (...args: unknown[]) => {
+          op.calls.push([m, args]);
+          return builder;
+        };
+      }
+      builder.then = (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
+        Promise.resolve(responder(op)).then(resolve, reject);
+      return builder;
+    },
+  };
+}
+
+vi.mock("@/lib/auth/session", () => ({
+  requireUser: async () => ({ supabase: fakeSupabase(), userId: "user-1", email: null }),
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw Object.assign(new Error("NEXT_REDIRECT"), { url });
+  },
+}));
+
+const { createPlan } = await import("./actions");
+
+const valid: OnboardingValues = {
+  displayName: "Arun",
+  dateOfBirth: "1996-06-15",
+  sex: "male",
+  heightCm: 180,
+  activityLevel: "moderate",
+  weightKg: 80,
+  goal: "lose",
+  targetType: "weight",
+  targetWeightKg: 72,
+  timelineWeeks: 16,
+  trainingDays: 4,
+  minutesPerSession: 60,
+  experienceLevel: "intermediate",
+  cardioTypes: ["walking"],
+};
+
+const call = (op: Op | undefined, method: string) => op?.calls.find(([m]) => m === method)?.[1];
+const opFor = (table: string, method: string) => ops.find((o) => o.table === table && call(o, method));
+
+async function run(values: unknown, today = "2026-12-01") {
+  try {
+    return { result: await createPlan(values, today), redirectedTo: null };
+  } catch (e) {
+    const url = (e as { url?: string }).url;
+    if (!url) throw e;
+    return { result: null, redirectedTo: url };
+  }
+}
+
+beforeEach(() => {
+  ops.length = 0;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+  responder = (op) => {
+    if (op.table === "plans" && call(op, "insert")) return { data: { id: "plan-123" }, error: null };
+    if (op.table === "plans") return { data: { version: 2 }, error: null }; // latest existing version
+    return { data: null, error: null };
+  };
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("createPlan", () => {
+  it("saves profile, weigh-in and the next plan version, then redirects to the review page", async () => {
+    const { redirectedTo } = await run(valid);
+    expect(redirectedTo).toBe("/plan/plan-123");
+
+    expect(call(opFor("profiles", "update"), "update")?.[0]).toMatchObject({
+      display_name: "Arun",
+      date_of_birth: "1996-06-15",
+      height_cm: 180,
+      activity_level: "moderate",
+      experience_level: "intermediate",
+    });
+    expect(call(opFor("profiles", "update"), "eq")).toEqual(["id", "user-1"]);
+
+    expect(call(opFor("body_metrics", "upsert"), "upsert")).toEqual([
+      { user_id: "user-1", measured_on: "2026-12-01", weight_kg: 80, body_fat_pct: null },
+      { onConflict: "user_id,measured_on" },
+    ]);
+
+    const insert = call(opFor("plans", "insert"), "insert")?.[0];
+    expect(insert).toMatchObject({ user_id: "user-1", version: 3, calorie_target: 2209, protein_g: 144 });
+  });
+
+  it("ignores numbers sent by the client and recomputes on the server", async () => {
+    await run({ ...valid, calorieTarget: 500, calorie_target: 500, bmr: 1, proteinG: 999 });
+    const insert = call(opFor("plans", "insert"), "insert")?.[0] as Record<string, unknown>;
+    expect(insert.calorie_target).toBe(2209);
+    expect(insert.bmr).toBe(1780);
+    expect(insert.protein_g).toBe(144);
+  });
+
+  it("starts at version 1 when the user has no plan yet", async () => {
+    const base = responder;
+    responder = (op) =>
+      op.table === "plans" && !call(op, "insert") ? { data: null, error: null } : base(op);
+    await run(valid);
+    expect((call(opFor("plans", "insert"), "insert")?.[0] as { version: number }).version).toBe(1);
+  });
+
+  it("returns field errors and writes nothing for invalid input", async () => {
+    const { result } = await run({ ...valid, heightCm: 50, targetWeightKg: 90 });
+    expect(result?.fieldErrors).toMatchObject({ heightCm: expect.any(String), targetWeightKg: expect.any(String) });
+    expect(ops).toHaveLength(0);
+  });
+
+  it("ignores a client 'today' that isn't within a day of the server date", async () => {
+    await run(valid, "2030-01-01");
+    expect((call(opFor("body_metrics", "upsert"), "upsert")?.[0] as { measured_on: string }).measured_on).toBe(
+      "2026-12-01",
+    );
+  });
+
+  it("returns a generic error on DB failure and logs no health values", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    responder = (op) => (op.table === "body_metrics" ? { data: null, error: { code: "23514" } } : { data: null, error: null });
+
+    const { result, redirectedTo } = await run(valid);
+    expect(redirectedTo).toBeNull();
+    expect(result).toEqual({ error: "We couldn't save your plan. Please try again." });
+    expect(opFor("plans", "insert")).toBeUndefined();
+
+    const logged = JSON.stringify(spy.mock.calls);
+    expect(logged).toContain("23514");
+    for (const value of ["80", "180", "1996", "72", "Arun"]) expect(logged).not.toContain(value);
+  });
+});

@@ -39,4 +39,5 @@ Single user first, but always multi-user safe (auth + RLS).
 - Service-role key is for integration tests only — never imported by app code.
 
 ## Environment notes
-- Node is 20.11 → Vitest pinned to v3 / Vite 6 (Vitest 5 needs Node ≥ 20.19). Upgrade Node to 22 LTS to unpin.
+- Node is 20.11 → Vitest pinned to v3 / Vite 6 and jsdom to v26 (newer need Node ≥ 20.19 or 22). Upgrade Node to 22 LTS to unpin.
+- DB tests: `tests/db` runs the real migrations in PGlite (embedded Postgres) inside `npm test`; keep `tests/db/supabase-stub.sql` in sync with what Supabase provides.

@@ -12,7 +12,8 @@
     "test:db": "vitest run --config vitest.db.config.mts",
     "typecheck": "tsc --noEmit",
     "db:push": "supabase db push --remote",
-    "db:types": "supabase gen types --remote --lang typescript --schema public > src/types/database.ts"
+    "db:types": "supabase gen types --remote --lang typescript --schema public > src/types/database.ts",
+    "db:seed-exercises": "node scripts/exercise-seed.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

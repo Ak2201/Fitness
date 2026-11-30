@@ -2,39 +2,16 @@
  * Applies the real migrations to an embedded Postgres (PGlite, no Docker) on top of a
  * Supabase stand-in, then checks RLS isolation, triggers and constraints with real role switching.
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { PGlite, type Transaction } from "@electric-sql/pglite";
+import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
+import { asUser, createDb, expectErrorFor } from "./helpers";
 
-const ROOT = process.cwd();
 let db: PGlite;
+let as: <T>(userId: string | null, fn: (tx: Transaction) => Promise<T>) => Promise<T>;
+let expectError: ReturnType<typeof expectErrorFor>;
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-
-/** Run `fn` as an API request: role `authenticated` with JWT sub = userId, or `anon` when null. */
-async function as<T>(userId: string | null, fn: (tx: Transaction) => Promise<T>): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.exec(`set local role ${userId ? "authenticated" : "anon"}`);
-    await tx.query("select set_config('request.jwt.claims', $1, true)", [
-      JSON.stringify(userId ? { sub: userId, role: "authenticated" } : { role: "anon" }),
-    ]);
-    return fn(tx);
-  });
-}
-
-/** Expect a statement to fail; runs in its own transaction so the failure doesn't poison others. */
-async function expectError(userId: string | null, sql: string, params: unknown[] = [], match?: RegExp) {
-  let error: unknown = null;
-  try {
-    await as(userId, (tx) => tx.query(sql, params));
-  } catch (e) {
-    error = e;
-  }
-  expect(error, `expected failure: ${sql}`).not.toBeNull();
-  if (match) expect(String((error as Error).message)).toMatch(match);
-}
 
 const PLAN_COLS = [
   "user_id",
@@ -83,12 +60,9 @@ const INSERT_PLAN = `insert into public.plans (${PLAN_COLS.join(", ")}) values (
 ).join(", ")}) returning id`;
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(readFileSync(join(ROOT, "tests/db/supabase-stub.sql"), "utf8"));
-  const dir = join(ROOT, "supabase/migrations");
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
-    await db.exec(readFileSync(join(dir, file), "utf8"));
-  }
+  db = await createDb();
+  as = asUser(db);
+  expectError = expectErrorFor(db);
   // Two users sign up (as Supabase Auth would, with elevated rights).
   await db.query("insert into auth.users (id, email) values ($1, 'a@example.test'), ($2, 'b@example.test')", [A, B]);
 });

@@ -75,6 +75,10 @@ export type Database = {
           minutes_per_session: number;
           cardio_types: string[];
           created_at: string;
+          training_day_calories: number | null;
+          rest_day_calories: number | null;
+          training_day_carb_g: number | null;
+          rest_day_carb_g: number | null;
         };
         Insert: {
           id?: string;
@@ -97,13 +101,111 @@ export type Database = {
           minutes_per_session: number;
           cardio_types?: string[];
           created_at?: string;
+          training_day_calories?: number | null;
+          rest_day_calories?: number | null;
+          training_day_carb_g?: number | null;
+          rest_day_carb_g?: number | null;
         };
         Update: Partial<Database["public"]["Tables"]["plans"]["Insert"]>;
         Relationships: [];
       };
+      exercises: {
+        Row: {
+          slug: string;
+          name: string;
+          primary_muscle: string;
+          secondary_muscles: string[];
+          equipment: string;
+          pattern: string;
+          mechanic: string;
+          level: string;
+          instructions: string[];
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      workout_programs: {
+        Row: {
+          id: string;
+          user_id: string;
+          plan_id: string;
+          split: string;
+          deload_every_weeks: number;
+          progression: Json;
+          cardio_plan: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          plan_id: string;
+          split: string;
+          deload_every_weeks: number;
+          progression: Json;
+          cardio_plan: Json;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["workout_programs"]["Insert"]>;
+        Relationships: [];
+      };
+      program_sessions: {
+        Row: {
+          id: string;
+          user_id: string;
+          program_id: string;
+          day_of_week: number;
+          name: string;
+          kind: string;
+          session_type: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          program_id: string;
+          day_of_week: number;
+          name: string;
+          kind: string;
+          session_type?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["program_sessions"]["Insert"]>;
+        Relationships: [];
+      };
+      program_exercises: {
+        Row: {
+          id: string;
+          user_id: string;
+          session_id: string;
+          position: number;
+          exercise_slug: string;
+          sets: number;
+          rep_min: number;
+          rep_max: number;
+          rest_seconds: number;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          session_id: string;
+          position: number;
+          exercise_slug: string;
+          sets: number;
+          rep_min: number;
+          rep_max: number;
+          rest_seconds: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["program_exercises"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      create_program: {
+        Args: { p_plan_id: string; p_program: Json };
+        Returns: string;
+      };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };

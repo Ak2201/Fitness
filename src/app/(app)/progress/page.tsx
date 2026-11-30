@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Flame, Scale } from "lucide-react";
+import { AdjustmentCard } from "@/components/ai/AdjustmentCard";
 import { BalanceChart } from "@/components/progress/BalanceChart";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { StrengthChart } from "@/components/progress/StrengthChart";
@@ -66,6 +67,7 @@ async function ProgressContent() {
 
   return (
     <>
+      <AdjustmentCard />
       <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="weight-h">
         <div className="flex items-start justify-between gap-3">
           <h2 id="weight-h" className="flex items-center gap-2 text-lg font-semibold">

@@ -13,9 +13,11 @@ import { FoodList } from "./FoodList";
 import { MyFoodsTab } from "./MyFoodsTab";
 import { QuickAddTab } from "./QuickAddTab";
 import { SearchTab } from "./SearchTab";
+import { TypeFoodTab } from "./TypeFoodTab";
 
 const TABS = [
   { key: "search", label: "Search" },
+  { key: "type", label: "Type it" },
   { key: "recent", label: "Recent" },
   { key: "mine", label: "My foods" },
   { key: "quick", label: "Quick add" },
@@ -93,6 +95,7 @@ export function AddFood({ date, initialMeal, recent, customFoods }: Props) {
 
           <div role="tabpanel">
             {tab === "search" && <SearchTab onSelect={(item) => setSelected({ item })} />}
+            {tab === "type" && <TypeFoodTab date={date} meal={meal} onLogged={done} />}
             {tab === "recent" &&
               (recent.length ? (
                 <FoodList

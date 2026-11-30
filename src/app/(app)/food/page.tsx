@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, Dumbbell, Moon, Plus, Sparkles } from "lucide-react";
-import { ComingSoon } from "@/components/ComingSoon";
+import { ChevronRight, Dumbbell, Moon, Plus } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { DateSwitcher } from "@/components/food/DateSwitcher";
 import { EntryRow } from "@/components/food/EntryRow";
@@ -119,8 +118,6 @@ async function FoodDay({ searchParams }: { searchParams: PageProps<"/food">["sea
           </section>
         );
       })}
-
-      <ComingSoon icon={Sparkles} title="Type what you ate" phase={6} description='Write "2 eggs, 1 roti, dal"; AI turns it into items, you confirm, then it saves.' />
     </div>
   );
 }

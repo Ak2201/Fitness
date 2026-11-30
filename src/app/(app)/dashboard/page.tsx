@@ -15,6 +15,7 @@ import { dayBalance } from "@/lib/activity/balance";
 import { getBalanceInputs } from "@/lib/activity/queries";
 import { getUserToday } from "@/lib/time/server";
 import { OpenWorkoutBanner } from "@/components/workout/OpenWorkoutBanner";
+import { AdjustmentCard } from "@/components/ai/AdjustmentCard";
 import { getOpenWorkout } from "@/lib/workouts/queries";
 import { sessionMinutes, toWeekDays } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
@@ -88,6 +89,7 @@ async function TodayContent() {
       </header>
 
       {openWorkout && <OpenWorkoutBanner workout={openWorkout} />}
+      <AdjustmentCard actionableOnly />
 
       <TodayOverview
         base={{ calories: plan.calorie_target, proteinG: plan.protein_g, fatG: plan.fat_g, carbG: plan.carb_g }}

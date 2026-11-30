@@ -62,3 +62,15 @@ export async function getSession(supabase: Client, sessionId: string) {
     program: asProgram(program),
   };
 }
+
+/** Weekdays (1 = Mon) with a lifting session in the plan's program, or null if it has no program. */
+export async function getLiftingDays(supabase: Client, planId: string): Promise<number[] | null> {
+  const { data: program } = await supabase.from("workout_programs").select("id").eq("plan_id", planId).maybeSingle();
+  if (!program) return null;
+  const { data } = await supabase
+    .from("program_sessions")
+    .select("day_of_week")
+    .eq("program_id", program.id)
+    .eq("kind", "lifting");
+  return (data ?? []).map((s) => s.day_of_week);
+}

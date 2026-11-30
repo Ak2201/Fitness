@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { ArrowLeft } from "lucide-react";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { requireUser } from "@/lib/auth/session";
+import { dayLabel, resolveDayParam } from "@/lib/food/dates";
+import { MEALS, type Meal } from "@/lib/food/nutrition";
+import { getCustomFoods, getRecentFoods } from "@/lib/food/queries";
+import { getUserToday } from "@/lib/time/server";
+import { AddFood } from "./AddFood";
+
+export const metadata: Metadata = { title: "Add food" };
+
+export default function AddFoodPage({ searchParams }: PageProps<"/food/add">) {
+  return (
+    <Suspense fallback={<PageSkeleton hero={false} cards={4} />}>
+      <AddFoodContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function AddFoodContent({ searchParams }: { searchParams: PageProps<"/food/add">["searchParams"] }) {
+  const { supabase } = await requireUser();
+  const [params, today] = await Promise.all([searchParams, getUserToday()]);
+  const date = resolveDayParam(params.date, today);
+  const meal: Meal = (MEALS as readonly string[]).includes(params.meal as string) ? (params.meal as Meal) : "snack";
+  const [recent, customFoods] = await Promise.all([getRecentFoods(supabase), getCustomFoods(supabase)]);
+
+  return (
+    <div className="grid gap-4">
+      <Link href={`/food?date=${date}`} className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" aria-hidden /> {dayLabel(date, today)}
+      </Link>
+      <h1 className="text-2xl font-semibold tracking-tight">Add food</h1>
+      <AddFood
+        date={date}
+        initialMeal={meal}
+        recent={recent}
+        customFoods={customFoods.map((f) => ({
+          ...f,
+          grams_per_serving: f.grams_per_serving === null ? null : Number(f.grams_per_serving),
+          kcal: Number(f.kcal),
+          protein_g: Number(f.protein_g),
+          carbs_g: Number(f.carbs_g),
+          fat_g: Number(f.fat_g),
+        }))}
+      />
+    </div>
+  );
+}

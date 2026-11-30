@@ -29,6 +29,7 @@ Hosted Supabase's built-in email sender is rate-limited (a few emails per hour),
 ## Layout
 - `src/lib/nutrition/`: pure, unit-tested calculation functions (BMR, TDEE, targets, macros, timeline, safety flags)
 - `src/lib/training/`: pure, unit-tested program generator (split, session size, exercise selection, schedule, progression, cardio)
+- `src/lib/food/`: food search converters (USDA, Open Food Facts), nutrition math, recent foods; `/api/foods/*` routes
 - `src/data/exercises.json`: the exercise library (source of truth; seeded into the `exercises` table)
 - `src/lib/validation/`: zod schemas shared by forms and server actions
 - `src/app/(auth)`: sign up / log in · `src/app/onboarding`: plan wizard · `src/app/(app)`: signed-in app (Today, Food, Workout, Progress, More, Plan)

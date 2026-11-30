@@ -8,7 +8,10 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { TodayOverview } from "@/components/today/TodayOverview";
 import { TodayDate } from "@/components/today/TodayDate";
 import { requireUser } from "@/lib/auth/session";
+import { getLogsForDate } from "@/lib/food/queries";
+import { MEAL_LABELS, MEALS, sumMacros } from "@/lib/food/nutrition";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
+import { getUserToday } from "@/lib/time/server";
 import { sessionMinutes, toWeekDays } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
 
@@ -48,8 +51,14 @@ async function TodayContent() {
         }
       : null;
 
-  // Food logging arrives in Phase 3; until then intake is zero.
-  const eaten = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  const todayLogs = await getLogsForDate(supabase, await getUserToday());
+  const eaten = sumMacros(
+    todayLogs.map((l) => ({ kcal: Number(l.calories), protein: Number(l.protein_g), carbs: Number(l.carbs_g), fat: Number(l.fat_g) })),
+  );
+  const mealKcal = MEALS.map((m) => ({
+    meal: m,
+    kcal: Math.round(todayLogs.filter((l) => l.meal === m).reduce((t, l) => t + Number(l.calories), 0)),
+  }));
 
   return (
     <div className="grid gap-5">
@@ -66,8 +75,19 @@ async function TodayContent() {
         base={{ calories: plan.calorie_target, proteinG: plan.protein_g, fatG: plan.fat_g, carbG: plan.carb_g }}
         dayTypes={dayTypes}
         week={week}
-        eaten={eaten}
+        eaten={{ kcal: Math.round(eaten.kcal), protein: Math.round(eaten.protein), carbs: Math.round(eaten.carbs), fat: Math.round(eaten.fat) }}
       />
+
+      <Link href="/food" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">
+        <Utensils className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="font-medium">{todayLogs.length ? "Today's food" : "Log your first meal"}</p>
+          <p className="truncate text-muted-foreground tabular-nums">
+            {mealKcal.map((m) => `${MEAL_LABELS[m.meal]} ${m.kcal}`).join(" · ")}
+          </p>
+        </div>
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </Link>
 
       {plan.safety_flags.length > 0 && (
         <Link
@@ -100,12 +120,6 @@ async function TodayContent() {
           </p>
         </div>
       </div>
-      <ComingSoon
-        icon={Utensils}
-        title="Meals"
-        phase={3}
-        description="Breakfast, lunch, dinner and snacks with quick add. The ring and bars above fill up as you log food."
-      />
       <ComingSoon
         icon={Activity}
         title="Activity"

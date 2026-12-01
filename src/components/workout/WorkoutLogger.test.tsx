@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BESTS } from "@/lib/workouts/records";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
@@ -266,6 +267,22 @@ describe("WorkoutLogger", () => {
     await user.click(sheet.getByRole("button", { name: "Finish workout" }));
     await waitFor(() => expect(sheet.getByText(/Log at least one set/)).toBeTruthy());
     expect(finishWorkout).toHaveBeenCalledWith({ workoutId: WORKOUT, notes: "Felt strong", name: "Push day" });
+  });
+
+  it("finish: the sheet doesn't reappear when Next shows the kept-alive page again after the redirect", async () => {
+    finishWorkout.mockReturnValue(new Promise(() => {})); // a redirect never returns to the caller
+    const user = userEvent.setup();
+    const ui = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <WorkoutLogger workoutId={WORKOUT} name="Upper A" isDeload={false} exercises={[bench]} />
+      </Activity>
+    );
+    const { rerender } = render(ui("visible"));
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Finish workout" }));
+    rerender(ui("hidden"));
+    rerender(ui("visible"));
+    await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
   });
 
   it("discards after an in-page confirmation (no browser pop-up)", async () => {

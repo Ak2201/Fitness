@@ -41,6 +41,23 @@ Single user first, but always multi-user safe (auth + RLS).
   set's target from there. Sessions run as a queue over the chosen gym days (`src/lib/training/queue.ts`); the goal
   date is re-projected from food balance, weigh-ins and missed sessions (`src/lib/progress/goalDate.ts`).
   Gym/cardio days live in `training_schedule`; changing them creates a new plan version.
+- Workouts work like Hevy (Phase 9) in our own design and wording; never copy its branding, names or visuals.
+  - Units: `profiles.weight_unit` (kg/lb) and `distance_unit` (km/mi), set in More → Units. Storage is always kg and
+    metres; convert only at display/input with `src/lib/units` (no hard-coded "kg" in workout UI).
+  - Tracking types: `exercises.tracking_type` (weight_reps, bodyweight_reps, weighted/assisted_bodyweight, duration,
+    distance_duration, weight_distance) decides inputs, previous, targets, volume and records
+    (`src/lib/workouts/tracking.ts`); `workout_sets` per-type checks live in `private.check_workout_set_values`.
+  - Routines: `routine_folders` / `routines` / `routine_exercises`, saved atomically via `save_routine()`; pure
+    conversions in `src/lib/workouts/routines.ts` (start a routine, Save as routine, the "Update routine" diff).
+    Plan sessions still work alongside routines.
+  - Editing past workouts: `WorkoutEditor` + `updateWorkoutDetails` (times from `editTimes.ts`, user time zone);
+    a finished workout never reopens (trigger `keep_workout_finished`). Records are worked out from history
+    (`records.ts`), never stored, so edits and deletes recalculate them.
+  - Live workout: rest timer kept in localStorage (`restStore.ts`, end time only, no health data);
+    `ActiveWorkoutBar` shows the open workout on every (app) screen. Sheets reset when Next hides a page.
+  - Stats: `src/lib/workouts/stats.ts` (muscle split, sets per muscle per week, monthly report; warm-ups left out,
+    secondary muscles count 0.5), streak in `calendar.ts`, warm-ups in `warmup.ts`, exercise records in
+    `exerciseDetail.ts`.
 - Units & tracking types (Phase 9): storage is always kg and metres; `profiles.weight_unit`/`distance_unit` only change
   display/input (`src/lib/units`: lb snaps to 0.25 lb, no round-trip drift; More → Units). The planner works on the unit's
   loadable grid (5 lb steps) and returns kg. `exercises.tracking_type` (`src/lib/workouts/tracking.ts`) decides logger

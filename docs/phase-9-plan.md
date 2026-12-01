@@ -32,3 +32,24 @@ Rules that apply throughout:
 - zod on every action.
 - Server recomputes numbers.
 - No health data in logs.
+
+## Done (2026-12-02)
+All six stages are committed on `phase-9-hevy` (not pushed or merged).
+
+- Stage 1 (`53ed6bf`): kg/lb and km/mi setting; exercise tracking types; per-type set inputs, previous, records and volume.
+- Stage 2 (`26c8fd1`): routines and folders, start from a routine, Save as routine, Update routine.
+- Stage 3 (`f5fcddb`): edit past workouts (sets, exercises, order, title, notes, date, times); delete a workout.
+- Stage 4 (`790a5d4`): muscle split, weekly sets per muscle, monthly report, streak, warm-up calculator,
+  drag-to-reorder, exercise tabs with records.
+- Stage 5 (`ec15044`): parity fixes: workout mini bar on every screen, rest timer that survives leaving the screen,
+  tap Previous to copy, untick a set, add set copies the last set, unticked-sets prompt and title on Finish,
+  picker filters, Recent and multi-select/superset, history page with month calendar, 375 px layout.
+- Stage 6: verification. Fixed the Finish sheet reappearing over the edit screen (Next keeps the live workout page
+  mounted but hidden after the redirect). npm test, lint, build, the integration suite and Playwright e2e
+  (twice in a row, against the production build) all pass. CLAUDE.md has notes for this phase.
+
+Known gaps:
+- Inside a superset, the rest timer's "Next:" hint names the next set of the same exercise.
+- Picker multi-select is only in the live workout (routine editor and edit-workout add one exercise per tap).
+- Check on a real iPhone: mini bar placement above the tab bar, rest countdown after leaving/returning, the
+  end-of-rest beep and vibration.

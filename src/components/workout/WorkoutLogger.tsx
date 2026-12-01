@@ -148,6 +148,15 @@ function LoggerBody({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // After Finish, the server redirects and Next keeps this page mounted but hidden (its effects are
+  // cleaned up). Close the sheets then, or they reopen over the summary/edit screen when shown again.
+  useEffect(
+    () => () => {
+      setFinishing(false);
+      setConfirmingDiscard(false);
+    },
+    [],
+  );
   useWakeLock();
   const elapsed = useElapsed(startedAt);
 

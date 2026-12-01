@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Flame, Scale } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck, Flame, Ruler, Scale } from "lucide-react";
 import { AdjustmentCard } from "@/components/ai/AdjustmentCard";
 import { BalanceChart } from "@/components/progress/BalanceChart";
 import { PageSkeleton } from "@/components/PageSkeleton";
@@ -71,6 +72,14 @@ async function ProgressContent() {
 
   return (
     <>
+      <nav className="grid grid-cols-2 gap-2" aria-label="More progress">
+        <Link href="/progress/week" className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
+          <CalendarCheck className="size-4 text-muted-foreground" aria-hidden /> Weekly check-in
+        </Link>
+        <Link href="/progress/body" className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
+          <Ruler className="size-4 text-muted-foreground" aria-hidden /> Measurements &amp; photos
+        </Link>
+      </nav>
       {goal && <GoalDateCard view={goal} showHistory />}
       <AdjustmentCard />
       <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="weight-h">

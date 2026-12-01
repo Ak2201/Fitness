@@ -7,6 +7,7 @@ export const QUOTAS = {
   parse_food: { perHour: 30, perDay: 200 },
   coach: { perHour: 20, perDay: 100 },
   adaptive_explain: { perHour: 5, perDay: 10 },
+  weekly_summary: { perHour: 5, perDay: 10 },
 } as const;
 export type AiFeature = keyof typeof QUOTAS;
 

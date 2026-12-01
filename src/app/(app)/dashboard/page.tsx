@@ -98,6 +98,9 @@ async function TodayContent() {
       {openWorkout && <OpenWorkoutBanner workout={openWorkout} />}
       <AdjustmentCard actionableOnly />
       {goal && <GoalDateCard view={goal} />}
+      <Link href="/progress/week" className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
+        Your week so far <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </Link>
 
       <TodayOverview
         base={{ calories: plan.calorie_target, proteinG: plan.protein_g, fatG: plan.fat_g, carbG: plan.carb_g }}

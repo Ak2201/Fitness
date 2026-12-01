@@ -47,6 +47,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"body_measurements": {
+                  Row: {
+                    "arm_cm": number | null,"chest_cm": number | null,"created_at": string,"hips_cm": number | null,"id": string,"measured_on": string,"neck_cm": number | null,"thigh_cm": number | null,"user_id": string,"waist_cm": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "arm_cm"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"hips_cm"?: number | null,"id"?: string,"measured_on": string,"neck_cm"?: number | null,"thigh_cm"?: number | null,"user_id"?: string,"waist_cm"?: number | null
+                  }
+                  Update: {
+                    "arm_cm"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"hips_cm"?: number | null,"id"?: string,"measured_on"?: string,"neck_cm"?: number | null,"thigh_cm"?: number | null,"user_id"?: string,"waist_cm"?: number | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"body_metrics": {
                   Row: {
                     "body_fat_pct": number | null,"created_at": string,"id": string,"measured_on": string,"source": string,"user_id": string,"weight_kg": number
@@ -256,6 +270,20 @@ isOneToOne: false
       referencedRelation: "workout_programs"
       referencedColumns: ["id"]
     }
+                  ]
+                },"progress_photos": {
+                  Row: {
+                    "created_at": string,"height": number,"id": string,"pose": string,"storage_path": string,"taken_on": string,"user_id": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"height": number,"id"?: string,"pose": string,"storage_path": string,"taken_on": string,"user_id"?: string,"width": number
+                  }
+                  Update: {
+                    "created_at"?: string,"height"?: number,"id"?: string,"pose"?: string,"storage_path"?: string,"taken_on"?: string,"user_id"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    
                   ]
                 },"push_subscriptions": {
                   Row: {

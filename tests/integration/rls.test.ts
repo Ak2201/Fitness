@@ -254,4 +254,48 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       expect((await admin.from("push_subscriptions").select("id").eq("endpoint", endpointA)).data).toHaveLength(1);
     });
   });
+
+  describe("Body progress (measurements, photos and their files)", () => {
+    const photoPath = () => `${userA}/${randomUUID()}.jpg`;
+    let pathA = "";
+    // A tiny valid JPEG (1×1 pixel).
+    const jpeg = Buffer.from(
+      "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==",
+      "base64",
+    );
+
+    beforeAll(async () => {
+      pathA = photoPath();
+      expect((await a.from("body_measurements").insert({ user_id: userA, measured_on: "2026-12-01", waist_cm: 88 })).error).toBeNull();
+      expect((await a.storage.from("progress-photos").upload(pathA, jpeg, { contentType: "image/jpeg" })).error).toBeNull();
+      expect((await a.from("progress_photos").insert({ user_id: userA, taken_on: "2026-12-01", pose: "front", storage_path: pathA, width: 1200, height: 1600 })).error).toBeNull();
+    });
+
+    it("measurement and photo rows: owner only", async () => {
+      for (const t of ["body_measurements", "progress_photos"] as const) {
+        expect((await a.from(t).select("user_id")).data, t).toHaveLength(1);
+        expect((await b.from(t).select("user_id")).data, t).toEqual([]);
+        expect((await anon.from(t).select("user_id")).data ?? [], t).toEqual([]);
+      }
+    });
+
+    it("photo files: only the owner can download, sign, upload into or delete from their folder", async () => {
+      expect((await a.storage.from("progress-photos").download(pathA)).error).toBeNull();
+      expect((await b.storage.from("progress-photos").download(pathA)).error).not.toBeNull();
+      expect((await anon.storage.from("progress-photos").download(pathA)).error).not.toBeNull();
+      expect((await b.storage.from("progress-photos").createSignedUrl(pathA, 60)).error).not.toBeNull();
+      expect((await b.storage.from("progress-photos").upload(photoPath(), jpeg, { contentType: "image/jpeg" })).error).not.toBeNull();
+      await b.storage.from("progress-photos").remove([pathA]);
+      expect((await a.storage.from("progress-photos").download(pathA)).error).toBeNull();
+    });
+
+    it("the bucket refuses files that aren't JPEG/WebP", async () => {
+      const r = await a.storage.from("progress-photos").upload(`${userA}/${randomUUID()}.jpg`, Buffer.from("<svg/>"), { contentType: "image/svg+xml" });
+      expect(r.error).not.toBeNull();
+    });
+
+    afterAll(async () => {
+      await admin.storage.from("progress-photos").remove([pathA]);
+    });
+  });
 });

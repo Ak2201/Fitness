@@ -228,4 +228,26 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await expect(page.getByRole("button", { name: "Revoke iPhone" })).toHaveCount(0);
   const revoked = await page.request.post("/api/shortcuts/weight", { headers: { Authorization: `Bearer ${key}` }, data: { weightKg: 70 } });
   expect(revoked.status()).toBe(401);
+
+  // 13. Body: save a measurement, upload a photo (resized in the browser, private storage), weekly check-in
+  await page.goto("/progress/body");
+  await page.getByLabel(/^Waist/).fill("88.5");
+  await page.getByRole("button", { name: "Save measurements" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Measurements saved" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Waist\s*88.5 cm/ })).toBeVisible();
+  await page.locator("#photo-input").setInputFiles("public/icons/icon-512.png");
+  await expect(page.getByRole("status").filter({ hasText: "Front photo saved" })).toBeVisible();
+  const thumb = page.getByRole("button", { name: /^Open front photo from/ }).first();
+  await expect(thumb).toBeVisible();
+  await expect.poll(() => thumb.locator("img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+  const { data: photos } = await admin!.from("progress_photos").select("storage_path, width, height").eq("user_id", userId);
+  expect(photos).toHaveLength(1);
+  expect(photos![0]).toMatchObject({ width: 512, height: 512 });
+  if (shots) await page.screenshot({ path: `${shots}/body.png`, fullPage: true });
+  await admin!.storage.from("progress-photos").remove(photos!.map((p) => p.storage_path));
+
+  await page.goto("/progress/week");
+  await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
+  await expect(page.getByText("88.5 cm")).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/week.png`, fullPage: true });
 });

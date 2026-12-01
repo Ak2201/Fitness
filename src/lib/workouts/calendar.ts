@@ -21,3 +21,13 @@ export function weekStreak(today: string, workoutDates: readonly string[]): numb
   }
   return n;
 }
+
+/** Mon–Sun rows for a month ("YYYY-MM"); cells outside the month are null. */
+export function monthGrid(month: string): (string | null)[][] {
+  const first = `${month}-01`;
+  const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const lead = isoWeekdayOf(first) - 1;
+  const cells: (string | null)[] = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => addDays(first, i))];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}

@@ -83,7 +83,10 @@ beforeEach(async () => {
   discardWorkout.mockReset();
   deleteSet.mockReset().mockResolvedValue({ ok: true });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear(); // the rest timer is kept in the browser between screens
+});
 
 describe("WorkoutLogger", () => {
   it("shows each set's target, the previous column and why the target changed", () => {
@@ -257,9 +260,12 @@ describe("WorkoutLogger", () => {
     await user.click(screen.getByRole("button", { name: "Finish" }));
     const sheet = within(screen.getByRole("dialog"));
     await user.type(sheet.getByLabelText(/Notes/), "Felt strong");
+    expect((sheet.getByLabelText("Title") as HTMLInputElement).value).toBe("Upper A");
+    await user.clear(sheet.getByLabelText("Title"));
+    await user.type(sheet.getByLabelText("Title"), "Push day");
     await user.click(sheet.getByRole("button", { name: "Finish workout" }));
     await waitFor(() => expect(sheet.getByText(/Log at least one set/)).toBeTruthy());
-    expect(finishWorkout).toHaveBeenCalledWith({ workoutId: WORKOUT, notes: "Felt strong" });
+    expect(finishWorkout).toHaveBeenCalledWith({ workoutId: WORKOUT, notes: "Felt strong", name: "Push day" });
   });
 
   it("discards after an in-page confirmation (no browser pop-up)", async () => {
@@ -287,6 +293,8 @@ describe("WorkoutLogger", () => {
     await user.click(screen.getByRole("button", { name: /Add exercise/ }));
     await user.type(screen.getByLabelText("Search exercises"), "pull");
     await user.click(screen.getByRole("button", { name: /Pull-Up/ }));
+    expect(addExercise).not.toHaveBeenCalled(); // tapping selects; several can be added at once
+    await user.click(screen.getByRole("button", { name: "Add 1 exercise" }));
     await waitFor(() => expect(addExercise).toHaveBeenCalledWith({ workoutId: WORKOUT, exerciseSlug: "pull-up" }));
     expect(refresh).toHaveBeenCalled();
   });

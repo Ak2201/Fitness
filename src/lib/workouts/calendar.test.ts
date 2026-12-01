@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarWeeks, weekStreak } from "./calendar";
+import { calendarWeeks, monthGrid, weekStreak } from "./calendar";
 
 describe("calendarWeeks", () => {
   it("rows of Mon–Sun ending with the week containing today", () => {
@@ -17,5 +17,17 @@ describe("weekStreak", () => {
     expect(weekStreak("2026-12-02", ["2026-12-01", "2026-11-24", "2026-11-17"])).toBe(3);
     expect(weekStreak("2026-12-02", ["2026-11-24", "2026-11-17"])).toBe(2); // nothing yet this week
     expect(weekStreak("2026-12-02", ["2026-12-01", "2026-11-10"])).toBe(1); // gap breaks it
+  });
+});
+
+describe("monthGrid", () => {
+  it("Mon–Sun rows covering the month, days outside it are null", () => {
+    const g = monthGrid("2026-12"); // 1 Dec 2026 is a Tuesday
+    expect(g[0]).toEqual([null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
+    expect(g.at(-1)).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", null, null, null]);
+    expect(g.flat().filter(Boolean)).toHaveLength(31);
+  });
+  it("handles February in a leap year", () => {
+    expect(monthGrid("2028-02").flat().filter(Boolean)).toHaveLength(29);
   });
 });

@@ -17,7 +17,9 @@ import { getUserToday } from "@/lib/time/server";
 import { sessionMinutes, SPLIT_LABELS, type SplitId } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
 import { weekStreak } from "@/lib/workouts/calendar";
-import { getExerciseInfo, getOpenWorkout, getRecentWorkouts } from "@/lib/workouts/queries";
+import { getExerciseInfo, getOpenWorkout, getRecentWorkouts, getWorkoutsBetween } from "@/lib/workouts/queries";
+import { getUnits } from "@/lib/units/queries";
+import { HistoryList } from "@/components/workout/HistoryList";
 import { getRoutineLibrary } from "@/lib/workouts/routineQueries";
 import { getUpcoming } from "@/lib/workouts/upcoming";
 import { cn } from "@/lib/utils";
@@ -72,6 +74,7 @@ async function WorkoutContent() {
           </form>
         )}
         <Routines open={open} sessions={[]} />
+        <RecentHistory today={today} recent={recent} streak={0} />
       </>
     );
   }
@@ -83,7 +86,6 @@ async function WorkoutContent() {
   const sessionInfo = new Map(loaded.sessions.map((s) => [s.id, { exerciseCount: s.exercises.length, minutes: sessionMinutes(s.exercises) }]));
   const next = upcoming.days.find((d) => d.session);
   const streak = weekStreak(today, recent.map((w) => w.performed_on));
-  const calendar = recent.filter((w) => w.performed_on >= addDays(today, -35));
 
   return (
     <>
@@ -150,35 +152,35 @@ async function WorkoutContent() {
         <CardioPlanCard plan={loaded.program.cardio_plan} />
       </section>
 
-      <section className="grid gap-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">History</h2>
+      <RecentHistory today={today} recent={recent} streak={streak} />
+    </>
+  );
+}
+
+/** The last five weeks as a calendar, the latest workouts with their totals, and a link to all of them. */
+async function RecentHistory({ today, recent, streak }: { today: string; recent: { id: string; name: string; performed_on: string }[]; streak: number }) {
+  const { supabase, userId } = await requireUser();
+  const [items, units] = await Promise.all([getWorkoutsBetween(supabase, addDays(today, -35), today), getUnits(supabase, userId)]);
+  return (
+    <section className="grid gap-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">History</h2>
+        <div className="flex items-center gap-3">
           {streak > 0 && (
             <p className="flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400">
               <Flame className="size-4" aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
             </p>
           )}
+          {recent.length > 0 && (
+            <Link href="/workout/history" className="text-sm text-primary hover:underline">
+              See all
+            </Link>
+          )}
         </div>
-        <WorkoutCalendar today={today} workouts={calendar} />
-        {recent.length ? (
-          <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-            {recent.slice(0, 8).map((w) => (
-              <li key={w.id}>
-                <Link href={`/workout/history/${w.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
-                  <span className="flex-1 font-medium">{w.name}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {new Date(`${w.performed_on}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">Finished workouts will show up here.</p>
-        )}
-      </section>
-    </>
+      </div>
+      <WorkoutCalendar today={today} workouts={recent.filter((w) => w.performed_on >= addDays(today, -35))} />
+      {items.length ? <HistoryList items={items.slice(0, 5)} units={units} /> : <p className="text-sm text-muted-foreground">Finished workouts will show up here.</p>}
+    </section>
   );
 }
 

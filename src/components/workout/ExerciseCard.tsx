@@ -216,6 +216,7 @@ export function ExerciseCard({
   units = DEFAULT_UNITS,
   editing = false,
   registerFlush,
+  registerPending,
 }: {
   ex: LoggerExercise;
   workoutId: string;
@@ -224,6 +225,8 @@ export function ExerciseCard({
   editing?: boolean;
   /** Lets the screen save every changed row at once (edit mode's Save). The function resolves false if a row couldn't be saved. */
   registerFlush?: (slug: string, flush: (() => Promise<boolean>) | null) => void;
+  /** Lets the screen ask, when finishing, how many sets aren't ticked yet and tick them all. */
+  registerPending?: (slug: string, api: PendingApi | null) => void;
   /** Called after a set is saved; `next` describes the following set for the rest timer. */
   onSetSaved: (restSeconds: number, next: string | undefined) => void;
   onSetsChange: (slug: string, sets: LoggedSet[]) => void;
@@ -302,7 +305,7 @@ export function ExerciseCard({
   };
 
   /** Saves row i; resolves false if it couldn't be saved (the row shows why). */
-  const save = async (i: number): Promise<boolean> => {
+  const save = async (i: number, opts: { quiet?: boolean } = {}): Promise<boolean> => {
     const row = rows[i];
     const checked = rowValues(row, type, units);
     if (!checked.ok) {
@@ -345,6 +348,7 @@ export function ExerciseCard({
         return x;
       }),
     );
+    if (opts.quiet) return true;
     const nextRow = rows.slice(i + 1).find((x) => !isDone(x));
     onSetSaved(ex.restSeconds, nextRow ? `Next: set ${labels[rows.indexOf(nextRow)]}${nextHint(nextRow)}` : undefined);
     return true;
@@ -364,6 +368,56 @@ export function ExerciseCard({
     registerFlush(ex.slug, () => flushRef.current());
     return () => registerFlush(ex.slug, null);
   }, [registerFlush, ex.slug]);
+
+  // Finishing with sets not ticked: the screen asks how many there are and can log them all.
+  const pendingRef = useRef<PendingApi>({ count: () => 0, completeAll: async () => true });
+  useEffect(() => {
+    pendingRef.current = {
+      count: () => rows.filter((r) => !isDone(r) && !r.saving && rowValues(r, type, units).ok).length,
+      completeAll: async () => {
+        let ok = true;
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          if (!isDone(r) && !r.saving && rowValues(r, type, units).ok && !(await save(i, { quiet: true }))) ok = false;
+        }
+        return ok;
+      },
+    };
+  });
+  useEffect(() => {
+    if (!registerPending) return;
+    registerPending(ex.slug, { count: () => pendingRef.current.count(), completeAll: () => pendingRef.current.completeAll() });
+    return () => registerPending(ex.slug, null);
+  }, [registerPending, ex.slug]);
+
+  /** Unticks a logged set: it leaves the log (here and on the server) but its values stay in the row. */
+  const uncheck = async (i: number) => {
+    const row = rows[i];
+    const queued = await outbox.discard(keyFor(row));
+    const serverId = row.savedId && row.savedId !== QUEUED ? row.savedId : queued.id;
+    if (serverId) {
+      try {
+        const r = await deleteSet({ id: serverId });
+        if (!r.ok) return update(i, { error: r.error });
+      } catch {
+        return update(i, { error: "Unticking a set that's already uploaded needs a connection. Try again when you have signal." });
+      }
+    }
+    update(i, { savedId: null, dirty: false, error: null, justSaved: false });
+  };
+
+  /** Copies last time's values into a row (tap on the Previous column). */
+  const copyPrevious = (i: number, prev: SetValues) => {
+    const f = TRACKING_FIELDS[type];
+    update(i, {
+      ...(f.weight && prev.weightKg !== null ? { weight: c.weightText(prev.weightKg) } : {}),
+      ...(f.reps && prev.reps !== null ? { reps: String(prev.reps) } : {}),
+      ...(f.duration && prev.durationSeconds !== null ? { duration: c.durationText(prev.durationSeconds) } : {}),
+      ...(f.distance && prev.distanceM !== null ? { distance: c.distanceText(prev.distanceM) } : {}),
+      dirty: Boolean(rows[i].savedId) || rows[i].dirty,
+      error: null,
+    });
+  };
 
   const remove = async (i: number) => {
     const row = rows[i];
@@ -390,7 +444,12 @@ export function ExerciseCard({
         ...all,
         {
           ...blankRow(nextNumber),
+          setType: last?.setType === "warmup" ? "warmup" : "normal",
           weight: last?.weight ?? "",
+          reps: last?.reps ?? "",
+          duration: last?.duration ?? "",
+          distance: last?.distance ?? "",
+          targetWeight: last?.targetWeight ?? null,
           targetReps: last?.targetReps ?? ex.repMax ?? null,
           targetDuration: last?.targetDuration ?? null,
           targetDistance: last?.targetDistance ?? null,
@@ -525,9 +584,9 @@ export function ExerciseCard({
       </header>
 
       <div className="px-2 pb-2">
-        <div className={cn(grid, "items-center gap-1.5 px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase")}>
+        <div className={cn(grid, "items-center gap-1 px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase")}>
           <span className="text-center">Set</span>
-          <span>Previous</span>
+          <span className="truncate">Previous</span>
           {inputs.map((k) => (
             <span key={k} className={cn("text-center", k === "weight" && "normal-case")}>
               {header[k]}
@@ -550,7 +609,8 @@ export function ExerciseCard({
             records={records.get(row.key) ?? []}
             waiting={row.savedId === QUEUED && !row.dirty && outbox.isQueued(keyFor(row))}
             onChange={(patch) => update(i, { ...patch, dirty: true, error: null })}
-            onSave={() => save(i)}
+            onSave={() => (!editing && isDone(row) ? uncheck(i) : save(i))}
+            onCopyPrevious={(p) => copyPrevious(i, p)}
             onType={() => setTypeFor(i)}
             onRemove={() => remove(i)}
             onAnimationEnd={() => update(i, { justSaved: false })}
@@ -643,8 +703,13 @@ function WarmupPreview({ workingKg, sets, units }: { workingKg: number; sets: Wa
 }
 
 type InputKind = "weight" | "reps" | "distance" | "duration";
-const GRID_TWO = "grid grid-cols-[2.25rem_minmax(0,1fr)_4.25rem_3.5rem_3rem_2.75rem]";
-const GRID_ONE = "grid grid-cols-[2.25rem_minmax(0,1fr)_6.25rem_3rem_2.75rem]";
+export interface PendingApi {
+  count: () => number;
+  completeAll: () => Promise<boolean>;
+}
+// Narrow fixed columns so "Previous" stays readable on a 375 px phone.
+const GRID_TWO = "grid grid-cols-[2rem_minmax(0,1fr)_3.75rem_3rem_2.5rem_2.5rem]";
+const GRID_ONE = "grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_2.5rem_2.5rem]";
 const FIELD = "h-10 w-full rounded-md border border-transparent bg-muted/60 px-1 text-center text-base font-medium tabular-nums placeholder:text-muted-foreground/70 focus:border-ring focus:bg-background focus:outline-none";
 
 function SetRow({
@@ -660,6 +725,7 @@ function SetRow({
   waiting,
   onChange,
   onSave,
+  onCopyPrevious,
   onType,
   onRemove,
   onAnimationEnd,
@@ -677,6 +743,7 @@ function SetRow({
   records: string[];
   onChange: (patch: Partial<Row>) => void;
   onSave: () => void;
+  onCopyPrevious: (previous: SetValues) => void;
   onType: () => void;
   onRemove: () => void;
   onAnimationEnd: () => void;
@@ -733,7 +800,7 @@ function SetRow({
         style={{ transform: `translateX(${dx}px)`, touchAction: "pan-y" }}
         className={cn(
           grid,
-          "relative items-center gap-1.5 bg-card px-2 py-1",
+          "relative items-center gap-1 bg-card px-2 py-1",
           dx === 0 && "transition-transform duration-200",
           done && "bg-emerald-50 dark:bg-emerald-950/40",
           row.justSaved && "animate-row-flash",
@@ -752,7 +819,18 @@ function SetRow({
           )}
           {waiting && <CloudOff className="absolute -bottom-1 -right-1 size-3.5 text-sky-600 dark:text-sky-400" aria-label="Saved on this phone, uploads when you have signal" />}
         </button>
-        <span className="truncate text-sm text-muted-foreground tabular-nums">{previous ? formatSet(type, previous, units, { compact: true }) : "—"}</span>
+        {previous ? (
+          <button
+            type="button"
+            onClick={() => onCopyPrevious(previous)}
+            className="h-9 truncate rounded-md px-1 text-left text-sm text-muted-foreground tabular-nums hover:bg-muted hover:text-foreground"
+            aria-label={`${a11y}: last time ${formatSet(type, previous, units)}. Use these values`}
+          >
+            {formatSet(type, previous, units, { compact: true })}
+          </button>
+        ) : (
+          <span className="truncate text-sm text-muted-foreground">—</span>
+        )}
         {inputs.map((k) => (
           <input
             key={k}
@@ -785,6 +863,7 @@ function SetRow({
           onClick={onSave}
           disabled={row.saving}
           aria-label={done ? `${a11y} saved` : `Save ${a11y}`}
+          title={done ? "Tap to untick" : undefined}
           aria-pressed={done}
           className={cn(
             "grid size-10 place-items-center rounded-lg transition-colors duration-200",

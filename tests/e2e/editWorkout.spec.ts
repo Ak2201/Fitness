@@ -38,6 +38,7 @@ test("finish a workout, edit a set and the title, see the summary update, then d
   await page.getByRole("button", { name: "Add exercise" }).click();
   await page.getByRole("dialog").getByLabel("Search exercises").fill("Barbell Bench Press");
   await page.getByRole("dialog").getByRole("button", { name: /^B Barbell Bench Press/ }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add 1 exercise" }).click();
   const live = page.locator("section[aria-labelledby^='ex-']:visible");
   await live.getByLabel("Barbell Bench Press set 1 weight in kg").fill("60");
   await live.getByLabel("Barbell Bench Press set 1 reps").fill("8");

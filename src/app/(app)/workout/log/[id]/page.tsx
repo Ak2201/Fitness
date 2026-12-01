@@ -7,7 +7,7 @@ import { WorkoutLogger } from "@/components/workout/WorkoutLogger";
 import { requireUser } from "@/lib/auth/session";
 import { EXERCISES } from "@/lib/training/library";
 import { getUnits } from "@/lib/units/queries";
-import { getCustomExercises, getExerciseHistory, getExerciseInfo, getWorkoutWithSets } from "@/lib/workouts/queries";
+import { getCustomExercises, getExerciseHistory, getExerciseInfo, getRecentExerciseSlugs, getWorkoutWithSets } from "@/lib/workouts/queries";
 import { buildLoggerExercises } from "@/lib/workouts/viewModel";
 
 export const metadata: Metadata = { title: "Workout in progress" };
@@ -30,10 +30,11 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
   const { workout, sets } = data;
   if (workout.finished_at) redirect(`/workout/history/${id}`);
 
-  const [{ data: rows }, custom, units] = await Promise.all([
+  const [{ data: rows }, custom, units, recent] = await Promise.all([
     supabase.from("workout_exercises").select("*").eq("workout_log_id", id).order("position").order("id"),
     getCustomExercises(supabase),
     getUnits(supabase, userId),
+    getRecentExerciseSlugs(supabase),
   ]);
   const slugs = [...new Set([...(rows ?? []).map((r) => r.exercise_slug), ...sets.map((s) => s.exercise_slug)])];
   const [{ history, bests }, info] = await Promise.all([getExerciseHistory(supabase, slugs, id), getExerciseInfo(supabase, slugs)]);
@@ -53,6 +54,7 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
       exercises={exercises}
       library={library}
       units={units}
+      recent={recent}
     />
   );
 }

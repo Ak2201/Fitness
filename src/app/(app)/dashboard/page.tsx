@@ -17,9 +17,7 @@ import { dayBalance } from "@/lib/activity/balance";
 import { getGoalView } from "@/lib/progress/goalProjection.server";
 import { getBalanceInputs } from "@/lib/activity/queries";
 import { getUserToday } from "@/lib/time/server";
-import { OpenWorkoutBanner } from "@/components/workout/OpenWorkoutBanner";
 import { AdjustmentCard } from "@/components/ai/AdjustmentCard";
-import { getOpenWorkout } from "@/lib/workouts/queries";
 import { sessionMinutes, toWeekDays } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
 
@@ -62,9 +60,8 @@ async function TodayContent() {
         }
       : null;
 
-  const [todayLogs, openWorkout, { data: recentWeights }] = await Promise.all([
+  const [todayLogs, { data: recentWeights }] = await Promise.all([
     getLogsForDate(supabase, await getUserToday()),
-    getOpenWorkout(supabase),
     supabase.from("body_metrics").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(14),
   ]);
   const todayIso = await getUserToday();
@@ -95,7 +92,6 @@ async function TodayContent() {
         </h1>
       </header>
 
-      {openWorkout && <OpenWorkoutBanner workout={openWorkout} />}
       <AdjustmentCard actionableOnly />
       {goal && <GoalDateCard view={goal} />}
       <Link href="/progress/week" className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">

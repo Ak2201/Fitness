@@ -207,6 +207,7 @@ export async function finishWorkout(input: unknown): Promise<ActionResult> {
     .update({
       finished_at: finishedAt.toISOString(),
       notes: parsed.data.notes || null,
+      ...(parsed.data.name ? { name: parsed.data.name } : {}),
       duration_seconds: duration !== null && duration >= 0 && duration <= 86400 ? duration : null,
     })
     .eq("id", parsed.data.workoutId)

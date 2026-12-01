@@ -41,6 +41,7 @@ test("warm-ups, reorder, then statistics, monthly report and exercise tabs", asy
     await page.getByRole("button", { name: "Add exercise" }).click();
     await page.getByRole("dialog").getByLabel("Search exercises").fill(search);
     await page.getByRole("dialog").getByRole("button", { name: label }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Add 1 exercise" }).click();
     await expect(page.getByRole("heading", { name: search })).toBeVisible();
   }
   const live = page.locator("section[aria-labelledby^='ex-']:visible");

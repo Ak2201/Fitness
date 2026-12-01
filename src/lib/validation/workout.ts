@@ -62,6 +62,8 @@ export const idSchema = z.object({ id: z.uuid() });
 export const finishWorkoutSchema = z.object({
   workoutId: z.uuid(),
   notes: z.string().trim().max(500, "Keep notes under 500 characters").optional(),
+  /** The title you give the workout as you finish (unchanged when left out). */
+  name: z.string().trim().min(1, "Give the workout a name").max(40, "Keep the name under 40 characters").optional(),
 });
 
 export const addExerciseSchema = z.object({ workoutId: z.uuid(), exerciseSlug: exerciseSlugSchema });

@@ -57,21 +57,21 @@ async function StatsContent({ searchParams }: { searchParams: Promise<Record<str
 
   return (
     <div className="grid gap-5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Period" className="flex gap-1 rounded-lg bg-muted p-1">
           {[7, 30, 90].map((d) => (
             <Link
               key={d}
               href={d === 30 ? "/workout/stats" : `/workout/stats?range=${d}`}
               aria-current={range === d ? "page" : undefined}
-              className={cn("rounded-md px-3 py-1.5 text-sm font-medium", range === d ? "bg-background shadow-sm" : "text-muted-foreground")}
+              className={cn("rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap", range === d ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
               {d} days
             </Link>
           ))}
         </nav>
         {streak > 0 && (
-          <p className="flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400">
+          <p className="flex items-center gap-1 text-sm font-medium whitespace-nowrap text-orange-600 dark:text-orange-400">
             <Flame className="size-4" aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
           </p>
         )}

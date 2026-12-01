@@ -3,15 +3,16 @@
 import { ChevronLeft, CircleAlert, CloudOff, Dumbbell, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { addExercise, discardWorkout, finishWorkout, reorderExercises, replaceExercise } from "@/app/(app)/workout/actions";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { addExercise, discardWorkout, finishWorkout, reorderExercises, replaceExercise, setSuperset } from "@/app/(app)/workout/actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DISCLAIMER } from "@/lib/config";
 import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
+import { loadRest, saveRest } from "@/lib/workouts/restStore";
 import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
 import { ExerciseActions } from "./ExerciseActions";
-import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
+import { ExerciseCard, type LoggedSet, type PendingApi } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
 import { OutboxProvider, useOutbox } from "./Outbox";
 import { ReorderSheet } from "./ReorderSheet";
@@ -70,6 +71,8 @@ interface LoggerProps {
   library?: readonly PickerExercise[];
   /** Units to show and type weights/distances in (values are always sent as kg and metres). */
   units?: Units;
+  /** Exercises you logged recently, most recent first (shown first in the picker). */
+  recent?: readonly string[];
 }
 
 /** The live workout screen. Sets save through an outbox, so logging keeps working without signal. */
@@ -89,6 +92,7 @@ function LoggerBody({
   exercises,
   library = [],
   units = DEFAULT_UNITS,
+  recent = [],
 }: LoggerProps) {
   const router = useRouter();
   const outbox = useOutbox();
@@ -98,10 +102,45 @@ function LoggerBody({
     [outbox.restored, workoutId],
   );
   const nameOf = (slug: string) => exercises.find((e) => e.slug === slug)?.name ?? slug;
-  const [rest, setRest] = useState<RestState | null>(null);
+  const [rest, setRestState] = useState<RestState | null>(null);
+  // The rest timer is kept in this browser so it keeps running (and shows in the mini bar) if you leave this screen.
+  const setRest = useCallback(
+    (next: RestState | null | ((r: RestState | null) => RestState | null)) =>
+      setRestState((r) => {
+        const v = typeof next === "function" ? next(r) : next;
+        saveRest(workoutId, v);
+        return v;
+      }),
+    [workoutId],
+  );
+  useEffect(() => {
+    const stored = loadRest(workoutId);
+    if (!stored || stored.endsAt < Date.now() - 60_000) return;
+    const t = setTimeout(() => setRestState(stored), 0);
+    return () => clearTimeout(t);
+  }, [workoutId]);
+  const pendingApis = useRef(new Map<string, PendingApi>());
+  const registerPending = useCallback((slug: string, api: PendingApi | null) => {
+    if (api) pendingApis.current.set(slug, api);
+    else pendingApis.current.delete(slug);
+  }, []);
+  const [unticked, setUnticked] = useState(0);
+  const [title, setTitle] = useState(name);
   const [logged, setLogged] = useState<Record<string, LoggedSet[]>>({});
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; id: string } | null>(null);
+  const openFinish = () => {
+    setError(null);
+    setUnticked([...pendingApis.current.values()].reduce((t, a) => t + a.count(), 0));
+    setFinishing(true);
+  };
+  const logUnticked = () =>
+    start(async () => {
+      setError(null);
+      const results = await Promise.all([...pendingApis.current.values()].map((a) => a.completeAll()));
+      if (results.some((ok) => !ok)) setError("Some sets couldn't be logged. Check the highlighted rows.");
+      else setUnticked(0);
+    });
   const [finishing, setFinishing] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [reorderError, setReorderError] = useState<string | null>(null);
@@ -135,14 +174,40 @@ function LoggerBody({
     setRest({ endsAt: Date.now() + restSeconds * 1000, totalSeconds: restSeconds, next });
   };
 
-  const pick = (slug: string) => {
+  const pick = (slugs: readonly string[], asSuperset = false) => {
     const p = picker;
     setPicker(null);
-    if (!p) return;
+    if (!p || slugs.length === 0) return;
     start(async () => {
       setError(null);
-      const r = p.mode === "add" ? await addExercise({ workoutId, exerciseSlug: slug }) : await replaceExercise({ id: p.id, exerciseSlug: slug });
-      if (!r.ok) setError(r.error);
+      try {
+        if (p.mode === "replace") {
+          const r = await replaceExercise({ id: p.id, exerciseSlug: slugs[0] });
+          if (!r.ok) setError(r.error);
+        } else {
+          const added: string[] = [];
+          for (const slug of slugs) {
+            const r = await addExercise({ workoutId, exerciseSlug: slug });
+            if (!r.ok) {
+              setError(r.error);
+              break;
+            }
+            if (r.id) added.push(r.id);
+          }
+          // Superset: link each new exercise with the next one.
+          if (asSuperset && added.length > 1) {
+            for (const id of added.slice(0, -1)) {
+              const r = await setSuperset({ id, join: true });
+              if (!r.ok) {
+                setError(r.error);
+                break;
+              }
+            }
+          }
+        }
+      } catch {
+        setError("Changing exercises needs a connection. Try again when you have signal.");
+      }
       router.refresh();
     });
   };
@@ -158,12 +223,13 @@ function LoggerBody({
       }
       let r: Awaited<ReturnType<typeof finishWorkout>>;
       try {
-        r = await finishWorkout({ workoutId, notes });
+        r = await finishWorkout({ workoutId, notes, name: title.trim() || name });
       } catch {
         setError("No connection. Your sets are safe; finish when you have signal.");
         return;
       }
       if (r && !r.ok) setError(r.error); // success redirects
+      else saveRest(workoutId, null);
     });
 
   // Confirmation is shown in the page (browser confirm() pop-ups are blocked in some browsers and
@@ -172,6 +238,7 @@ function LoggerBody({
     start(async () => {
       setError(null);
       await outbox.discardWhere((q) => q.input.workoutId === workoutId);
+      saveRest(workoutId, null);
       const r = await discardWorkout({ id: workoutId });
       if (r && !r.ok) {
         setError(r.error);
@@ -205,7 +272,7 @@ function LoggerBody({
           <Link href="/workout" className="-ml-2 flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:text-foreground">
             <ChevronLeft className="size-4" aria-hidden /> Workout
           </Link>
-          <Button size="sm" className="h-9 bg-emerald-600 px-4 font-semibold text-white hover:bg-emerald-600/90" onClick={() => setFinishing(true)}>
+          <Button size="sm" className="h-9 bg-emerald-600 px-4 font-semibold text-white hover:bg-emerald-600/90" onClick={openFinish}>
             Finish
           </Button>
         </div>
@@ -280,6 +347,7 @@ function LoggerBody({
           units={units}
           onSetSaved={onSetSaved(i)}
           onSetsChange={onSetsChange}
+          registerPending={registerPending}
           onOpenMenu={ex.id ? () => setMenuFor(ex.id) : undefined}
           supersetLabel={ex.supersetGroup !== null ? `Superset ${groups.get(ex.supersetGroup)}` : null}
         />
@@ -313,6 +381,31 @@ function LoggerBody({
             <dd className="font-semibold tabular-nums">{stats.setsDone}</dd>
           </div>
         </dl>
+        {unticked > 0 && (
+          <div role="group" aria-labelledby="unticked-q" className="grid gap-2 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3">
+            <p id="unticked-q" className="text-sm font-medium">
+              {unticked} {unticked === 1 ? "set isn't" : "sets aren't"} ticked. Log {unticked === 1 ? "it" : "them"} with the values shown, or finish without{" "}
+              {unticked === 1 ? "it" : "them"}.
+            </p>
+            <div className="flex gap-2">
+              <Button className="h-10 flex-1" onClick={logUnticked} disabled={pending}>
+                Log {unticked === 1 ? "it" : "them"}
+              </Button>
+              <Button variant="outline" className="h-10 flex-1" onClick={() => setUnticked(0)} disabled={pending}>
+                Leave out
+              </Button>
+            </div>
+          </div>
+        )}
+        <label className="grid gap-1.5 text-sm font-medium">
+          Title
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={40}
+            className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal"
+          />
+        </label>
         <label className="grid gap-1.5 text-sm font-medium">
           Notes <span className="font-normal text-muted-foreground">(optional)</span>
           <textarea
@@ -392,7 +485,9 @@ function LoggerBody({
         title={picker?.mode === "replace" ? "Replace exercise" : "Add exercise"}
         exercises={library}
         exclude={inWorkout}
-        onPick={pick}
+        onPick={(slug) => pick([slug])}
+        onPickMany={picker?.mode === "add" ? pick : undefined}
+        recent={recent}
         workoutId={picker?.mode === "add" ? workoutId : undefined}
       />
 

@@ -7,6 +7,7 @@ import { bestE1RM } from "./e1rm";
 import { bestsFrom, type ExerciseBests, type SetType } from "./records";
 import type { ExerciseInfo } from "./start";
 import { asTrackingType, setVolumeKg } from "./tracking";
+import { liveStats } from "./viewModel";
 
 const numOrNull = (v: number | string | null) => (v === null ? null : Number(v));
 
@@ -296,4 +297,68 @@ export async function getPreviousVolume(supabase: Client, name: string, before: 
       .reduce((t, s) => t + setVolumeKg(info(s.exercise_slug)?.trackingType ?? "weight_reps", { weightKg: numOrNull(s.weight_kg), reps: s.reps }), 0),
   );
   return { id: prev.id, volumeKg, date: prev.performed_on };
+}
+
+/** Exercises you logged most recently (newest first), for the top of the exercise picker. */
+export async function getRecentExerciseSlugs(supabase: Client, limit = 10): Promise<string[]> {
+  const { data } = await supabase.from("workout_sets").select("exercise_slug").order("created_at", { ascending: false }).limit(300);
+  const out: string[] = [];
+  for (const r of data ?? []) {
+    if (!out.includes(r.exercise_slug)) out.push(r.exercise_slug);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+export interface HistoryItem {
+  id: string;
+  name: string;
+  performedOn: string;
+  durationSeconds: number | null;
+  setsDone: number;
+  volumeKg: number;
+  exercises: string[];
+}
+
+/** Finished workouts performed between two dates (inclusive), newest first, with their totals. */
+export async function getWorkoutsBetween(supabase: Client, from: string, to: string): Promise<HistoryItem[]> {
+  const { data: logs } = await supabase
+    .from("workout_logs")
+    .select("id, name, performed_on, started_at, finished_at, duration_seconds")
+    .not("finished_at", "is", null)
+    .gte("performed_on", from)
+    .lte("performed_on", to)
+    .order("started_at", { ascending: false })
+    .limit(200);
+  if (!logs?.length) return [];
+  const { data: sets } = await supabase
+    .from("workout_sets")
+    .select("workout_log_id, exercise_slug, weight_kg, reps, duration_seconds, distance_m, set_type, position")
+    .in("workout_log_id", logs.map((l) => l.id))
+    .order("position")
+    .limit(5000);
+  const info = await getExerciseInfo(supabase, [...new Set((sets ?? []).map((s) => s.exercise_slug))]);
+  return logs.map((l) => {
+    const mine = (sets ?? []).filter((s) => s.workout_log_id === l.id);
+    const stats = liveStats(
+      mine.map((s) => ({
+        weightKg: numOrNull(s.weight_kg),
+        reps: s.reps,
+        durationSeconds: s.duration_seconds,
+        distanceM: numOrNull(s.distance_m),
+        setType: s.set_type as SetType,
+        trackingType: info(s.exercise_slug)?.trackingType ?? "weight_reps",
+      })),
+    );
+    const seconds = l.duration_seconds ?? (l.finished_at ? Math.round((Date.parse(l.finished_at) - Date.parse(l.started_at)) / 1000) : null);
+    return {
+      id: l.id,
+      name: l.name,
+      performedOn: l.performed_on,
+      durationSeconds: seconds !== null && seconds > 0 && seconds < 86400 ? seconds : null,
+      setsDone: stats.setsDone,
+      volumeKg: stats.volumeKg,
+      exercises: [...new Set(mine.map((s) => info(s.exercise_slug)?.name ?? s.exercise_slug))],
+    };
+  });
 }

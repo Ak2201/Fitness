@@ -11,7 +11,9 @@ import { getLogsForDate } from "@/lib/food/queries";
 import { MEAL_LABELS, MEALS, sumMacros } from "@/lib/food/nutrition";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
 import { rollingAverage } from "@/lib/progress/weight";
+import { GoalDateCard } from "@/components/progress/GoalDateCard";
 import { dayBalance } from "@/lib/activity/balance";
+import { getGoalView } from "@/lib/progress/goalProjection.server";
 import { getBalanceInputs } from "@/lib/activity/queries";
 import { getUserToday } from "@/lib/time/server";
 import { OpenWorkoutBanner } from "@/components/workout/OpenWorkoutBanner";
@@ -62,6 +64,7 @@ async function TodayContent() {
     supabase.from("body_metrics").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(14),
   ]);
   const todayIso = await getUserToday();
+  const goal = await getGoalView(supabase, plan, todayIso);
   const latestKg = weight ? Number(weight.weight_kg) : Number(plan.start_weight_kg);
   const [todayInputs] = await getBalanceInputs(supabase, [todayIso]);
   const todayBalance = dayBalance(todayInputs, { bmr: plan.bmr, tdee: plan.tdee, calorieTarget: plan.calorie_target, weightKg: latestKg });
@@ -90,6 +93,7 @@ async function TodayContent() {
 
       {openWorkout && <OpenWorkoutBanner workout={openWorkout} />}
       <AdjustmentCard actionableOnly />
+      {goal && <GoalDateCard view={goal} />}
 
       <TodayOverview
         base={{ calories: plan.calorie_target, proteinG: plan.protein_g, fatG: plan.fat_g, carbG: plan.carb_g }}

@@ -7,6 +7,8 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { StrengthChart } from "@/components/progress/StrengthChart";
 import { WeighInForm, WeighInList } from "@/components/progress/WeighInForm";
 import { WeightChart } from "@/components/progress/WeightChart";
+import { GoalDateCard } from "@/components/progress/GoalDateCard";
+import { getGoalView } from "@/lib/progress/goalProjection.server";
 import { requireUser } from "@/lib/auth/session";
 import { averageBalance, dayBalance, lastNDays, plannedBalance } from "@/lib/activity/balance";
 import { getBalanceInputs } from "@/lib/activity/queries";
@@ -65,8 +67,11 @@ async function ProgressContent() {
     .map(([slug, points]) => ({ slug, name: EXERCISES_BY_SLUG.get(slug)?.name ?? slug, points }))
     .sort((a, b) => b.points.length - a.points.length || a.name.localeCompare(b.name));
 
+  const goal = plan ? await getGoalView(supabase, plan, today) : null;
+
   return (
     <>
+      {goal && <GoalDateCard view={goal} showHistory />}
       <AdjustmentCard />
       <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="weight-h">
         <div className="flex items-start justify-between gap-3">

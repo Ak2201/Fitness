@@ -126,6 +126,22 @@ describe("createPlan", () => {
     expect(args.p_program.sessions.map((s) => s.name)).toEqual(["Upper A", "Lower A", "Upper B", "Lower B"]);
   });
 
+  it("saves the chosen gym and cardio days and builds the program on them", async () => {
+    await run({ ...valid, gymDays: [5, 1, 2, 4], cardioTypes: ["badminton"], cardioDays: { badminton: [7, 6], walking: [1] } });
+    expect(call(opFor("training_schedule", "upsert"), "upsert")).toEqual([
+      { user_id: "user-1", gym_days: [1, 2, 4, 5], cardio_days: { badminton: [6, 7] } },
+      { onConflict: "user_id" },
+    ]);
+    const rpc = ops.find((o) => o.table === "rpc:create_program");
+    const [, args] = rpc!.calls[0][1] as [string, { p_program: { cardio: { sessions: { dayOfWeek: number; type: string }[] } } }];
+    expect(args.p_program.cardio.sessions.map((c) => [c.dayOfWeek, c.type])).toEqual([[6, "badminton"], [7, "badminton"]]);
+  });
+
+  it("training days always follow the number of gym days picked", async () => {
+    await run({ ...valid, trainingDays: 6, gymDays: [1, 3, 5] });
+    expect(call(opFor("plans", "insert"), "insert")?.[0]).toMatchObject({ training_days: 3 });
+  });
+
   it("still redirects to the plan if program creation fails (the page offers a retry)", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const base = responder;

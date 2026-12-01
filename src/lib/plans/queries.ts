@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/types/database";
+import { scheduleFromRow, type TrainingSchedule } from "./schedule";
 
 type Client = SupabaseClient<Database>;
 
@@ -32,4 +33,10 @@ export async function getLatestWeight(supabase: Client, userId: string): Promise
     .maybeSingle();
   if (error) throw new Error(`getLatestWeight failed (${error.code})`);
   return data;
+}
+
+/** The user's chosen gym and cardio days, or null if they haven't picked any yet. */
+export async function getTrainingSchedule(supabase: Client): Promise<TrainingSchedule | null> {
+  const { data } = await supabase.from("training_schedule").select("gym_days, cardio_days").maybeSingle();
+  return scheduleFromRow(data);
 }

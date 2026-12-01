@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { dayTypeColumns, dayTypesFor, programInputFromPlan } from "@/lib/plans/program";
+import { getTrainingSchedule } from "@/lib/plans/queries";
 import { buildProgram } from "@/lib/training";
 
 const planIdSchema = z.uuid();
@@ -37,7 +38,7 @@ export async function generateProgram(formData: FormData): Promise<void> {
     if (error) console.error("[generateProgram] plans.update failed", error.code ?? "unknown");
   }
 
-  const program = buildProgram(programInputFromPlan(plan, profile?.experience_level));
+  const program = buildProgram(programInputFromPlan(plan, profile?.experience_level, await getTrainingSchedule(supabase)));
   const { error } = await supabase.rpc("create_program", { p_plan_id: planId, p_program: program as never });
   if (error) console.error("[generateProgram] create_program failed", error.code ?? "unknown");
 

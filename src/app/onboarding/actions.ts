@@ -7,6 +7,7 @@ import { resolveToday, toBodyMetricUpsert, toPlanInput, toPlanInsert, toProfileU
 import { dayTypeColumns, dayTypesFor } from "@/lib/plans/program";
 import { buildProgram } from "@/lib/training";
 import { makeOnboardingSchema } from "@/lib/validation/onboarding";
+import { normalizeDays } from "@/lib/validation/schedule";
 
 export interface CreatePlanResult {
   error: string;
@@ -51,9 +52,15 @@ export async function createPlan(values: unknown, clientToday?: string): Promise
     experience: v.experienceLevel,
     goal: v.goal,
     cardioTypes: v.cardioTypes,
-    gymDays: v.gymDays,
-    cardioDays: v.cardioDays,
+    gymDays: normalizeDays(v.gymDays),
+    cardioDays: cardioDaysFor(v.cardioTypes, v.cardioDays),
   });
+
+  const schedule = await supabase.from("training_schedule").upsert(
+    { user_id: userId, gym_days: normalizeDays(v.gymDays), cardio_days: cardioDaysFor(v.cardioTypes, v.cardioDays) },
+    { onConflict: "user_id" },
+  );
+  if (schedule.error) return failure("training_schedule", schedule.error.code);
 
   const profile = await supabase.from("profiles").update(toProfileUpdate(v)).eq("id", userId);
   if (profile.error) return failure("profile", profile.error.code);
@@ -92,4 +99,14 @@ function failure(step: string, code: string | undefined): CreatePlanResult {
   // Log only the step and DB error code — never user values.
   console.error(`[createPlan] ${step} failed`, code ?? "unknown");
   return { error: "We couldn't save your plan. Please try again." };
+}
+
+/** Only keep days for cardio types that are still selected, sorted. */
+function cardioDaysFor(types: readonly string[], days: Partial<Record<string, number[]>> | undefined) {
+  const out: Record<string, number[]> = {};
+  for (const t of types) {
+    const d = days?.[t];
+    if (d?.length) out[t] = normalizeDays(d);
+  }
+  return out;
 }

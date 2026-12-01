@@ -13,6 +13,7 @@ import { requireUser } from "@/lib/auth/session";
 import { addDays, ageFromDob, type Goal, type Sex } from "@/lib/nutrition";
 import { programInputFromPlan } from "@/lib/plans/program";
 import { getUserToday } from "@/lib/time/server";
+import { getTrainingSchedule } from "@/lib/plans/queries";
 import { buildProgram } from "@/lib/training";
 
 export interface WeeklyCheck {
@@ -179,7 +180,7 @@ export async function applyAdjustment(input: unknown): Promise<{ ok: true; planI
     return { ok: false, error: "Couldn't apply that. Please try again." };
   }
 
-  const program = buildProgram(programInputFromPlan(created, profile.experience_level));
+  const program = buildProgram(programInputFromPlan(created, profile.experience_level, await getTrainingSchedule(supabase)));
   const rpc = await supabase.rpc("create_program", { p_plan_id: created.id, p_program: program as never });
   if (rpc.error) console.error("[adaptive] program failed", rpc.error.code ?? "unknown"); // plan page offers "Generate my schedule"
 

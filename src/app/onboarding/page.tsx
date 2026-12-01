@@ -7,7 +7,7 @@ import { TimeZoneCookie } from "@/components/TimeZoneCookie";
 import { requireUser } from "@/lib/auth/session";
 import { getUserToday } from "@/lib/time/server";
 import { APP_NAME } from "@/lib/config";
-import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
+import { getLatestPlan, getLatestWeight, getProfile, getTrainingSchedule } from "@/lib/plans/queries";
 import { OnboardingWizard } from "./OnboardingWizard";
 
 export const metadata: Metadata = { title: "Set up your plan" };
@@ -32,11 +32,12 @@ export default function OnboardingPage() {
 
 async function OnboardingContent() {
   const { supabase, userId } = await requireUser();
-  const [profile, plan, weight, today] = await Promise.all([
+  const [profile, plan, weight, today, schedule] = await Promise.all([
     getProfile(supabase, userId),
     getLatestPlan(supabase, userId),
     getLatestWeight(supabase, userId),
     getUserToday(),
+    getTrainingSchedule(supabase),
   ]);
 
   // Prefill from what we already know (regenerating a plan shouldn't mean retyping everything).
@@ -53,6 +54,11 @@ async function OnboardingContent() {
       trainingDays: plan.training_days,
       minutesPerSession: plan.minutes_per_session,
       cardioTypes: plan.cardio_types as never,
+    }),
+    ...(schedule && {
+      gymDays: schedule.gymDays,
+      trainingDays: schedule.gymDays.length,
+      cardioDays: schedule.cardioDays,
     }),
   };
 

@@ -30,6 +30,7 @@ const isCardio = (v: string): v is CardioType => (CARDIO_TYPES as readonly strin
 export function programInputFromPlan(
   plan: Pick<Tables<"plans">, "training_days" | "minutes_per_session" | "goal" | "cardio_types">,
   experience: string | null | undefined,
+  schedule?: { gymDays: number[]; cardioDays: Partial<Record<CardioType, number[]>> } | null,
 ): ProgramInput {
   if (!isGoal(plan.goal)) throw new RangeError("plan has an unknown goal");
   return {
@@ -38,5 +39,8 @@ export function programInputFromPlan(
     goal: plan.goal,
     experience: isLevel(experience) ? experience : "beginner",
     cardioTypes: plan.cardio_types.filter(isCardio),
+    ...(schedule && schedule.gymDays.length === plan.training_days
+      ? { gymDays: schedule.gymDays, cardioDays: schedule.cardioDays }
+      : {}),
   };
 }

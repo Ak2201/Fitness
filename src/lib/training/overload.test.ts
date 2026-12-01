@@ -65,6 +65,7 @@ describe("planOverload", () => {
     const p = planOverload({ ...base, history: [session("d", [s(10, 10), s(10, 10)])] });
     expect(p.reason).toBe("add_reps");
     expect(p.sets[2]).toEqual({ setNumber: 3, weightKg: 10, reps: 10 });
+    expect(p.explanation).toMatch(/^Same weight: get all 3 sets to 10 reps at 10 kg/);
   });
 
   it("lower-body barbell lifts go up 5 kg; dumbbells in 2 kg steps", () => {

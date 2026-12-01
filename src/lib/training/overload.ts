@@ -193,7 +193,9 @@ export function planOverload(input: OverloadInput): OverloadPlan {
       : {
           reason: "add_reps",
           sets,
-          explanation: `↑ +1 rep: aim for ${targets.join(", ")} at ${bodyweight ? "bodyweight" : kg(w)} (last time ${last.sets.map((s) => s.reps).join(", ")}).`,
+          explanation: targets.some((t, i) => last.sets[i] && last.sets[i].weightKg === w && t > last.sets[i].reps)
+            ? `↑ +1 rep: aim for ${targets.join(", ")} at ${bodyweight ? "bodyweight" : kg(w)} (last time ${last.sets.map((s) => s.reps).join(", ")}).`
+            : `Same weight: get all ${input.sets} sets to ${input.repMax} reps at ${kg(w)} and the weight goes up next time (last time ${last.sets.map((s) => s.reps).join(", ")}).`,
           stalledSessions: stalled,
         };
   }

@@ -35,6 +35,13 @@ Single user first, but always multi-user safe (auth + RLS).
 - Exercise library: edit `src/data/exercises.json`, then `npm run db:seed-exercises`. Once the seed migration has
   been deployed, write the regenerated SQL to a NEW migration file instead of editing the old one.
 
+- Workouts (Phase 7): progressive overload is `src/lib/training/overload.ts` (reps +1 per set up to the top of
+  the range, then weight up; RPE-10 shortfall repeats; 3 missed targets → −10%). Targets are decided on the server
+  when a workout starts (`src/lib/workouts/start.ts`) and stored in `workout_exercises.targets`; `saveSet` copies the
+  set's target from there. Sessions run as a queue over the chosen gym days (`src/lib/training/queue.ts`); the goal
+  date is re-projected from food balance, weigh-ins and missed sessions (`src/lib/progress/goalDate.ts`).
+  Gym/cardio days live in `training_schedule`; changing them creates a new plan version.
+
 - Charts: Recharts client components using the validated `--viz-series-*` tokens in globals.css; always a legend
   for 2+ series, a tooltip, and a "Show as table" view.
 

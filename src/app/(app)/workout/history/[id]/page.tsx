@@ -137,7 +137,12 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
                         </span>
                         <span>
                           {s.weight_kg} kg × {s.reps}
-                          {s.target_reps !== null && <span className="text-muted-foreground"> (target {s.target_weight_kg ?? "–"} × {s.target_reps})</span>}
+                          {s.target_reps !== null && (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              (target {s.target_weight_kg === null ? `${s.target_reps} reps` : `${s.target_weight_kg} × ${s.target_reps}`})
+                            </span>
+                          )}
                           {s.rpe !== null && <span className="text-muted-foreground"> @ {s.rpe}</span>}
                         </span>
                       </li>

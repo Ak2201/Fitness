@@ -160,8 +160,8 @@ export function ExerciseCard({
     setRows((all) =>
       all.map((x, j) => {
         if (j === i) return { ...x, weight: String(weight), reps: String(reps), saving: false, savedId: r.id ?? x.savedId, dirty: false, justSaved: true };
-        // Carry the weight forward to the next untouched set that has no target of its own.
-        if (j === i + 1 && !x.savedId && !x.dirty && x.targetWeight === null) return { ...x, weight: String(weight) };
+        // Carry the weight forward to later untouched sets that have no target of their own.
+        if (j > i && !x.savedId && !x.dirty && x.targetWeight === null) return { ...x, weight: String(weight) };
         return x;
       }),
     );

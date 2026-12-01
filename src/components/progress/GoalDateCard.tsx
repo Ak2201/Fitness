@@ -27,7 +27,8 @@ export function GoalDateCard({ view, showHistory = false }: { view: GoalView; sh
           </span>
         )}
       </p>
-      <p className="text-sm">{describeGoalChange(p, view.originalTargetDate)}</p>
+      {/* The big date is already shown, so drop it from the "on pace" sentence. */}
+      <p className="text-sm">{describeGoalChange(p, view.originalTargetDate).replace(/^Goal date: [^.→]+\. /, "")}</p>
       <p className="text-xs text-muted-foreground">
         Pace {p.rateKgPerWeek.toFixed(2)} kg/week toward {p.targetWeightKg} kg ·{" "}
         {p.basis === "plan" ? "from your plan (log food to personalise)" : p.basis === "energy" ? "from food and activity you logged" : "from your logs and weigh-ins"}

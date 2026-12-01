@@ -251,6 +251,45 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await expect(page.getByText("88.5 cm")).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/week.png`, fullPage: true });
 
+  // 13b. Recipes and meal plans: a recipe from My foods, logged from Add food, then a plan for the rest of today
+  await admin!.from("custom_foods").insert({ user_id: userId!, name: "Chicken curry portion", serving_label: "1 bowl", kcal: 450, protein_g: 40, carbs_g: 12, fat_g: 25 });
+  await page.goto("/food/recipes/new");
+  await page.getByLabel("Name").fill("Curry night");
+  await page.getByLabel("Servings").fill("2");
+  await page.getByRole("button", { name: "Add ingredient" }).click();
+  await page.getByRole("tab", { name: "My foods" }).click();
+  await page.getByRole("button", { name: /Chicken curry portion/ }).first().click();
+  await page.getByLabel("Amount").fill("2");
+  await page.getByRole("button", { name: "Add to recipe" }).click();
+  await expect(page.getByText("Per serving (of 2)")).toBeVisible();
+  await page.getByRole("button", { name: "Save recipe" }).click();
+  await expect(page.getByRole("link", { name: /Curry night/ })).toBeVisible();
+  await expect(page.getByText(/450 kcal · P 40 g/)).toBeVisible();
+
+  await page.goto("/food/add?meal=dinner");
+  await page.getByRole("tab", { name: "Meals" }).click();
+  await page.getByRole("button", { name: "Log Curry night" }).click();
+  await expect(page.locator("section[aria-labelledby='meal-dinner']:visible").getByText("Curry night")).toBeVisible();
+
+  await page.goto("/food/plan");
+  await expect(page.getByRole("heading", { name: "Meal plan" })).toBeVisible();
+  // Breakfast, lunch and dinner are logged today, so only a snack is left to plan (or nothing, if on target).
+  await expect(page.getByText(/Every meal is logged|at your target|Snacks|Not enough to plan with/)).toBeVisible();
+  const tomorrow = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toLocaleDateString("en-CA");
+  });
+  await page.goto(`/food/plan?date=${tomorrow}`);
+  await expect(page.getByRole("button", { name: "Log this plan" })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/plan.png`, fullPage: true });
+  await page.getByRole("link", { name: "Shuffle: show another plan" }).click();
+  await expect(page).toHaveURL(/rank=1/);
+  await page.getByRole("button", { name: "Log this plan" }).click();
+  await expect(page).toHaveURL(/\/food\?date=/);
+  const { count: planned } = await admin!.from("food_logs").select("id", { count: "exact", head: true }).eq("user_id", userId!).eq("logged_on", tomorrow);
+  expect(planned).toBeGreaterThan(0);
+
   // 14. Your data: the export is a ZIP of CSVs with this user's rows; then delete the account for real
   const exp = await page.request.get("/api/export");
   expect(exp.status()).toBe(200);

@@ -7,9 +7,10 @@ export function sourceUrl(source: FoodSource, sourceId: string): string | null {
   return null;
 }
 
-export const SOURCE_LABELS: Record<FoodSource | "quick_add", string> = {
+export const SOURCE_LABELS: Record<FoodSource | "quick_add" | "recipe", string> = {
   usda: "USDA",
   off: "Open Food Facts",
   custom: "My foods",
   quick_add: "Quick add",
+  recipe: "Recipe",
 };

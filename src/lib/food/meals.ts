@@ -9,7 +9,7 @@ import { sourceUrl } from "./urls";
  * and the amount; totals are always recomputed by the server when the items are logged again.
  */
 type LogInsert = Database["public"]["Tables"]["food_logs"]["Insert"];
-const SOURCES = ["usda", "off", "custom", "quick_add"] as const;
+const SOURCES = ["usda", "off", "custom", "quick_add", "recipe"] as const;
 const MAX_ENTRY_KCAL = 10000;
 
 /** The columns of a food_logs row that describe the food (numerics may arrive as strings). */
@@ -72,7 +72,7 @@ export function rowsFromItems(items: readonly MealItem[], to: { userId: string; 
       note: i.note,
       source: i.source,
       source_id: i.source === "quick_add" ? null : i.sourceId,
-      source_url: i.source === "quick_add" || i.sourceId === null ? null : sourceUrl(i.source, i.sourceId),
+      source_url: i.source === "quick_add" || i.source === "recipe" || i.sourceId === null ? null : sourceUrl(i.source, i.sourceId),
       quantity: i.quantity,
       unit: i.unit,
       grams_per_unit: i.gramsPerUnit,

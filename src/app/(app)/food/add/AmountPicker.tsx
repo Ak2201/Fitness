@@ -18,10 +18,12 @@ interface Props {
   meal: Meal;
   onBack: () => void;
   onLogged: () => void;
+  /** Recipe editor: hand the chosen amount back instead of logging it. */
+  onPick?: (pick: { unit: { label: string; gramsPerUnit: number | null; perUnit: { kcal: number; protein: number; carbs: number; fat: number } }; quantity: number }) => void;
 }
 
 /** Choose grams or a serving, see calories/macros update live, then add to the log. */
-export function AmountPicker({ item, initial, date, meal, onBack, onLogged }: Props) {
+export function AmountPicker({ item, initial, date, meal, onBack, onLogged, onPick }: Props) {
   const options = useMemo(() => unitOptions(item), [item]);
   const start = useMemo(() => {
     const match = initial && options.find((o) => o.label === initial.unitLabel);
@@ -38,7 +40,11 @@ export function AmountPicker({ item, initial, date, meal, onBack, onLogged }: Pr
   const totals = unit && quantity > 0 ? totalsFor(unit.perUnit, quantity) : null;
   const link = sourceUrl(item.source, item.sourceId);
 
-  const add = () =>
+  const add = () => {
+    if (onPick) {
+      if (!(quantity > 0)) return setError("Enter an amount");
+      return onPick({ unit: { label: unit.label, gramsPerUnit: unit.gramsPerUnit, perUnit: unit.perUnit }, quantity });
+    }
     startTransition(async () => {
       setError(null);
       const r = await logFood({
@@ -55,6 +61,7 @@ export function AmountPicker({ item, initial, date, meal, onBack, onLogged }: Pr
       if (r.ok) onLogged();
       else setError(r.fieldErrors?.quantity ?? r.error);
     });
+  };
 
   if (!unit) {
     return (
@@ -132,7 +139,7 @@ export function AmountPicker({ item, initial, date, meal, onBack, onLogged }: Pr
       )}
 
       <Button className="h-12" onClick={add} disabled={pending || !totals}>
-        {pending ? "Adding…" : `Add to ${MEAL_LABELS[meal]}`}
+        {onPick ? "Add to recipe" : pending ? "Adding…" : `Add to ${MEAL_LABELS[meal]}`}
       </Button>
     </div>
   );

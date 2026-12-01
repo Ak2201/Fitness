@@ -16,6 +16,7 @@ export function SavedMealsTab({ meals, date, meal, onLogged }: { meals: SavedMea
   if (list.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
+        <span className="block text-sm font-semibold text-foreground">Saved meals</span>
         No saved meals yet. On the Food page, open the ⋯ menu of a meal you&apos;ve logged and choose <span className="font-medium text-foreground">Save as a meal</span>.
       </p>
     );

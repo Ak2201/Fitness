@@ -323,4 +323,20 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       expect((await admin.from("body_metrics").select("user_id").eq("user_id", userA)).data!.length).toBeGreaterThan(0);
     });
   });
+
+  describe("Recipes", () => {
+    it("owner only, and recipe food entries are allowed", async () => {
+      const r = await a.from("recipes").insert({ user_id: userA, name: `Dal ${randomUUID().slice(0, 6)}`, servings: 4, ingredients: [{ name: "Lentils" }] }).select("id").single();
+      expect(r.error).toBeNull();
+      expect((await b.from("recipes").select("id")).data).toEqual([]);
+      expect((await anon.from("recipes").select("id")).data ?? []).toEqual([]);
+      await b.from("recipes").delete().eq("id", r.data!.id);
+      expect((await admin.from("recipes").select("id").eq("id", r.data!.id)).data).toHaveLength(1);
+      const log = await a.from("food_logs").insert({
+        user_id: userA, logged_on: "2026-12-02", meal: "dinner", name: "Dal", source: "recipe", source_id: r.data!.id, quantity: 1, unit: "serving",
+        unit_kcal: 300, unit_protein: 15, unit_carbs: 40, unit_fat: 8, calories: 300, protein_g: 15, carbs_g: 40, fat_g: 8,
+      });
+      expect(log.error).toBeNull();
+    });
+  });
 });

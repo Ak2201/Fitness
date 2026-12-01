@@ -1,5 +1,5 @@
 export type FoodSource = "usda" | "off" | "custom";
-export type LogSource = FoodSource | "quick_add";
+export type LogSource = FoodSource | "quick_add" | "recipe";
 
 /** Energy in kcal, macros in grams. */
 export interface Macros {

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { CustomFoodRow } from "@/lib/food/custom";
 import { MEAL_LABELS, MEALS, type Meal } from "@/lib/food/nutrition";
-import type { SavedMealView } from "@/lib/food/queries";
+import type { RecipeView, SavedMealView } from "@/lib/food/queries";
 import type { RecentFood } from "@/lib/food/recent";
 import type { FoodItem } from "@/lib/food/types";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { BarcodeTab } from "./BarcodeTab";
 import { FoodList } from "./FoodList";
 import { MyFoodsTab } from "./MyFoodsTab";
 import { QuickAddTab } from "./QuickAddTab";
+import { RecipesSection } from "./RecipesSection";
 import { SavedMealsTab } from "./SavedMealsTab";
 import { SearchTab } from "./SearchTab";
 import { TypeFoodTab } from "./TypeFoodTab";
@@ -34,9 +35,10 @@ interface Props {
   recent: RecentFood[];
   customFoods: CustomFoodRow[];
   savedMeals?: SavedMealView[];
+  recipes?: RecipeView[];
 }
 
-export function AddFood({ date, initialMeal, recent, customFoods, savedMeals = [] }: Props) {
+export function AddFood({ date, initialMeal, recent, customFoods, savedMeals = [], recipes = [] }: Props) {
   const router = useRouter();
   const [meal, setMeal] = useState<Meal>(initialMeal);
   const [tab, setTab] = useState<Tab>(recent.length ? "recent" : "search");
@@ -112,7 +114,12 @@ export function AddFood({ date, initialMeal, recent, customFoods, savedMeals = [
               ) : (
                 <p className="text-sm text-muted-foreground">Foods you log will show up here for one-tap logging.</p>
               ))}
-            {tab === "meals" && <SavedMealsTab meals={savedMeals} date={date} meal={meal} onLogged={done} />}
+            {tab === "meals" && (
+              <div className="grid gap-5">
+                <SavedMealsTab meals={savedMeals} date={date} meal={meal} onLogged={done} />
+                <RecipesSection recipes={recipes} date={date} meal={meal} onLogged={done} />
+              </div>
+            )}
             {tab === "mine" && <MyFoodsTab foods={customFoods} onSelect={(item) => setSelected({ item })} />}
             {tab === "quick" && <QuickAddTab date={date} meal={meal} onLogged={done} />}
             {tab === "barcode" && <BarcodeTab onSelect={(item) => setSelected({ item })} />}

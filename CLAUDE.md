@@ -77,6 +77,9 @@ Single user first, but always multi-user safe (auth + RLS).
 - Local Supabase: `supabase start -x realtime,imgproxy,edge-runtime,logflare,vector` (storage is needed).
 - Deploy: docs/deploy.md. Env is checked at startup (`src/lib/env.ts`); security headers in `src/lib/security`.
 
+- Recipes (`src/lib/food/recipes.ts`): ingredients stored with per-unit snapshots; per-serving nutrition always
+  computed in code; logging writes source 'recipe'. Meal plans (`src/lib/food/planner.ts`): deterministic beam
+  search over past meals, saved meals and recipes for the open meals; `logMealPlan` re-reads every pick from the DB.
 - Your data (More → Your data): /api/export builds a ZIP of CSVs page by page (Supabase returns ≤1,000 rows a
   request; keep it under Vercel's ~4.5 MB response cap: no photos server-side; the browser zips photos itself).
   Add new user tables to `EXPORT_TABLES` unless they hold secrets. Delete account = Storage files first, then

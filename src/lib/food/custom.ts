@@ -48,3 +48,26 @@ export function customFoodToItem(row: CustomFoodRow): FoodItem {
 export function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
+
+/** Database numerics can arrive as strings; the UI wants numbers. */
+export function customFoodNumbers(f: {
+  id: string;
+  name: string;
+  serving_label: string;
+  grams_per_serving: number | string | null;
+  kcal: number | string;
+  protein_g: number | string;
+  carbs_g: number | string;
+  fat_g: number | string;
+}): CustomFoodRow {
+  return {
+    id: f.id,
+    name: f.name,
+    serving_label: f.serving_label,
+    grams_per_serving: f.grams_per_serving === null ? null : Number(f.grams_per_serving),
+    kcal: Number(f.kcal),
+    protein_g: Number(f.protein_g),
+    carbs_g: Number(f.carbs_g),
+    fat_g: Number(f.fat_g),
+  };
+}

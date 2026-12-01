@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/types/database";
 import { mealItemsSchema, summarise, type MealItem } from "./meals";
+import { recipeItemsSchema, recipeNutrition } from "./recipes";
 import { recentFoods, type RecentFood } from "./recent";
 
 type Client = SupabaseClient<Database>;
@@ -47,5 +48,28 @@ export async function getSavedMeals(supabase: Client): Promise<SavedMealView[]> 
   return (data ?? []).flatMap((m) => {
     const items = mealItemsSchema.safeParse(m.items);
     return items.success ? [{ id: m.id, name: m.name, items: items.data, summary: summarise(items.data) }] : [];
+  });
+}
+
+export interface RecipeView {
+  id: string;
+  name: string;
+  servings: number;
+  notes: string | null;
+  ingredients: MealItem[];
+  perServing: { kcal: number; protein: number; carbs: number; fat: number };
+}
+
+/** Recipes A–Z with nutrition per serving computed from the ingredients. */
+export async function getRecipes(supabase: Client, id?: string): Promise<RecipeView[]> {
+  let q = supabase.from("recipes").select("id, name, servings, notes, ingredients").order("name");
+  if (id) q = q.eq("id", id);
+  const { data, error } = await q.limit(200);
+  if (error) throw new Error(`getRecipes failed (${error.code})`);
+  return (data ?? []).flatMap((r) => {
+    const items = recipeItemsSchema.safeParse(r.ingredients);
+    if (!items.success) return [];
+    const servings = Number(r.servings);
+    return [{ id: r.id, name: r.name, servings, notes: r.notes, ingredients: items.data, perServing: recipeNutrition(items.data, servings).perServing }];
   });
 }

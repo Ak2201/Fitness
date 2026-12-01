@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, Dumbbell, Moon, Plus } from "lucide-react";
+import { ChefHat, ChevronRight, Dumbbell, Moon, Plus, Sparkles } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { DateSwitcher } from "@/components/food/DateSwitcher";
 import { EntryRow } from "@/components/food/EntryRow";
@@ -140,6 +140,15 @@ async function FoodDay({
           <ChevronRight className="size-4" aria-hidden />
         </Link>
       )}
+
+      <nav className="grid grid-cols-2 gap-2" aria-label="Food tools">
+        <Link href="/food/plan" className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
+          <Sparkles className="size-4 text-muted-foreground" aria-hidden /> Plan my meals
+        </Link>
+        <Link href="/food/recipes" className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
+          <ChefHat className="size-4 text-muted-foreground" aria-hidden /> Recipes
+        </Link>
+      </nav>
 
       {logs.length === 0 && previousLogs.length > 0 && (
         <CopyDayCard

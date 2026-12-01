@@ -115,3 +115,22 @@ export function makeCopyFoodSchema(today: string) {
     .object({ fromDate: logDateSchema(today), toDate: logDateSchema(today), meal: mealSchema.nullable() })
     .refine((v) => v.fromDate !== v.toDate, { message: "Pick a different day to copy to", path: ["toDate"] });
 }
+
+/** "Log this plan": what was picked; every number is re-read from the database on the server. */
+export function makeLogPlanSchema(today: string) {
+  const ref = z.union([z.uuid(), z.string().regex(/^\d{4}-\d{2}-\d{2}\|(breakfast|lunch|dinner|snack)$/)]);
+  return z.object({
+    date: logDateSchema(today),
+    picks: z
+      .array(
+        z.object({
+          slot: mealSchema,
+          kind: z.enum(["past_meal", "saved_meal", "recipe"]),
+          ref,
+          portion: z.number().min(0.5).max(2).refine((p) => Number.isInteger(p * 4), "Use quarter portions"),
+        }),
+      )
+      .min(1)
+      .max(4),
+  });
+}

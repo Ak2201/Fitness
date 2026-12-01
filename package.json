@@ -9,12 +9,13 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:db": "vitest run --config vitest.db.config.mts",
+    "test:db": "NODE_OPTIONS=--experimental-websocket vitest run --config vitest.db.config.mts",
     "typecheck": "tsc --noEmit",
     "db:push": "supabase db push --remote",
-    "db:types": "supabase gen types --remote --lang typescript --schema public > src/types/database.ts",
+    "db:types": "supabase gen types --lang typescript --schema public > src/types/database.ts.tmp && mv src/types/database.ts.tmp src/types/database.ts || (rm -f src/types/database.ts.tmp; exit 1)",
     "db:seed-exercises": "node scripts/exercise-seed.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "NODE_OPTIONS=--experimental-websocket playwright test",
+    "db:types:remote": "supabase gen types --remote --lang typescript --schema public > src/types/database.ts.tmp && mv src/types/database.ts.tmp src/types/database.ts || (rm -f src/types/database.ts.tmp; exit 1)"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",

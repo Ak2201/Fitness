@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, Pencil } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Controller, useForm, useWatch, type FieldPath } from "react-hook-form";
 import type { z } from "zod";
 import { CheckboxChips } from "@/components/forms/CheckboxChips";
@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DISCLAIMER } from "@/lib/config";
 import { ACTIVITY_LABELS, CARDIO_LABELS, EXPERIENCE_LABELS, GOAL_LABELS } from "@/lib/labels";
-import { localISODate } from "@/lib/localDate";
 import { AGGRESSIVE_RATE_FRACTION, buildPlan, SAFETY_FLAG_MESSAGES, targetWeightFromBodyFat } from "@/lib/nutrition";
 import { toPlanInput } from "@/lib/plans/mapping";
 import { cn } from "@/lib/utils";
@@ -55,8 +54,8 @@ const stepOfField = (field: string): number => {
   return idx === -1 ? 0 : idx;
 };
 
-export function OnboardingWizard({ initial }: { initial: Partial<FormInput> }) {
-  const today = useMemo(() => localISODate(), []);
+/** `today` (YYYY-MM-DD, the user's local date) comes from the server so nothing reads the clock while rendering. */
+export function OnboardingWizard({ initial, today }: { initial: Partial<FormInput>; today: string }) {
   const schema = useMemo(() => makeOnboardingSchema(today), [today]);
   const [step, setStep] = useState(0);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -110,7 +109,15 @@ export function OnboardingWizard({ initial }: { initial: Partial<FormInput> }) {
     if (fieldsOk && crossOk) goTo(step + 1);
   }
 
-  const onSubmit = form.handleSubmit(
+  // Ignore a submit that arrives right as the confirm step appears (a double-tap on "Next", or a
+  // stray click landing on the new button), so the user always gets to review before saving.
+  const confirmShownAt = useRef(0);
+  useEffect(() => {
+    if (stepKey === "confirm") confirmShownAt.current = Date.now();
+  }, [stepKey]);
+  const settled = () => stepKey === "confirm" && Date.now() - confirmShownAt.current > 500;
+
+  const handleValid = form.handleSubmit(
     (data) => {
       setServerError(null);
       startSubmit(async () => {
@@ -132,6 +139,13 @@ export function OnboardingWizard({ initial }: { initial: Partial<FormInput> }) {
       if (first) goTo(stepOfField(first));
     },
   );
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (!settled()) {
+      e.preventDefault();
+      return;
+    }
+    return handleValid(e);
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-6 pb-32">
@@ -383,11 +397,11 @@ export function OnboardingWizard({ initial }: { initial: Partial<FormInput> }) {
               </Button>
             )}
             {stepKey === "confirm" ? (
-              <Button type="submit" className="h-12 flex-[2]" disabled={submitting}>
+              <Button key="submit" type="submit" className="h-12 flex-[2]" disabled={submitting}>
                 {submitting ? "Generating…" : "Generate my plan"}
               </Button>
             ) : (
-              <Button type="button" className="h-12 flex-[2]" onClick={next}>
+              <Button key="next" type="button" className="h-12 flex-[2]" onClick={next}>
                 Next <ArrowRight aria-hidden />
               </Button>
             )}

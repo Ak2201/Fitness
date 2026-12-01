@@ -38,29 +38,30 @@ test("sign up, complete onboarding, log one set", async ({ page }) => {
   await page.goto(`/auth/confirm?token_hash=${tokenHash}&type=signup&next=/onboarding`);
   await expect(page.getByRole("heading", { level: 1, name: "About you" })).toBeVisible();
 
-  // 3. Onboarding wizard
+  // 3. Onboarding wizard (tap the visible choice cards, as a user would)
   await page.getByLabel("Date of birth").fill("1996-06-15");
-  await page.getByRole("radio", { name: "Male" }).check({ force: true });
+  await page.getByText("Male", { exact: true }).click();
   await page.getByLabel("Height").fill("180");
-  await page.getByRole("radio", { name: /Moderately active/ }).check({ force: true });
-  await page.getByRole("button", { name: /Next/ }).click();
+  await page.getByText("Moderately active", { exact: true }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Your body now" })).toBeVisible();
   await page.getByLabel("Current weight").fill("80");
-  await page.getByRole("button", { name: /Next/ }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Your goal" })).toBeVisible();
-  await page.getByRole("radio", { name: /Lose fat/ }).check({ force: true });
+  await page.getByText("Lose fat", { exact: true }).click();
   await page.getByLabel("Target weight").fill("72");
   await page.getByLabel("Timeline").fill("16");
-  await page.getByRole("button", { name: /Next/ }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Training" })).toBeVisible();
-  await page.getByRole("radio", { name: /Intermediate/ }).check({ force: true });
-  await page.getByRole("button", { name: /Next/ }).click();
+  await page.getByText("Intermediate", { exact: true }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Confirm" })).toBeVisible();
   await expect(page.getByText(/kcal/).first()).toBeVisible();
+  await page.waitForTimeout(700); // the confirm step ignores taps in its first half second (review guard)
   await page.getByRole("button", { name: "Generate my plan" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Your plan" })).toBeVisible();

@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Dumbbell, X } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { TimeZoneCookie } from "@/components/TimeZoneCookie";
 import { requireUser } from "@/lib/auth/session";
+import { getUserToday } from "@/lib/time/server";
 import { APP_NAME } from "@/lib/config";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
 import { OnboardingWizard } from "./OnboardingWizard";
@@ -30,10 +32,11 @@ export default function OnboardingPage() {
 
 async function OnboardingContent() {
   const { supabase, userId } = await requireUser();
-  const [profile, plan, weight] = await Promise.all([
+  const [profile, plan, weight, today] = await Promise.all([
     getProfile(supabase, userId),
     getLatestPlan(supabase, userId),
     getLatestWeight(supabase, userId),
+    getUserToday(),
   ]);
 
   // Prefill from what we already know (regenerating a plan shouldn't mean retyping everything).
@@ -68,7 +71,8 @@ async function OnboardingContent() {
           </Link>
         )}
       </header>
-      <OnboardingWizard initial={initial} />
+      <TimeZoneCookie />
+      <OnboardingWizard initial={initial} today={today} />
     </>
   );
 }

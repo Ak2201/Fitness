@@ -7,15 +7,21 @@ import { formatRest } from "@/lib/training/format";
 
 /** Countdown shown after a set is saved. `endsAt` is a timestamp; null hides the timer. */
 export function RestTimer({ endsAt, onAdjust, onClose }: { endsAt: number | null; onAdjust: (seconds: number) => void; onClose: () => void }) {
-  const [now, setNow] = useState(() => Date.now());
+  // The clock is only read in the effect (never while rendering), so server rendering stays stable.
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
     if (endsAt === null) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, 250);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [endsAt]);
 
-  if (endsAt === null) return null;
+  if (endsAt === null || now === null) return null;
   const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
   const done = left === 0;
 

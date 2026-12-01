@@ -1,458 +1,405 @@
-// Hand-written to match supabase/migrations/20261201000000_init.sql.
-// Regenerate once local Supabase is running:
-//   supabase gen types typescript --local > src/types/database.ts
 
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-  public: {
-    Tables: {
-      profiles: {
-        Row: {
-          id: string;
-          display_name: string | null;
-          date_of_birth: string | null;
-          sex: string | null;
-          height_cm: number | null;
-          activity_level: string | null;
-          experience_level: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id: string;
-          display_name?: string | null;
-          date_of_birth?: string | null;
-          sex?: string | null;
-          height_cm?: number | null;
-          activity_level?: string | null;
-          experience_level?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
-        Relationships: [];
-      };
-      body_metrics: {
-        Row: {
-          id: string;
-          user_id: string;
-          measured_on: string;
-          weight_kg: number;
-          body_fat_pct: number | null;
-          created_at: string;
-          source: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          measured_on?: string;
-          weight_kg: number;
-          body_fat_pct?: number | null;
-          created_at?: string;
-          source?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["body_metrics"]["Insert"]>;
-        Relationships: [];
-      };
-      plans: {
-        Row: {
-          id: string;
-          user_id: string;
-          version: number;
-          goal: string;
-          start_weight_kg: number;
-          target_weight_kg: number | null;
-          target_body_fat_pct: number | null;
-          weekly_rate_kg: number;
-          target_date: string | null;
-          bmr: number;
-          tdee: number;
-          calorie_target: number;
-          protein_g: number;
-          fat_g: number;
-          carb_g: number;
-          safety_flags: string[];
-          training_days: number;
-          minutes_per_session: number;
-          cardio_types: string[];
-          created_at: string;
-          training_day_calories: number | null;
-          rest_day_calories: number | null;
-          training_day_carb_g: number | null;
-          rest_day_carb_g: number | null;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          version: number;
-          goal: string;
-          start_weight_kg: number;
-          target_weight_kg?: number | null;
-          target_body_fat_pct?: number | null;
-          weekly_rate_kg?: number;
-          target_date?: string | null;
-          bmr: number;
-          tdee: number;
-          calorie_target: number;
-          protein_g: number;
-          fat_g: number;
-          carb_g: number;
-          safety_flags?: string[];
-          training_days: number;
-          minutes_per_session: number;
-          cardio_types?: string[];
-          created_at?: string;
-          training_day_calories?: number | null;
-          rest_day_calories?: number | null;
-          training_day_carb_g?: number | null;
-          rest_day_carb_g?: number | null;
-        };
-        Update: Partial<Database["public"]["Tables"]["plans"]["Insert"]>;
-        Relationships: [];
-      };
-      exercises: {
-        Row: {
-          slug: string;
-          name: string;
-          primary_muscle: string;
-          secondary_muscles: string[];
-          equipment: string;
-          pattern: string;
-          mechanic: string;
-          level: string;
-          instructions: string[];
-          updated_at: string;
-        };
-        Insert: never;
-        Update: never;
-        Relationships: [];
-      };
-      workout_programs: {
-        Row: {
-          id: string;
-          user_id: string;
-          plan_id: string;
-          split: string;
-          deload_every_weeks: number;
-          progression: Json;
-          cardio_plan: Json;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          plan_id: string;
-          split: string;
-          deload_every_weeks: number;
-          progression: Json;
-          cardio_plan: Json;
-          created_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["workout_programs"]["Insert"]>;
-        Relationships: [];
-      };
-      program_sessions: {
-        Row: {
-          id: string;
-          user_id: string;
-          program_id: string;
-          day_of_week: number;
-          name: string;
-          kind: string;
-          session_type: string | null;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          program_id: string;
-          day_of_week: number;
-          name: string;
-          kind: string;
-          session_type?: string | null;
-        };
-        Update: Partial<Database["public"]["Tables"]["program_sessions"]["Insert"]>;
-        Relationships: [];
-      };
-      program_exercises: {
-        Row: {
-          id: string;
-          user_id: string;
-          session_id: string;
-          position: number;
-          exercise_slug: string;
-          sets: number;
-          rep_min: number;
-          rep_max: number;
-          rest_seconds: number;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          session_id: string;
-          position: number;
-          exercise_slug: string;
-          sets: number;
-          rep_min: number;
-          rep_max: number;
-          rest_seconds: number;
-        };
-        Update: Partial<Database["public"]["Tables"]["program_exercises"]["Insert"]>;
-        Relationships: [];
-      };
-      custom_foods: {
-        Row: {
-          id: string;
-          user_id: string;
-          name: string;
-          serving_label: string;
-          grams_per_serving: number | null;
-          kcal: number;
-          protein_g: number;
-          carbs_g: number;
-          fat_g: number;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          name: string;
-          serving_label: string;
-          grams_per_serving?: number | null;
-          kcal: number;
-          protein_g: number;
-          carbs_g: number;
-          fat_g: number;
-          created_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["custom_foods"]["Insert"]>;
-        Relationships: [];
-      };
-      food_logs: {
-        Row: {
-          id: string;
-          user_id: string;
-          logged_on: string;
-          meal: string;
-          name: string;
-          brand: string | null;
-          note: string | null;
-          source: string;
-          source_id: string | null;
-          source_url: string | null;
-          quantity: number;
-          unit: string;
-          grams_per_unit: number | null;
-          unit_kcal: number;
-          unit_protein: number;
-          unit_carbs: number;
-          unit_fat: number;
-          calories: number;
-          protein_g: number;
-          carbs_g: number;
-          fat_g: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          logged_on: string;
-          meal: string;
-          name: string;
-          brand?: string | null;
-          note?: string | null;
-          source: string;
-          source_id?: string | null;
-          source_url?: string | null;
-          quantity: number;
-          unit: string;
-          grams_per_unit?: number | null;
-          unit_kcal: number;
-          unit_protein: number;
-          unit_carbs: number;
-          unit_fat: number;
-          calories: number;
-          protein_g: number;
-          carbs_g: number;
-          fat_g: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["food_logs"]["Insert"]>;
-        Relationships: [];
-      };
-      workout_logs: {
-        Row: {
-          id: string;
-          user_id: string;
-          session_id: string | null;
-          name: string;
-          performed_on: string;
-          started_at: string;
-          finished_at: string | null;
-          is_deload: boolean;
-          notes: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          session_id?: string | null;
-          name: string;
-          performed_on: string;
-          started_at?: string;
-          finished_at?: string | null;
-          is_deload?: boolean;
-          notes?: string | null;
-          created_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["workout_logs"]["Insert"]>;
-        Relationships: [];
-      };
-      workout_sets: {
-        Row: {
-          id: string;
-          user_id: string;
-          workout_log_id: string;
-          exercise_slug: string;
-          position: number;
-          set_number: number;
-          weight_kg: number;
-          reps: number;
-          rpe: number | null;
-          is_warmup: boolean;
-          target_rep_min: number | null;
-          target_rep_max: number | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          workout_log_id: string;
-          exercise_slug: string;
-          position: number;
-          set_number: number;
-          weight_kg: number;
-          reps: number;
-          rpe?: number | null;
-          is_warmup?: boolean;
-          target_rep_min?: number | null;
-          target_rep_max?: number | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["workout_sets"]["Insert"]>;
-        Relationships: [];
-      };
-      activity_logs: {
-        Row: {
-          id: string;
-          user_id: string;
-          performed_on: string;
-          started_at: string | null;
-          type: string;
-          name: string | null;
-          duration_min: number;
-          intensity: string | null;
-          calories: number;
-          calories_estimated: boolean;
-          met: number | null;
-          source: string;
-          external_id: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          performed_on: string;
-          started_at?: string | null;
-          type: string;
-          name?: string | null;
-          duration_min: number;
-          intensity?: string | null;
-          calories: number;
-          calories_estimated?: boolean;
-          met?: number | null;
-          source?: string;
-          external_id?: string | null;
-          created_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["activity_logs"]["Insert"]>;
-        Relationships: [];
-      };
-      daily_energy: {
-        Row: {
-          user_id: string;
-          logged_on: string;
-          source: string;
-          active_kcal: number;
-          updated_at: string;
-        };
-        Insert: {
-          user_id?: string;
-          logged_on: string;
-          source?: string;
-          active_kcal: number;
-          updated_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["daily_energy"]["Insert"]>;
-        Relationships: [];
-      };
-      ai_usage: {
-        Row: { id: string; user_id: string; feature: string; input_tokens: number; output_tokens: number; created_at: string };
-        Insert: { id?: string; user_id?: string; feature: string; input_tokens?: number; output_tokens?: number; created_at?: string };
-        Update: Partial<Database["public"]["Tables"]["ai_usage"]["Insert"]>;
-        Relationships: [];
-      };
-      plan_adjustments: {
-        Row: {
-          id: string;
-          user_id: string;
-          plan_id: string;
-          created_on: string;
-          observed_kg_per_week: number;
-          planned_kg_per_week: number;
-          suggested_delta: number;
-          reason: string;
-          explanation: string | null;
-          status: string;
-          applied_plan_id: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          plan_id: string;
-          created_on: string;
-          observed_kg_per_week: number;
-          planned_kg_per_week: number;
-          suggested_delta: number;
-          reason: string;
-          explanation?: string | null;
-          status?: string;
-          applied_plan_id?: string | null;
-          created_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["plan_adjustments"]["Insert"]>;
-        Relationships: [];
-      };
-    };
-    Views: { [_ in never]: never };
-    Functions: {
-      create_program: {
-        Args: { p_plan_id: string; p_program: Json };
-        Returns: string;
-      };
-      ai_quota_take: {
-        Args: { p_feature: string; p_per_hour: number; p_per_day: number };
-        Returns: string | null;
-      };
-    };
-    Enums: { [_ in never]: never };
-    CompositeTypes: { [_ in never]: never };
-  };
-};
+  
+  "public": {
+          Tables: {
+            "activity_logs": {
+                  Row: {
+                    "calories": number,"calories_estimated": boolean,"created_at": string,"duration_min": number,"external_id": string | null,"id": string,"intensity": string | null,"met": number | null,"name": string | null,"performed_on": string,"source": string,"started_at": string | null,"type": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "calories": number,"calories_estimated"?: boolean,"created_at"?: string,"duration_min": number,"external_id"?: string | null,"id"?: string,"intensity"?: string | null,"met"?: number | null,"name"?: string | null,"performed_on": string,"source"?: string,"started_at"?: string | null,"type": string,"user_id"?: string
+                  }
+                  Update: {
+                    "calories"?: number,"calories_estimated"?: boolean,"created_at"?: string,"duration_min"?: number,"external_id"?: string | null,"id"?: string,"intensity"?: string | null,"met"?: number | null,"name"?: string | null,"performed_on"?: string,"source"?: string,"started_at"?: string | null,"type"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ai_usage": {
+                  Row: {
+                    "created_at": string,"feature": string,"id": string,"input_tokens": number,"output_tokens": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"feature": string,"id"?: string,"input_tokens"?: number,"output_tokens"?: number,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"feature"?: string,"id"?: string,"input_tokens"?: number,"output_tokens"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"body_metrics": {
+                  Row: {
+                    "body_fat_pct": number | null,"created_at": string,"id": string,"measured_on": string,"source": string,"user_id": string,"weight_kg": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body_fat_pct"?: number | null,"created_at"?: string,"id"?: string,"measured_on"?: string,"source"?: string,"user_id"?: string,"weight_kg": number
+                  }
+                  Update: {
+                    "body_fat_pct"?: number | null,"created_at"?: string,"id"?: string,"measured_on"?: string,"source"?: string,"user_id"?: string,"weight_kg"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"custom_foods": {
+                  Row: {
+                    "carbs_g": number,"created_at": string,"fat_g": number,"grams_per_serving": number | null,"id": string,"kcal": number,"name": string,"protein_g": number,"serving_label": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "carbs_g": number,"created_at"?: string,"fat_g": number,"grams_per_serving"?: number | null,"id"?: string,"kcal": number,"name": string,"protein_g": number,"serving_label": string,"user_id"?: string
+                  }
+                  Update: {
+                    "carbs_g"?: number,"created_at"?: string,"fat_g"?: number,"grams_per_serving"?: number | null,"id"?: string,"kcal"?: number,"name"?: string,"protein_g"?: number,"serving_label"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"daily_energy": {
+                  Row: {
+                    "active_kcal": number,"logged_on": string,"source": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active_kcal": number,"logged_on": string,"source"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "active_kcal"?: number,"logged_on"?: string,"source"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"exercises": {
+                  Row: {
+                    "equipment": string,"instructions": (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles": (string)[],"slug": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "equipment": string,"instructions"?: (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles"?: (string)[],"slug": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "equipment"?: string,"instructions"?: (string)[],"level"?: string,"mechanic"?: string,"name"?: string,"pattern"?: string,"primary_muscle"?: string,"secondary_muscles"?: (string)[],"slug"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"food_logs": {
+                  Row: {
+                    "brand": string | null,"calories": number,"carbs_g": number,"created_at": string,"fat_g": number,"grams_per_unit": number | null,"id": string,"logged_on": string,"meal": string,"name": string,"note": string | null,"protein_g": number,"quantity": number,"source": string,"source_id": string | null,"source_url": string | null,"unit": string,"unit_carbs": number,"unit_fat": number,"unit_kcal": number,"unit_protein": number,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "brand"?: string | null,"calories": number,"carbs_g": number,"created_at"?: string,"fat_g": number,"grams_per_unit"?: number | null,"id"?: string,"logged_on": string,"meal": string,"name": string,"note"?: string | null,"protein_g": number,"quantity": number,"source": string,"source_id"?: string | null,"source_url"?: string | null,"unit": string,"unit_carbs": number,"unit_fat": number,"unit_kcal": number,"unit_protein": number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "brand"?: string | null,"calories"?: number,"carbs_g"?: number,"created_at"?: string,"fat_g"?: number,"grams_per_unit"?: number | null,"id"?: string,"logged_on"?: string,"meal"?: string,"name"?: string,"note"?: string | null,"protein_g"?: number,"quantity"?: number,"source"?: string,"source_id"?: string | null,"source_url"?: string | null,"unit"?: string,"unit_carbs"?: number,"unit_fat"?: number,"unit_kcal"?: number,"unit_protein"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"plan_adjustments": {
+                  Row: {
+                    "applied_plan_id": string | null,"created_at": string,"created_on": string,"explanation": string | null,"id": string,"observed_kg_per_week": number,"plan_id": string,"planned_kg_per_week": number,"reason": string,"status": string,"suggested_delta": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applied_plan_id"?: string | null,"created_at"?: string,"created_on": string,"explanation"?: string | null,"id"?: string,"observed_kg_per_week": number,"plan_id": string,"planned_kg_per_week": number,"reason": string,"status"?: string,"suggested_delta": number,"user_id"?: string
+                  }
+                  Update: {
+                    "applied_plan_id"?: string | null,"created_at"?: string,"created_on"?: string,"explanation"?: string | null,"id"?: string,"observed_kg_per_week"?: number,"plan_id"?: string,"planned_kg_per_week"?: number,"reason"?: string,"status"?: string,"suggested_delta"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "plan_adjustments_applied_plan_id_fkey"
+      columns: ["applied_plan_id"]
+isOneToOne: false
+      referencedRelation: "plans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "plan_adjustments_plan_id_fkey"
+      columns: ["plan_id"]
+isOneToOne: false
+      referencedRelation: "plans"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"plans": {
+                  Row: {
+                    "bmr": number,"calorie_target": number,"carb_g": number,"cardio_types": (string)[],"created_at": string,"fat_g": number,"goal": string,"id": string,"minutes_per_session": number,"protein_g": number,"rest_day_calories": number | null,"rest_day_carb_g": number | null,"safety_flags": (string)[],"start_weight_kg": number,"target_body_fat_pct": number | null,"target_date": string | null,"target_weight_kg": number | null,"tdee": number,"training_day_calories": number | null,"training_day_carb_g": number | null,"training_days": number,"user_id": string,"version": number,"weekly_rate_kg": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bmr": number,"calorie_target": number,"carb_g": number,"cardio_types"?: (string)[],"created_at"?: string,"fat_g": number,"goal": string,"id"?: string,"minutes_per_session": number,"protein_g": number,"rest_day_calories"?: number | null,"rest_day_carb_g"?: number | null,"safety_flags"?: (string)[],"start_weight_kg": number,"target_body_fat_pct"?: number | null,"target_date"?: string | null,"target_weight_kg"?: number | null,"tdee": number,"training_day_calories"?: number | null,"training_day_carb_g"?: number | null,"training_days": number,"user_id"?: string,"version": number,"weekly_rate_kg"?: number
+                  }
+                  Update: {
+                    "bmr"?: number,"calorie_target"?: number,"carb_g"?: number,"cardio_types"?: (string)[],"created_at"?: string,"fat_g"?: number,"goal"?: string,"id"?: string,"minutes_per_session"?: number,"protein_g"?: number,"rest_day_calories"?: number | null,"rest_day_carb_g"?: number | null,"safety_flags"?: (string)[],"start_weight_kg"?: number,"target_body_fat_pct"?: number | null,"target_date"?: string | null,"target_weight_kg"?: number | null,"tdee"?: number,"training_day_calories"?: number | null,"training_day_carb_g"?: number | null,"training_days"?: number,"user_id"?: string,"version"?: number,"weekly_rate_kg"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "activity_level": string | null,"created_at": string,"date_of_birth": string | null,"display_name": string | null,"experience_level": string | null,"height_cm": number | null,"id": string,"sex": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"experience_level"?: string | null,"height_cm"?: number | null,"id": string,"sex"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"experience_level"?: string | null,"height_cm"?: number | null,"id"?: string,"sex"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"program_exercises": {
+                  Row: {
+                    "exercise_slug": string,"id": string,"position": number,"rep_max": number,"rep_min": number,"rest_seconds": number,"session_id": string,"sets": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "exercise_slug": string,"id"?: string,"position": number,"rep_max": number,"rep_min": number,"rest_seconds": number,"session_id": string,"sets": number,"user_id"?: string
+                  }
+                  Update: {
+                    "exercise_slug"?: string,"id"?: string,"position"?: number,"rep_max"?: number,"rep_min"?: number,"rest_seconds"?: number,"session_id"?: string,"sets"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "program_exercises_exercise_slug_fkey"
+      columns: ["exercise_slug"]
+isOneToOne: false
+      referencedRelation: "exercises"
+      referencedColumns: ["slug"]
+    },{
+      foreignKeyName: "program_exercises_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "program_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"program_sessions": {
+                  Row: {
+                    "day_of_week": number,"id": string,"kind": string,"name": string,"program_id": string,"session_type": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day_of_week": number,"id"?: string,"kind": string,"name": string,"program_id": string,"session_type"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "day_of_week"?: number,"id"?: string,"kind"?: string,"name"?: string,"program_id"?: string,"session_type"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "program_sessions_program_id_fkey"
+      columns: ["program_id"]
+isOneToOne: false
+      referencedRelation: "workout_programs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"workout_logs": {
+                  Row: {
+                    "created_at": string,"finished_at": string | null,"id": string,"is_deload": boolean,"name": string,"notes": string | null,"performed_on": string,"session_id": string | null,"started_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"finished_at"?: string | null,"id"?: string,"is_deload"?: boolean,"name": string,"notes"?: string | null,"performed_on": string,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"finished_at"?: string | null,"id"?: string,"is_deload"?: boolean,"name"?: string,"notes"?: string | null,"performed_on"?: string,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workout_logs_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "program_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"workout_programs": {
+                  Row: {
+                    "cardio_plan": NonNullable<Json>,"created_at": string,"deload_every_weeks": number,"id": string,"plan_id": string,"progression": NonNullable<Json>,"split": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cardio_plan": NonNullable<Json>,"created_at"?: string,"deload_every_weeks": number,"id"?: string,"plan_id": string,"progression": NonNullable<Json>,"split": string,"user_id"?: string
+                  }
+                  Update: {
+                    "cardio_plan"?: NonNullable<Json>,"created_at"?: string,"deload_every_weeks"?: number,"id"?: string,"plan_id"?: string,"progression"?: NonNullable<Json>,"split"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workout_programs_plan_id_fkey"
+      columns: ["plan_id"]
+isOneToOne: true
+      referencedRelation: "plans"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"workout_sets": {
+                  Row: {
+                    "created_at": string,"exercise_slug": string,"id": string,"is_warmup": boolean,"position": number,"reps": number,"rpe": number | null,"set_number": number,"target_rep_max": number | null,"target_rep_min": number | null,"updated_at": string,"user_id": string,"weight_kg": number,"workout_log_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"exercise_slug": string,"id"?: string,"is_warmup"?: boolean,"position": number,"reps": number,"rpe"?: number | null,"set_number": number,"target_rep_max"?: number | null,"target_rep_min"?: number | null,"updated_at"?: string,"user_id"?: string,"weight_kg": number,"workout_log_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"exercise_slug"?: string,"id"?: string,"is_warmup"?: boolean,"position"?: number,"reps"?: number,"rpe"?: number | null,"set_number"?: number,"target_rep_max"?: number | null,"target_rep_min"?: number | null,"updated_at"?: string,"user_id"?: string,"weight_kg"?: number,"workout_log_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workout_sets_exercise_slug_fkey"
+      columns: ["exercise_slug"]
+isOneToOne: false
+      referencedRelation: "exercises"
+      referencedColumns: ["slug"]
+    },{
+      foreignKeyName: "workout_sets_workout_log_id_fkey"
+      columns: ["workout_log_id"]
+isOneToOne: false
+      referencedRelation: "workout_logs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "ai_quota_take":
+{ Args: { "p_feature": string,"p_per_day": number,"p_per_hour": number }; Returns: string
+                           },
+"create_program":
+{ Args: { "p_plan_id": string,"p_program": Json }; Returns: string
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
 
-export type Tables<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            
+          }
+        }
+} as const

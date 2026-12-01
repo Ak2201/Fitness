@@ -20,6 +20,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** The confirm step ignores submits in its first half second; move the frozen clock past that. */
+const settle = () => vi.setSystemTime(new Date(2026, 11, 1, 10, 0, 2));
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
 const next = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: /next/i }));
 
@@ -39,7 +41,7 @@ async function completeAboutAndBody(user: ReturnType<typeof userEvent.setup>) {
 describe("OnboardingWizard", () => {
   it("walks all five steps and submits the answers", async () => {
     const user = userEvent.setup();
-    render(<OnboardingWizard initial={{}} />);
+    render(<OnboardingWizard initial={{}} today="2026-12-01" />);
     expect(heading()).toBe("About you");
     expect(screen.getByText("Step 1 of 5")).toBeTruthy();
 
@@ -63,6 +65,11 @@ describe("OnboardingWizard", () => {
     expect(screen.getByText(/Protein 144 g · Fat 61 g · Carbs 271 g/)).toBeTruthy();
     expect(screen.getByText("This is not medical advice.")).toBeTruthy();
 
+    // A tap right as the step appears is ignored (no accidental skip past review)…
+    await user.click(screen.getByRole("button", { name: "Generate my plan" }));
+    expect(createPlan).not.toHaveBeenCalled();
+    // …a deliberate tap after a moment submits.
+    settle();
     await user.click(screen.getByRole("button", { name: "Generate my plan" }));
     await waitFor(() => expect(createPlan).toHaveBeenCalledTimes(1));
     const [values, today] = createPlan.mock.calls[0];
@@ -86,7 +93,7 @@ describe("OnboardingWizard", () => {
 
   it("blocks Next and shows errors when step 1 is empty", async () => {
     const user = userEvent.setup();
-    render(<OnboardingWizard initial={{}} />);
+    render(<OnboardingWizard initial={{}} today="2026-12-01" />);
     await next(user);
     await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThan(0));
     expect(heading()).toBe("About you");
@@ -94,7 +101,7 @@ describe("OnboardingWizard", () => {
 
   it("rejects an under-13 date of birth on step 1", async () => {
     const user = userEvent.setup();
-    render(<OnboardingWizard initial={{}} />);
+    render(<OnboardingWizard initial={{}} today="2026-12-01" />);
     fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "2020-01-01" } });
     await next(user);
     await waitFor(() => expect(screen.getByText("Age must be between 13 and 100")).toBeTruthy());
@@ -102,7 +109,7 @@ describe("OnboardingWizard", () => {
 
   it("catches a 'lose' target above current weight on the goal step", async () => {
     const user = userEvent.setup();
-    render(<OnboardingWizard initial={{}} />);
+    render(<OnboardingWizard initial={{}} today="2026-12-01" />);
     await completeAboutAndBody(user);
     await user.click(screen.getByRole("radio", { name: /Lose fat/ }));
     await user.type(screen.getByLabelText("Target weight"), "85");
@@ -114,7 +121,7 @@ describe("OnboardingWizard", () => {
 
   it("warns about an aggressive rate and blocks an unrealistic one", async () => {
     const user = userEvent.setup();
-    render(<OnboardingWizard initial={{}} />);
+    render(<OnboardingWizard initial={{}} today="2026-12-01" />);
     await completeAboutAndBody(user);
     await user.click(screen.getByRole("radio", { name: /Lose fat/ }));
     await user.type(screen.getByLabelText("Target weight"), "72");
@@ -133,7 +140,7 @@ describe("OnboardingWizard", () => {
 
   it("maintain needs no target or timeline", async () => {
     const user = userEvent.setup();
-    render(<OnboardingWizard initial={{}} />);
+    render(<OnboardingWizard initial={{}} today="2026-12-01" />);
     await completeAboutAndBody(user);
     await user.click(screen.getByRole("radio", { name: /Maintain/ }));
     expect(screen.queryByLabelText("Target weight")).toBeNull();
@@ -146,6 +153,7 @@ describe("OnboardingWizard", () => {
     const user = userEvent.setup();
     render(
       <OnboardingWizard
+        today="2026-12-01"
         initial={{
           dateOfBirth: "1996-06-15",
           sex: "male",
@@ -161,6 +169,7 @@ describe("OnboardingWizard", () => {
       await next(user);
       await waitFor(() => expect(heading()).toBe(title));
     }
+    settle();
     await user.click(screen.getByRole("button", { name: "Generate my plan" }));
     await waitFor(() => expect(heading()).toBe("About you"));
     expect(screen.getByText("Height must be at least 100")).toBeTruthy();

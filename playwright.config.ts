@@ -10,7 +10,7 @@ const external = process.env.E2E_BASE_URL;
 
 export default defineConfig({
   testDir: "tests/e2e",
-  timeout: 90_000,
+  timeout: 240_000, // a fresh dev server compiles each page on first visit
   expect: { timeout: 15_000 },
   retries: 0,
   reporter: [["list"]],

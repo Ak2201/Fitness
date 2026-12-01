@@ -22,13 +22,18 @@ export function WorkoutLogger({ workoutId, isDeload, exercises }: { workoutId: s
       if (r && !r.ok) setError(r.error); // success redirects
     });
 
-  const discard = () => {
-    if (!window.confirm("Discard this workout and all its sets?")) return;
+  // Confirmation is shown in the page (browser confirm() pop-ups are blocked in some browsers and
+  // embedded views, which made Discard silently do nothing).
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const discard = () =>
     start(async () => {
+      setError(null);
       const r = await discardWorkout({ id: workoutId });
-      if (r && !r.ok) setError(r.error);
+      if (r && !r.ok) {
+        setError(r.error);
+        setConfirmingDiscard(false);
+      }
     });
-  };
 
   return (
     <div className="grid gap-4 pb-20">
@@ -64,9 +69,25 @@ export function WorkoutLogger({ workoutId, isDeload, exercises }: { workoutId: s
         <Button className="h-12" onClick={finish} disabled={pending}>
           {pending ? "Saving…" : "Finish workout"}
         </Button>
-        <Button variant="ghost" className="text-destructive" onClick={discard} disabled={pending}>
-          Discard workout
-        </Button>
+        {confirmingDiscard ? (
+          <div role="alertdialog" aria-labelledby="discard-q" className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+            <p id="discard-q" className="text-sm font-medium">
+              Discard this workout and all its sets? This can&apos;t be undone.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="destructive" className="h-10 flex-1" onClick={discard} disabled={pending}>
+                {pending ? "Discarding…" : "Yes, discard"}
+              </Button>
+              <Button variant="outline" className="h-10 flex-1" onClick={() => setConfirmingDiscard(false)} disabled={pending}>
+                Keep workout
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="ghost" className="text-destructive" onClick={() => setConfirmingDiscard(true)} disabled={pending}>
+            Discard workout
+          </Button>
+        )}
       </div>
 
       <RestTimer

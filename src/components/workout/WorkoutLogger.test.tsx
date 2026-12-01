@@ -7,11 +7,12 @@ import type { LoggerExercise } from "@/lib/workouts/viewModel";
 const saveSet = vi.fn();
 const deleteSet = vi.fn();
 const finishWorkout = vi.fn();
+const discardWorkout = vi.fn();
 vi.mock("@/app/(app)/workout/actions", () => ({
   saveSet: (...a: unknown[]) => saveSet(...a),
   deleteSet: (...a: unknown[]) => deleteSet(...a),
   finishWorkout: (...a: unknown[]) => finishWorkout(...a),
-  discardWorkout: vi.fn(),
+  discardWorkout: (...a: unknown[]) => discardWorkout(...a),
 }));
 
 const { WorkoutLogger } = await import("./WorkoutLogger");
@@ -107,6 +108,34 @@ describe("WorkoutLogger", () => {
     expect(screen.getByText("Deload week")).toBeTruthy();
     expect(screen.getByText("nothing yet")).toBeTruthy();
     expect(screen.getByText(/First time: pick a weight you could lift about 10 times/)).toBeTruthy();
+  });
+
+  it("discards after an in-page confirmation (no browser pop-up)", async () => {
+    discardWorkout.mockReset().mockResolvedValue(undefined); // success redirects
+    const confirmSpy = vi.spyOn(window, "confirm");
+    const user = userEvent.setup();
+    render(<WorkoutLogger workoutId={WORKOUT} isDeload={false} exercises={[bench]} />);
+
+    await user.click(screen.getByRole("button", { name: "Discard workout" }));
+    expect(screen.getByRole("alertdialog").textContent).toMatch(/can't be undone/);
+    await user.click(screen.getByRole("button", { name: "Keep workout" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(discardWorkout).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Discard workout" }));
+    await user.click(screen.getByRole("button", { name: "Yes, discard" }));
+    await waitFor(() => expect(discardWorkout).toHaveBeenCalledWith({ id: WORKOUT }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows a discard error and closes the confirmation", async () => {
+    discardWorkout.mockReset().mockResolvedValue({ ok: false, error: "Couldn't save that. Please try again." });
+    const user = userEvent.setup();
+    render(<WorkoutLogger workoutId={WORKOUT} isDeload={false} exercises={[bench]} />);
+    await user.click(screen.getByRole("button", { name: "Discard workout" }));
+    await user.click(screen.getByRole("button", { name: "Yes, discard" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Couldn't save/));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("shows the finish error from the server", async () => {

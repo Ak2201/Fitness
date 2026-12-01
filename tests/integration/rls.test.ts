@@ -360,4 +360,50 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       await a.from("workout_logs").delete().eq("id", w.data!.id);
     });
   });
+  describe("Routines (Phase 9)", () => {
+    it("folders, routines and routine exercises are owner-only; save_routine and workout links respect ownership", async () => {
+      const folder = await a.from("routine_folders").insert({ user_id: userA, name: "PPL" }).select("id").single();
+      expect(folder.error).toBeNull();
+      const saved = await a.rpc("save_routine", {
+        p_id: null as unknown as string,
+        p_name: "Push",
+        p_notes: null as unknown as string,
+        p_folder_id: folder.data!.id,
+        p_exercises: [{ exercise_slug: "barbell-bench-press", superset_group: null, rest_seconds: 120, notes: "", sets: [{ type: "normal", repMin: 8, repMax: 12 }] }],
+      });
+      expect(saved.error).toBeNull();
+      const routineId = saved.data!;
+
+      for (const t of ["routine_folders", "routines", "routine_exercises"] as const) {
+        expect((await b.from(t).select("id")).data).toEqual([]);
+        expect((await anon.from(t).select("id")).data ?? []).toEqual([]);
+      }
+      await b.from("routines").update({ name: "Mine" }).eq("id", routineId);
+      await b.from("routines").delete().eq("id", routineId);
+      await b.from("routine_folders").delete().eq("id", folder.data!.id);
+      expect((await admin.from("routines").select("name").eq("id", routineId).single()).data?.name).toBe("Push");
+      expect((await admin.from("routine_folders").select("id").eq("id", folder.data!.id)).data).toHaveLength(1);
+
+      // B can't overwrite A's routine through save_routine, file into A's folder, or log a workout against it.
+      const overwrite = await b.rpc("save_routine", {
+        p_id: routineId,
+        p_name: "Stolen",
+        p_notes: null as unknown as string,
+        p_folder_id: null as unknown as string,
+        p_exercises: [{ exercise_slug: "barbell-back-squat", sets: [{ type: "normal" }] }],
+      });
+      expect(overwrite.error).not.toBeNull();
+      expect((await b.from("routines").insert({ user_id: userB, name: "Sneaky", folder_id: folder.data!.id })).error).not.toBeNull();
+      expect((await b.from("workout_logs").insert({ user_id: userB, name: "x", performed_on: "2026-12-09", routine_id: routineId })).error).not.toBeNull();
+      expect((await admin.from("routine_exercises").select("exercise_slug").eq("routine_id", routineId)).data).toEqual([{ exercise_slug: "barbell-bench-press" }]);
+
+      // A's own workout may link to it, and keeps existing after the routine is deleted.
+      const w = await a.from("workout_logs").insert({ user_id: userA, name: "Push", performed_on: "2026-12-09", routine_id: routineId, finished_at: "2026-12-09T09:00:00Z", started_at: "2026-12-09T08:00:00Z" }).select("id").single();
+      expect(w.error).toBeNull();
+      expect((await a.from("routines").delete().eq("id", routineId)).error).toBeNull();
+      expect((await a.from("workout_logs").select("routine_id").eq("id", w.data!.id).single()).data?.routine_id).toBeNull();
+      await a.from("workout_logs").delete().eq("id", w.data!.id);
+      await a.from("routine_folders").delete().eq("id", folder.data!.id);
+    });
+  });
 });

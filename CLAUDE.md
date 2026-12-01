@@ -47,6 +47,13 @@ Single user first, but always multi-user safe (auth + RLS).
   columns, "previous", targets, records, volume and charts; `checkSetValues` + a DB trigger enforce per-type values
   (assisted: weight_kg = assistance, lower is better). Seed changes go to the file named by `SEED_MIGRATION`.
 
+- Routines (Phase 9): tables routine_folders / routines / routine_exercises (sets jsonb: type + optional values or
+  rep range, kg/m); saved atomically via `save_routine()` (security invoker). Pure logic in `src/lib/workouts/routines.ts`:
+  start = routine values where given, else progressive overload from history (first time: no target); targets carry
+  `setType` so warm-ups come pre-set. After a routine workout whose structure changed (exercises, order, set count/types,
+  rest, supersets) the summary offers "Update routine"; sets with values take the logged values, empty sets stay automatic.
+  Plan sessions show as "My plan" and can be copied into routines. Deleting a folder keeps its routines unless asked.
+
 - Charts: Recharts client components using the validated `--viz-series-*` tokens in globals.css; always a legend
   for 2+ series, a tooltip, and a "Show as table" view.
 

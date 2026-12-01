@@ -143,7 +143,8 @@ function initialRows(ex: LoggerExercise, units: Units, queued: readonly QueuedSe
   for (let n = 1; n <= ex.targetSets; n++) {
     if (savedNumbers.has(n)) continue;
     const row = withTarget(blankRow(n));
-    rows.push({ ...row, weight: c.weightText(row.targetWeight) });
+    const setType = ex.targets.find((x) => x.setNumber === n)?.setType ?? "normal";
+    rows.push({ ...row, setType, weight: c.weightText(row.targetWeight) });
   }
   // Sets logged without signal before the page was reloaded: show them as done (they upload later).
   for (const q of queued) {

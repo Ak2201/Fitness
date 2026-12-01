@@ -1,0 +1,126 @@
+"use client";
+
+import { BookmarkPlus, Check, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { saveWorkoutAsRoutine, updateRoutineFromWorkout } from "@/app/(app)/workout/routines/actions";
+import { Button } from "@/components/ui/button";
+import { Sheet } from "../Sheet";
+
+/** Shown after finishing a routine-based workout whose exercises or sets changed. */
+export function RoutineUpdatePrompt({ workoutId, routineName, changes }: { workoutId: string; routineName: string; changes: string[] }) {
+  const [state, setState] = useState<"ask" | "updated" | "kept">("ask");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  if (state === "kept") return null;
+  if (state === "updated") {
+    return (
+      <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 px-4 py-3 text-sm">
+        <Check className="size-4 text-emerald-600" aria-hidden /> &ldquo;{routineName}&rdquo; now matches this workout.
+      </p>
+    );
+  }
+  return (
+    <section aria-labelledby="update-routine-q" className="grid gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
+      <h2 id="update-routine-q" className="flex items-center gap-2 font-semibold">
+        <RefreshCw className="size-4 text-primary" aria-hidden /> Update &ldquo;{routineName}&rdquo;?
+      </h2>
+      <p className="text-sm text-muted-foreground">This workout was different from the routine:</p>
+      <ul className="grid list-disc gap-0.5 pl-5 text-sm">
+        {changes.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button
+          className="h-11 flex-1"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              setError(null);
+              const r = await updateRoutineFromWorkout({ workoutId });
+              if (r.ok) setState("updated");
+              else setError(r.error);
+            })
+          }
+        >
+          {pending ? "Updating…" : "Update routine"}
+        </Button>
+        <Button variant="outline" className="h-11 flex-1" disabled={pending} onClick={() => setState("kept")}>
+          Keep original
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** "Save as routine" from a finished workout. */
+export function SaveAsRoutine({ workoutId, defaultName, folders }: { workoutId: string; defaultName: string; folders: readonly { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(defaultName);
+  const [folderId, setFolderId] = useState<string>("");
+  const [keepValues, setKeepValues] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <>
+      <Button variant="outline" className="h-12 w-full" onClick={() => setOpen(true)}>
+        <BookmarkPlus aria-hidden /> Save as routine
+      </Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Save as routine" description="The exercises, sets, rest times and supersets you did.">
+        <form
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(async () => {
+              setError(null);
+              const r = await saveWorkoutAsRoutine({ workoutId, name, folderId: folderId || null, keepValues });
+              if (!r.ok) return setError(r.error);
+              setOpen(false);
+              router.push(`/workout/routines/${r.id}`);
+            });
+          }}
+        >
+          <label className="grid gap-1.5 text-sm font-medium">
+            Routine name
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal" />
+          </label>
+          {folders.length > 0 && (
+            <label className="grid gap-1.5 text-sm font-medium">
+              Folder
+              <select value={folderId} onChange={(e) => setFolderId(e.target.value)} className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal">
+                <option value="">No folder</option>
+                {folders.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={keepValues} onChange={(e) => setKeepValues(e.target.checked)} className="mt-0.5 size-4" />
+            <span>
+              Keep today&apos;s weights and reps as fixed targets
+              <span className="block text-muted-foreground">Leave off to get a new target from your progress each time.</span>
+            </span>
+          </label>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="h-11" disabled={pending}>
+            {pending ? "Saving…" : "Save routine"}
+          </Button>
+        </form>
+      </Sheet>
+    </>
+  );
+}

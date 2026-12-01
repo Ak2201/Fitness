@@ -158,6 +158,26 @@ describe("WorkoutLogger", () => {
     await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ setType: "warmup", setNumber: 1 })));
   });
 
+  it("routine workouts start with the routine's set types (warm-up first) and save them", async () => {
+    const user = userEvent.setup();
+    const fromRoutine: LoggerExercise = {
+      ...bench,
+      reason: "routine",
+      explanation: "Targets from your routine.",
+      targets: [
+        { setNumber: 1, setType: "warmup", weightKg: 40, reps: 10 },
+        { setNumber: 2, setType: "normal", weightKg: 60, reps: 8 },
+        { setNumber: 3, setType: "drop", weightKg: 50, reps: 10 },
+      ],
+    };
+    renderLogger([fromRoutine]);
+    expect(screen.getByRole("button", { name: /Barbell Bench Press set W: Warm-up/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Barbell Bench Press set 2: Drop set/ })).toBeTruthy();
+    expect(screen.getByText("Targets from your routine.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set W" }));
+    await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ setNumber: 1, setType: "warmup", weightKg: 40, reps: 10 })));
+  });
+
   it("shows server errors on the set and doesn't start rest", async () => {
     saveSet.mockResolvedValue({ ok: false, error: "Couldn't save that. Please try again." });
     const user = userEvent.setup();

@@ -5,11 +5,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
 import { getUserToday } from "@/lib/time/server";
-import { getUnits } from "@/lib/units/queries";
 import { isDeloadWeek, type ProgressionRule } from "@/lib/training/progression";
 import { customSlug, patternForMuscle } from "@/lib/workouts/custom";
-import { getExerciseHistory, getExerciseInfo, getExercisePrefs, getOpenWorkout } from "@/lib/workouts/queries";
-import { adHocPlanned, workoutExerciseRows, type PlannedExercise } from "@/lib/workouts/start";
+import { insertWorkout, rowsFor, saveRows } from "@/lib/workouts/begin.server";
+import { getExerciseInfo, getOpenWorkout } from "@/lib/workouts/queries";
+import { adHocPlanned, type PlannedExercise } from "@/lib/workouts/start";
 import { parseTargets } from "@/lib/workouts/viewModel";
 import { programWeekNumber } from "@/lib/workouts/week";
 import {
@@ -40,54 +40,6 @@ function invalid(issues: { path: PropertyKey[]; message: string }[]): ActionResu
 function failed(step: string, code: string | undefined): ActionResult {
   logFailure("workout", step, { code });
   return { ok: false, error: "Couldn't save that. Please try again." };
-}
-
-/**
- * Targets for each exercise are decided here on the server from the user's history, on the loadable
- * steps of the user's weight unit (stored in kg).
- */
-async function rowsFor(
-  supabase: Client,
-  userId: string,
-  planned: readonly PlannedExercise[],
-  rule: ProgressionRule | null,
-  isDeload: boolean,
-  workoutId: string | null,
-) {
-  const slugs = planned.map((p) => p.exercise_slug);
-  const [{ history }, prefs, info, units] = await Promise.all([
-    getExerciseHistory(supabase, slugs, workoutId),
-    getExercisePrefs(supabase, slugs),
-    getExerciseInfo(supabase, slugs),
-    getUnits(supabase, userId),
-  ]);
-  return workoutExerciseRows({ planned, history, rule, isDeload, prefs, info, units });
-}
-
-async function insertWorkout(supabase: Client, values: { session_id: string | null; name: string; is_deload: boolean }) {
-  const { data, error } = await supabase
-    .from("workout_logs")
-    .insert({ ...values, performed_on: await getUserToday() })
-    .select("id")
-    .single();
-  if (error?.code === "23505") {
-    // Started in another tab a moment ago.
-    const again = await getOpenWorkout(supabase);
-    if (again) redirect(`/workout/log/${again.id}`);
-  }
-  if (error || !data) {
-    console.error("[workout] start failed", error?.code ?? "unknown");
-    redirect("/workout");
-  }
-  return data.id;
-}
-
-async function saveRows(supabase: Client, workoutId: string, rows: Awaited<ReturnType<typeof rowsFor>>) {
-  if (rows.length === 0) return;
-  const { error } = await supabase
-    .from("workout_exercises")
-    .insert(rows.map((r) => ({ ...r, workout_log_id: workoutId, targets: r.targets as never })));
-  if (error) console.error("[workout] exercises insert failed", error.code ?? "unknown");
 }
 
 /**

@@ -6,6 +6,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { CardioPlanCard } from "@/components/training/CardioPlanCard";
 import { GenerateScheduleForm } from "@/components/training/GenerateScheduleForm";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { RoutineLibrary, type PlanSessionItem } from "@/components/workout/routines/RoutineLibrary";
 import { StartWorkoutForm } from "@/components/workout/StartWorkoutForm";
 import { shortDay, UpcomingWeek } from "@/components/workout/UpcomingWeek";
 import { WorkoutCalendar } from "@/components/workout/WorkoutCalendar";
@@ -16,7 +17,8 @@ import { getUserToday } from "@/lib/time/server";
 import { sessionMinutes, SPLIT_LABELS, type SplitId } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
 import { weekStreak } from "@/lib/workouts/calendar";
-import { getOpenWorkout, getRecentWorkouts } from "@/lib/workouts/queries";
+import { getExerciseInfo, getOpenWorkout, getRecentWorkouts } from "@/lib/workouts/queries";
+import { getRoutineLibrary } from "@/lib/workouts/routineQueries";
 import { getUpcoming } from "@/lib/workouts/upcoming";
 import { cn } from "@/lib/utils";
 import { startEmptyWorkout } from "./actions";
@@ -43,10 +45,23 @@ async function WorkoutContent() {
   const { supabase, userId } = await requireUser();
   const [plan, today] = await Promise.all([getLatestPlan(supabase, userId), getUserToday()]);
   if (!plan) {
+    const open = await getOpenWorkout(supabase);
     return (
-      <Link href="/onboarding" className="flex items-center justify-between rounded-xl border bg-card px-4 py-4 font-medium">
-        Set up your plan to get a workout schedule <ChevronRight className="size-4" aria-hidden />
-      </Link>
+      <>
+        <Link href="/onboarding" className="flex items-center justify-between rounded-xl border bg-card px-4 py-4 font-medium">
+          Set up your plan to get a workout schedule <ChevronRight className="size-4" aria-hidden />
+        </Link>
+        {open ? (
+          <StartWorkoutForm sessionId="" openWorkout={{ id: open.id, name: open.name }} />
+        ) : (
+          <form action={startEmptyWorkout}>
+            <Button type="submit" variant="outline" className="h-11 w-full">
+              <Plus aria-hidden /> Start an empty workout
+            </Button>
+          </form>
+        )}
+        <Routines open={open} sessions={[]} />
+      </>
     );
   }
 
@@ -93,6 +108,8 @@ async function WorkoutContent() {
           </form>
         )}
       </section>
+
+      <Routines open={open} sessions={loaded.sessions.filter((x) => x.kind === "lifting" && x.exercises.length > 0)} />
 
       {upcoming.behind > 0 && (
         <p className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 px-3 py-2.5 text-sm">
@@ -151,5 +168,42 @@ async function WorkoutContent() {
         )}
       </section>
     </>
+  );
+}
+
+/** The user's routines and folders, plus the generated plan's sessions as "My plan". */
+async function Routines({
+  open,
+  sessions,
+}: {
+  open: { id: string; name: string } | null;
+  sessions: { id: string; name: string; exercises: { exercise_slug: string; sets: number }[] }[];
+}) {
+  const { supabase } = await requireUser();
+  const { folders, routines } = await getRoutineLibrary(supabase);
+  const slugs = [...new Set([...routines.flatMap((r) => r.exercises.map((e) => e.slug)), ...sessions.flatMap((x) => x.exercises.map((e) => e.exercise_slug))])];
+  const info = await getExerciseInfo(supabase, slugs);
+  const name = (slug: string) => info(slug)?.name ?? slug;
+  const planSessions: PlanSessionItem[] = sessions.map((x) => ({
+    id: x.id,
+    name: x.name,
+    exerciseNames: x.exercises.map((e) => name(e.exercise_slug)),
+    exerciseCount: x.exercises.length,
+    setCount: x.exercises.reduce((t, e) => t + e.sets, 0),
+  }));
+  return (
+    <RoutineLibrary
+      folders={folders}
+      routines={routines.map((r) => ({
+        id: r.id,
+        name: r.name,
+        folderId: r.folderId,
+        exerciseNames: r.exercises.map((e) => name(e.slug)),
+        exerciseCount: r.exercises.length,
+        setCount: r.exercises.reduce((t, e) => t + e.sets, 0),
+      }))}
+      planSessions={planSessions}
+      openWorkout={open ? { id: open.id, name: open.name } : null}
+    />
   );
 }

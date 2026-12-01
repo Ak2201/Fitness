@@ -341,6 +341,66 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"routine_exercises": {
+                  Row: {
+                    "exercise_slug": string,"id": string,"notes": string | null,"position": number,"rest_seconds": number,"routine_id": string,"sets": NonNullable<Json>,"superset_group": number | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "exercise_slug": string,"id"?: string,"notes"?: string | null,"position": number,"rest_seconds"?: number,"routine_id": string,"sets": NonNullable<Json>,"superset_group"?: number | null,"user_id"?: string
+                  }
+                  Update: {
+                    "exercise_slug"?: string,"id"?: string,"notes"?: string | null,"position"?: number,"rest_seconds"?: number,"routine_id"?: string,"sets"?: NonNullable<Json>,"superset_group"?: number | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "routine_exercises_exercise_slug_fkey"
+      columns: ["exercise_slug"]
+isOneToOne: false
+      referencedRelation: "exercises"
+      referencedColumns: ["slug"]
+    },{
+      foreignKeyName: "routine_exercises_routine_id_fkey"
+      columns: ["routine_id"]
+isOneToOne: false
+      referencedRelation: "routines"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"routine_folders": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"position": number,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"position"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"position"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"routines": {
+                  Row: {
+                    "created_at": string,"folder_id": string | null,"id": string,"name": string,"notes": string | null,"position": number,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"folder_id"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"position"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"folder_id"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"position"?: number,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "routines_folder_id_fkey"
+      columns: ["folder_id"]
+isOneToOne: false
+      referencedRelation: "routine_folders"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"saved_meals": {
                   Row: {
                     "created_at": string,"id": string,"items": NonNullable<Json>,"last_used_at": string | null,"name": string,"user_id": string
@@ -397,17 +457,23 @@ isOneToOne: false
                   ]
                 },"workout_logs": {
                   Row: {
-                    "created_at": string,"duration_seconds": number | null,"finished_at": string | null,"id": string,"is_deload": boolean,"name": string,"notes": string | null,"performed_on": string,"session_id": string | null,"started_at": string,"user_id": string
+                    "created_at": string,"duration_seconds": number | null,"finished_at": string | null,"id": string,"is_deload": boolean,"name": string,"notes": string | null,"performed_on": string,"routine_id": string | null,"session_id": string | null,"started_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"is_deload"?: boolean,"name": string,"notes"?: string | null,"performed_on": string,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
+                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"is_deload"?: boolean,"name": string,"notes"?: string | null,"performed_on": string,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"is_deload"?: boolean,"name"?: string,"notes"?: string | null,"performed_on"?: string,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
+                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"is_deload"?: boolean,"name"?: string,"notes"?: string | null,"performed_on"?: string,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "workout_logs_routine_id_fkey"
+      columns: ["routine_id"]
+isOneToOne: false
+      referencedRelation: "routines"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "workout_logs_session_id_fkey"
       columns: ["session_id"]
 isOneToOne: false
@@ -481,6 +547,9 @@ isOneToOne: false
                            },
 "forget_push_subscriptions":
 { Args: { "p_endpoints": (string)[],"p_secret": string }; Returns: number
+                           },
+"save_routine":
+{ Args: { "p_exercises": Json,"p_folder_id": string,"p_id": string,"p_name": string,"p_notes": string }; Returns: string
                            },
 "shortcut_context":
 { Args: { "p_token_hash": string }; Returns: Json

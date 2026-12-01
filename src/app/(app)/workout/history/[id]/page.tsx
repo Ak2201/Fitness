@@ -7,11 +7,14 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Confetti } from "@/components/workout/Confetti";
+import { RoutineUpdatePrompt, SaveAsRoutine } from "@/components/workout/routines/AfterWorkout";
 import { requireUser } from "@/lib/auth/session";
 import { formatVolume } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
 import { getExerciseHistory, getExerciseInfo, getPreviousVolume, getWorkoutWithSets, type WorkoutSet } from "@/lib/workouts/queries";
 import { markRecords, RECORD_LABELS, type RecordKind } from "@/lib/workouts/records";
+import { getPerformed, getRoutine, getRoutineLibrary } from "@/lib/workouts/routineQueries";
+import { describeDiff, diffRoutine } from "@/lib/workouts/routines";
 import { formatSet, type TrackingType } from "@/lib/workouts/tracking";
 import { formatElapsed, liveStats } from "@/lib/workouts/viewModel";
 import { repeatWorkout } from "../../actions";
@@ -24,6 +27,16 @@ const TYPE_TAG: Record<string, string> = { warmup: "W", drop: "D", failure: "F" 
 const values = (s: WorkoutSet) => ({ weightKg: s.weight_kg, reps: s.reps, durationSeconds: s.duration_seconds, distanceM: s.distance_m });
 const targetOf = (s: WorkoutSet) => ({ weightKg: s.target_weight_kg, reps: s.target_reps, durationSeconds: s.target_duration_seconds, distanceM: s.target_distance_m });
 const hasTarget = (s: WorkoutSet) => s.target_reps !== null || s.target_duration_seconds !== null || s.target_distance_m !== null;
+
+/** What changed against the routine this workout came from (empty when nothing did). */
+async function routineChanges(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], workoutId: string, routineId: string) {
+  const [done, routine] = await Promise.all([getPerformed(supabase, workoutId), getRoutine(supabase, routineId)]);
+  if (!done || !routine || done.performed.length === 0) return null;
+  const diff = diffRoutine(routine.exercises, done.performed);
+  if (!diff.changed) return null;
+  const names = await getExerciseInfo(supabase, [...new Set([...routine.exercises.map((e) => e.exerciseSlug), ...done.performed.map((p) => p.exerciseSlug)])]);
+  return { name: routine.name, lines: describeDiff(diff, (slug) => names(slug)?.name ?? slug) };
+}
 
 export default function HistoryPage({ params, searchParams }: PageProps<"/workout/history/[id]">) {
   return (
@@ -49,11 +62,13 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
   if (!workout.finished_at) redirect(`/workout/log/${id}`);
 
   const slugs = [...new Set(sets.map((s) => s.exercise_slug))];
-  const [{ bests }, info, previous, units] = await Promise.all([
+  const [{ bests }, info, previous, units, library, routineChange] = await Promise.all([
     getExerciseHistory(supabase, slugs, id, 1, workout.started_at),
     getExerciseInfo(supabase, slugs),
     getPreviousVolume(supabase, workout.name, workout.started_at),
     getUnits(supabase, userId),
+    getRoutineLibrary(supabase),
+    justFinished && workout.routine_id ? routineChanges(supabase, id, workout.routine_id) : null,
   ]);
   const typeOf = (slug: string): TrackingType => info(slug)?.trackingType ?? "weight_reps";
 
@@ -168,6 +183,15 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
 
       {workout.notes && <p className="rounded-xl border bg-card p-4 text-sm">{workout.notes}</p>}
 
+      {routineChange && routineChange.lines.length > 0 && (
+        <RoutineUpdatePrompt
+          workoutId={workout.id}
+          routineName={routineChange.name}
+          changes={routineChange.lines}
+        />
+      )}
+
+      <SaveAsRoutine workoutId={workout.id} defaultName={workout.name} folders={library.folders} />
       <form action={repeatWorkout}>
         <input type="hidden" name="id" value={workout.id} />
         <Button type="submit" variant="outline" className="h-12 w-full">

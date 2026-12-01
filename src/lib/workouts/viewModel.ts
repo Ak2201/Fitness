@@ -1,5 +1,6 @@
-import type { OverloadReason, PastSession, SetTarget } from "@/lib/training/overload";
+import type { OverloadReason, PastSession } from "@/lib/training/overload";
 import type { ExerciseBests, SetType } from "./records";
+import type { TypedTarget } from "./routines";
 import type { ExerciseInfo } from "./start";
 import { isPerformed, setVolumeKg, type SetValues, type TrackingType } from "./tracking";
 
@@ -44,8 +45,9 @@ export interface LoggerExercise {
   restSeconds: number;
   supersetGroup: number | null;
   notes: string | null;
-  targets: SetTarget[];
-  reason: OverloadReason | null;
+  /** Targets per set number; routine-based workouts also say each set's type (e.g. warm-up). */
+  targets: TypedTarget[];
+  reason: TargetReason | null;
   explanation: string | null;
   /** Last session's working sets, by set index ("Previous" column). */
   previous: SetValues[];
@@ -54,12 +56,15 @@ export interface LoggerExercise {
   saved: SavedSet[];
 }
 
-const REASONS: readonly OverloadReason[] = ["first_time", "add_reps", "add_weight", "repeat_hard", "reset_after_stall", "deload", "add_time", "match_last"];
+/** Why a set has its target: a progression step, or "routine" when every target came from the user's routine. */
+export type TargetReason = OverloadReason | "routine";
+const REASONS: readonly TargetReason[] = ["first_time", "add_reps", "add_weight", "repeat_hard", "reset_after_stall", "deload", "add_time", "match_last", "routine"];
+const SET_TYPES: readonly SetType[] = ["warmup", "normal", "drop", "failure"];
 
 const numOrNull = (v: unknown): number | null | undefined => (v === null || v === undefined ? (v as null | undefined) : typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
 /** jsonb from the database → typed targets (anything malformed is dropped). */
-export function parseTargets(raw: unknown): SetTarget[] {
+export function parseTargets(raw: unknown): TypedTarget[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((t) => {
     if (!t || typeof t !== "object") return [];
@@ -72,9 +77,10 @@ export function parseTargets(raw: unknown): SetTarget[] {
     // A wrong type (e.g. a string) anywhere makes the target unusable.
     if ([weightKg, reps, durationSeconds, distanceM].some((v, i) => v === undefined && [o.weightKg, o.reps, o.durationSeconds, o.distanceM][i] !== undefined)) return [];
     if (reps === undefined && durationSeconds === undefined && distanceM === undefined) return [];
-    const out: SetTarget = { setNumber: o.setNumber, weightKg: weightKg ?? null, reps: reps ?? null };
+    const out: TypedTarget = { setNumber: o.setNumber, weightKg: weightKg ?? null, reps: reps ?? null };
     if (durationSeconds !== undefined) out.durationSeconds = durationSeconds;
     if (distanceM !== undefined) out.distanceM = distanceM;
+    if (SET_TYPES.includes(o.setType as SetType)) out.setType = o.setType as SetType;
     return [out];
   });
 }
@@ -120,7 +126,7 @@ export function buildLoggerExercises(input: {
       supersetGroup: r.superset_group,
       notes: r.notes,
       targets: parseTargets(r.targets),
-      reason: REASONS.includes(r.target_reason as OverloadReason) ? (r.target_reason as OverloadReason) : null,
+      reason: REASONS.includes(r.target_reason as TargetReason) ? (r.target_reason as TargetReason) : null,
       explanation: r.target_note,
     }));
 

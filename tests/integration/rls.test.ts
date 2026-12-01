@@ -6,7 +6,7 @@
  * via the admin API (no emails sent) and deletes them afterwards.
  * Skips (with a message) when Supabase isn't configured/reachable so `npm run test:db` never hangs.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -216,9 +216,21 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       ]);
       for (const r of rows) expect(r.error).toBeNull();
       expect((await admin.from("reminder_log").insert({ user_id: userA, kind: "lunch", local_date: "2026-12-01" })).error).toBeNull();
+      expect((await a.from("access_tokens").insert({ user_id: userA, name: "iPhone", token_hash: tokenHash, prefix: "abcdef" })).error).toBeNull();
     });
 
-    const TABLES = ["saved_meals", "reminder_settings", "push_subscriptions", "reminder_log"] as const;
+    it("a Shortcut key writes only to its owner's account, and only through the narrow functions", async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      expect((await anon.rpc("shortcut_log_weight", { p_token_hash: tokenHash, p_date: today, p_weight_kg: 81.3 })).error).toBeNull();
+      const rows = await admin.from("body_metrics").select("user_id, weight_kg").eq("measured_on", today).eq("weight_kg", 81.3);
+      expect(rows.data).toEqual([{ user_id: userA, weight_kg: 81.3 }]);
+      expect((await b.rpc("shortcut_log_weight", { p_token_hash: tokenHash, p_date: today, p_weight_kg: 50 })).error).not.toBeNull();
+      const wrong = createHash("sha256").update("guess").digest("hex");
+      expect((await anon.rpc("shortcut_log_weight", { p_token_hash: wrong, p_date: today, p_weight_kg: 50 })).error?.code).toBe("28000");
+    });
+
+    const TABLES = ["saved_meals", "reminder_settings", "push_subscriptions", "reminder_log", "access_tokens"] as const;
+    const tokenHash = createHash("sha256").update(`fp_${randomUUID()}`).digest("hex");
 
     it("A reads their own rows; B and anon read none", async () => {
       for (const t of TABLES) {

@@ -204,4 +204,28 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   const { data: rs } = await admin!.from("reminder_settings").select("lunch_at, timezone").eq("user_id", userId).single();
   expect(rs!.lunch_at).toBe("13:30:00");
   if (shots) await page.screenshot({ path: `${shots}/reminders.png`, fullPage: false });
+
+  // 12. iPhone Shortcuts: make a key on the page, then call the API exactly as a Shortcut would
+  await page.goto("/more/shortcuts");
+  await page.getByRole("button", { name: "Make a key" }).click();
+  const key = (await page.getByLabel("New key", { exact: true }).textContent())!.trim();
+  expect(key).toMatch(/^fp_[A-Za-z0-9_-]{43}$/);
+  if (shots) await page.screenshot({ path: `${shots}/shortcuts.png`, fullPage: false });
+  const res = await page.request.post("/api/shortcuts/weight", {
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    data: { weightKg: "77,8" },
+  });
+  expect(res.status()).toBe(200);
+  expect((await res.json()).message).toBe("Logged 77.8 kg.");
+  const bad = await page.request.post("/api/shortcuts/weight", { headers: { Authorization: "Bearer fp_" + "x".repeat(43) }, data: { weightKg: 70 } });
+  expect(bad.status()).toBe(401);
+  const { data: w } = await admin!.from("body_metrics").select("weight_kg").eq("user_id", userId).eq("weight_kg", 77.8);
+  expect(w).toHaveLength(1);
+  // Revoking the key stops it immediately
+  await page.reload();
+  await page.getByRole("button", { name: "Revoke iPhone" }).click();
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Revoke iPhone" })).toHaveCount(0);
+  const revoked = await page.request.post("/api/shortcuts/weight", { headers: { Authorization: `Bearer ${key}` }, data: { weightKg: 70 } });
+  expect(revoked.status()).toBe(401);
 });

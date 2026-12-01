@@ -66,6 +66,10 @@ Single user first, but always multi-user safe (auth + RLS).
 - Reminders: pg_cron → `private.dispatch_reminders()` (due rules in `private.due_reminders`, tested in
   tests/db/reminders.test.ts) → POST /api/cron/reminders (CRON_SECRET) → web-push. Message text lives in
   `src/lib/reminders/messages.ts` and must never contain health data. Vault secrets: reminders_url, cron_secret.
+- iPhone Shortcuts: personal access tokens (`fp_…`, only SHA-256 hashes stored, `src/lib/shortcuts/tokens.ts`).
+  Routes /api/shortcuts/{weight,food,health} (`handleShortcut` in route.server.ts) validate with zod, then call
+  token-scoped SECURITY DEFINER functions (`shortcut_*`, rate limit 120/h in `private.token_user`), because a
+  Shortcut has no session and the app never uses the service-role key. Keep calorie maths in TypeScript.
 - Deploy: docs/deploy.md. Env is checked at startup (`src/lib/env.ts`); security headers in `src/lib/security`.
 
 ## Security & privacy

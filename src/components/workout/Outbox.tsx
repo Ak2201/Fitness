@@ -109,11 +109,13 @@ export function OutboxProvider({
     return next;
   }, []);
 
+  // Resolves once the queue is written to the phone, so a set is never shown as "saved on this
+  // phone" before it really is (closing the app right after tapping ✓ must not lose it).
   const persist = useCallback(
     (q: QueuedSet[]) => {
       queueRef.current = q;
       setQueue(q);
-      void store.save(q);
+      return store.save(q);
     },
     [store],
   );
@@ -124,7 +126,7 @@ export function OutboxProvider({
         if (queueRef.current.length === 0) return queueRef.current;
         const r = await flushQueue(queueRef.current, (i) => withTimeout(sendRef.current(i), timeoutMs));
         for (const s of r.saved) uploaded.current.set(s.key, s.id);
-        persist(r.remaining);
+        await persist(r.remaining);
         if (r.failed.length) setFailed((f) => [...f, ...r.failed]);
         setOnline(!r.offline);
         return r.remaining;
@@ -136,8 +138,8 @@ export function OutboxProvider({
     (input: SaveSetInput) =>
       serial(async (): Promise<SubmitResult> => {
         const key = setKey(input);
-        const queueIt = (): SubmitResult => {
-          persist(enqueue(queueRef.current, input, Date.now()));
+        const queueIt = async (): Promise<SubmitResult> => {
+          await persist(enqueue(queueRef.current, input, Date.now()));
           setOnline(false);
           return { status: "queued" };
         };
@@ -151,7 +153,7 @@ export function OutboxProvider({
         if (!r.ok) return { status: "error", error: r.error };
         uploaded.current.set(key, r.id);
         const { queue: rest, removed } = removeKey(queueRef.current, key);
-        if (removed) persist(rest);
+        if (removed) await persist(rest);
         setOnline(true);
         return { status: "saved", id: r.id };
       }),
@@ -162,7 +164,7 @@ export function OutboxProvider({
     (key: string) =>
       serial(async () => {
         const { queue: rest, removed } = removeKey(queueRef.current, key);
-        if (removed) persist(rest);
+        if (removed) await persist(rest);
         return { wasQueued: removed, id: uploaded.current.get(key) };
       }),
     [serial, persist],
@@ -172,7 +174,7 @@ export function OutboxProvider({
     (match: (q: QueuedSet) => boolean) =>
       serial(async () => {
         const rest = queueRef.current.filter((q) => !match(q));
-        if (rest.length !== queueRef.current.length) persist(rest);
+        if (rest.length !== queueRef.current.length) await persist(rest);
       }),
     [serial, persist],
   );

@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "activity_logs": {
+            "access_tokens": {
+                  Row: {
+                    "created_at": string,"id": string,"last_used_at": string | null,"name": string,"prefix": string,"timezone": string | null,"token_hash": string,"user_id": string,"window_started": string | null,"window_uses": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"last_used_at"?: string | null,"name": string,"prefix": string,"timezone"?: string | null,"token_hash": string,"user_id"?: string,"window_started"?: string | null,"window_uses"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"last_used_at"?: string | null,"name"?: string,"prefix"?: string,"timezone"?: string | null,"token_hash"?: string,"user_id"?: string,"window_started"?: string | null,"window_uses"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"activity_logs": {
                   Row: {
                     "calories": number,"calories_estimated": boolean,"created_at": string,"duration_min": number,"external_id": string | null,"id": string,"intensity": string | null,"met": number | null,"name": string | null,"performed_on": string,"source": string,"started_at": string | null,"type": string,"user_id": string
                   }
@@ -422,6 +436,18 @@ isOneToOne: false
                            },
 "forget_push_subscriptions":
 { Args: { "p_endpoints": (string)[],"p_secret": string }; Returns: number
+                           },
+"shortcut_context":
+{ Args: { "p_token_hash": string }; Returns: Json
+                           },
+"shortcut_health_day":
+{ Args: { "p_active_kcal": number,"p_date": string,"p_token_hash": string,"p_weight_kg": number }; Returns: Json
+                           },
+"shortcut_log_weight":
+{ Args: { "p_date": string,"p_token_hash": string,"p_weight_kg": number }; Returns: undefined
+                           },
+"shortcut_quick_add":
+{ Args: { "p_carbs": number,"p_date": string,"p_fat": number,"p_kcal": number,"p_meal": string,"p_name": string,"p_protein": number,"p_token_hash": string }; Returns: undefined
                            }
           }
           Enums: {

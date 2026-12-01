@@ -1,0 +1,95 @@
+/** Phase 8 Shortcut tokens in embedded Postgres: owner-only token list, and the token-scoped write functions. */
+import { createHash } from "node:crypto";
+import type { PGlite, Transaction } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+import { asUser, createDb, expectErrorFor } from "./helpers";
+
+let db: PGlite;
+let as: <T>(userId: string | null, fn: (tx: Transaction) => Promise<T>) => Promise<T>;
+let expectError: ReturnType<typeof expectErrorFor>;
+const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const hash = (t: string) => createHash("sha256").update(t).digest("hex");
+const TOKEN_A = "fp_tokenA_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const HASH_A = hash(TOKEN_A);
+const today = new Date().toISOString().slice(0, 10);
+
+beforeAll(async () => {
+  db = await createDb();
+  as = asUser(db);
+  expectError = expectErrorFor(db);
+  await db.query("insert into auth.users (id) values ($1), ($2)", [A, B]);
+  await as(A, (tx) => tx.query("insert into public.access_tokens (name, token_hash, prefix) values ('iPhone', $1, 'tokenA')", [HASH_A]));
+});
+
+describe("access_tokens", () => {
+  it("only the owner sees their tokens; nobody can edit usage counters", async () => {
+    expect((await as(A, (tx) => tx.query("select name from public.access_tokens"))).rows).toHaveLength(1);
+    expect((await as(B, (tx) => tx.query("select name from public.access_tokens"))).rows).toHaveLength(0);
+    expect((await as(null, (tx) => tx.query("select name from public.access_tokens"))).rows).toHaveLength(0);
+    await expectError(A, "update public.access_tokens set window_uses = 0", [], /permission denied/);
+  });
+
+  it("can't be created for someone else, and B can't delete A's token", async () => {
+    await expectError(B, "insert into public.access_tokens (user_id, name, token_hash, prefix) values ($1, 'x', $2, 'abcdef')", [A, hash("x")], /row-level security/);
+    await as(B, (tx) => tx.query("delete from public.access_tokens"));
+    expect((await db.query("select 1 from public.access_tokens where token_hash = $1", [HASH_A])).rows).toHaveLength(1);
+  });
+
+  it("only hashes are stored", async () => {
+    await expectError(A, "insert into public.access_tokens (name, token_hash, prefix) values ('raw', 'fp_plain_token', 'abcdef')", [], /check constraint/);
+  });
+});
+
+describe("shortcut functions", () => {
+  it("log a weight for the token's owner only (and replace that day's weight)", async () => {
+    await as(null, (tx) => tx.query("select public.shortcut_log_weight($1, $2::date, 80.4)", [HASH_A, today]));
+    await as(null, (tx) => tx.query("select public.shortcut_log_weight($1, $2::date, 80.1)", [HASH_A, today]));
+    const r = await db.query<{ user_id: string; weight_kg: string; source: string }>("select user_id, weight_kg, source from public.body_metrics");
+    expect(r.rows).toEqual([{ user_id: A, weight_kg: "80.10", source: "manual" }]);
+  });
+
+  it("quick add creates one quick-add entry for the owner", async () => {
+    await as(null, (tx) => tx.query("select public.shortcut_quick_add($1, $2::date, 'lunch', 'Office lunch', 650, 30, 70, 20)", [HASH_A, today]));
+    const r = await db.query<{ user_id: string; calories: string; source: string }>("select user_id, calories, source from public.food_logs");
+    expect(r.rows).toEqual([{ user_id: A, calories: "650.0", source: "quick_add" }]);
+  });
+
+  it("Health sync updates the day's energy and never overwrites a weight you logged", async () => {
+    const day = async (kcal: number | null, kg: number | null) =>
+      (await as(null, (tx) => tx.query<{ r: { energy: boolean; weighIn: boolean } }>("select public.shortcut_health_day($1, $2::date, $3, $4) as r", [HASH_A, today, kcal, kg]))).rows[0].r;
+    expect(await day(300, 79)).toEqual({ energy: true, weighIn: false }); // today's manual 80.1 stays
+    expect(await day(540, null)).toEqual({ energy: true, weighIn: false });
+    const e = await db.query<{ active_kcal: string }>("select active_kcal from public.daily_energy where user_id = $1", [A]);
+    expect(e.rows).toEqual([{ active_kcal: "540.0" }]);
+    expect((await db.query<{ weight_kg: string }>("select weight_kg from public.body_metrics")).rows[0].weight_kg).toBe("80.10");
+  });
+
+  it("refuses unknown tokens, dates out of range, and bad values", async () => {
+    await expectError(null, "select public.shortcut_log_weight($1, $2::date, 80)", [hash("nope"), today], /invalid token/);
+    await expectError(null, "select public.shortcut_log_weight('not-a-hash', $1::date, 80)", [today], /invalid token/);
+    await expectError(null, "select public.shortcut_log_weight($1, '2020-01-01'::date, 80)", [HASH_A], /date out of range/);
+    await expectError(null, "select public.shortcut_log_weight($1, $2::date, 900)", [HASH_A, today], /check constraint/);
+  });
+
+  it("signed-in users can't call them directly, and internals are private", async () => {
+    await expectError(A, "select public.shortcut_log_weight($1, $2::date, 80)", [HASH_A, today], /permission denied/);
+    await expectError(null, "select private.token_user($1)", [HASH_A], /permission denied/);
+  });
+
+  it("rate limit: at most 120 requests an hour per token", async () => {
+    await db.query("update public.access_tokens set window_started = now(), window_uses = 120 where token_hash = $1", [HASH_A]);
+    await expectError(null, "select public.shortcut_context($1)", [HASH_A], /rate limited/);
+    await db.query("update public.access_tokens set window_started = now() - interval '2 hours' where token_hash = $1", [HASH_A]);
+    const ctx = await as(null, (tx) => tx.query<{ c: unknown }>("select public.shortcut_context($1) as c", [HASH_A]));
+    expect(ctx.rows[0].c).toEqual({ timezone: null });
+    const used = await db.query<{ window_uses: number; last_used_at: string | null }>("select window_uses, last_used_at from public.access_tokens where token_hash = $1", [HASH_A]);
+    expect(used.rows[0].window_uses).toBe(1);
+    expect(used.rows[0].last_used_at).not.toBeNull();
+  });
+
+  it("deleting the token stops it working immediately", async () => {
+    await as(A, (tx) => tx.query("delete from public.access_tokens where token_hash = $1", [HASH_A]));
+    await expectError(null, "select public.shortcut_context($1)", [HASH_A], /invalid token/);
+  });
+});

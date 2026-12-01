@@ -5,7 +5,12 @@ Personal fitness app: workout planning and logging, food and calorie tracking, a
 ## Stack
 Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · Supabase (Postgres, RLS, email auth) · zod · Vitest
 
-## Setup (hosted Supabase dev project)
+## Setup: local (Docker or OrbStack)
+1. Start Docker or OrbStack, then `supabase start` (first run downloads images).
+2. Copy `.env.example` to `.env.local` and fill in the URL, publishable key and secret key from `supabase status`.
+3. `npm run dev` → http://localhost:3000. Confirmation emails land in Mailpit at http://127.0.0.1:54324.
+
+## Setup: hosted Supabase dev project
 1. Create a free project at supabase.com and note its project ref (the `xxxx` in `https://xxxx.supabase.co`).
 2. `npm install`, then `cp .env.example .env.local` and fill in the URL, Publishable key and Secret key from **Project Settings → API Keys**.
 3. `supabase login`, then `supabase link --project-ref <ref>` (asks for the database password).

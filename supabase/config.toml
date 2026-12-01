@@ -426,3 +426,15 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# ── Online project overrides ───────────────────────────────────────────────────────────────
+# Everything above is for the local stack. This block applies ONLY when the CLI talks to the
+# project whose ref matches project_id (supabase config push / diff), so the online project
+# never gets localhost addresses. Filled in during go-live (docs/deploy.md, step 4).
+# [remotes.production]
+# project_id = "your-project-ref"
+#
+# [remotes.production.auth]
+# site_url = "https://your-app.vercel.app"
+# additional_redirect_urls = ["https://your-app.vercel.app/auth/confirm"]
+# minimum_password_length = 8

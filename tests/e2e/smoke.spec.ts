@@ -29,6 +29,17 @@ test.afterAll(async () => {
   if (admin && userId) await admin.auth.admin.deleteUser(userId);
 });
 
+/** Anything the Content-Security-Policy blocks is a bug: collect it and fail at the end. */
+const cspViolations: string[] = [];
+test.beforeEach(({ page }) => {
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && /Content Security Policy/i.test(msg.text())) cspViolations.push(msg.text().slice(0, 200));
+  });
+});
+test.afterEach(() => {
+  expect(cspViolations, "Content-Security-Policy blocked something").toEqual([]);
+});
+
 test("sign up, onboarding with chosen days, log sets against targets, finish, repeat", async ({ page }) => {
   // 1. Sign up (admin API stands in for the confirmation email)
   const email = `e2e-${randomUUID()}@example.test`;

@@ -76,13 +76,16 @@ describe("exercise library", () => {
   });
 
   it("cannot be changed through the API", async () => {
-    await expectError(A, "update public.exercises set name = 'Hacked' where slug = 'push-up'", [], /permission denied/);
-    await expectError(A, "delete from public.exercises where slug = 'push-up'", [], /permission denied/);
+    // Since Phase 7 users may write their own custom rows, so library writes match no rows instead of erroring.
+    await as(A, (tx) => tx.query("update public.exercises set name = 'Hacked' where slug = 'push-up'"));
+    await as(A, (tx) => tx.query("delete from public.exercises where slug = 'push-up'"));
+    const still = await db.query<{ name: string }>("select name from public.exercises where slug = 'push-up'");
+    expect(still.rows[0].name).not.toBe("Hacked");
     await expectError(
       A,
       "insert into public.exercises (slug, name, primary_muscle, equipment, pattern, mechanic, level) values ('x-y', 'XY', 'chest', 'barbell', 'squat', 'compound', 'beginner')",
       [],
-      /permission denied/,
+      /permission denied|row-level security/,
     );
   });
 });

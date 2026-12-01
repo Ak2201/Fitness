@@ -82,7 +82,7 @@ export async function saveSet(input: unknown): Promise<ActionResult> {
         weight_kg: v.weightKg,
         reps: v.reps,
         rpe: v.rpe,
-        is_warmup: v.isWarmup,
+        set_type: v.isWarmup ? "warmup" : "normal",
         target_rep_min: v.targetRepMin,
         target_rep_max: v.targetRepMax,
       },

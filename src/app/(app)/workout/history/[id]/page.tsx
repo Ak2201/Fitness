@@ -40,7 +40,7 @@ async function HistoryContent({ params }: { params: Promise<{ id: string }> }) {
   const slugs = [...new Set(sets.map((s) => s.exercise_slug))];
   const previous = await getPreviousBests(supabase, slugs, workout.started_at);
   const summary = summarizeWorkout(
-    sets.map((s) => ({ exerciseSlug: s.exercise_slug, weightKg: s.weight_kg, reps: s.reps, isWarmup: s.is_warmup })),
+    sets.map((s) => ({ exerciseSlug: s.exercise_slug, weightKg: s.weight_kg, reps: s.reps, isWarmup: s.set_type === "warmup" })),
     previous,
   );
   const minutes = Math.round((Date.parse(workout.finished_at) - Date.parse(workout.started_at)) / 60000);

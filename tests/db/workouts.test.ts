@@ -65,7 +65,7 @@ describe("workout_sets", () => {
   });
 
   it.each([
-    ["unknown exercise", ["made-up-lift", 1, 2, 50, 5, null], /foreign key/],
+    ["unknown exercise", ["made-up-lift", 1, 2, 50, 5, null], /foreign key|row-level security/],
     ["negative weight", ["barbell-bench-press", 1, 3, -1, 5, null], /check constraint/],
     ["101 reps", ["barbell-bench-press", 1, 3, 50, 101, null], /check constraint/],
     ["RPE 4", ["barbell-bench-press", 1, 3, 50, 5, 4], /check constraint/],

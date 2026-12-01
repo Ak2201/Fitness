@@ -46,7 +46,7 @@ export async function getLastTimeByExercise(
 
   const { data: sets } = await supabase
     .from("workout_sets")
-    .select("workout_log_id, exercise_slug, set_number, weight_kg, reps, is_warmup, created_at")
+    .select("workout_log_id, exercise_slug, set_number, weight_kg, reps, set_type, created_at")
     .in("exercise_slug", slugs as string[])
     .neq("workout_log_id", excludeWorkoutId)
     .order("created_at", { ascending: false })
@@ -65,7 +65,7 @@ export async function getLastTimeByExercise(
     const latest = sets.find((s) => s.exercise_slug === slug && finished.has(s.workout_log_id));
     if (!latest) continue;
     const fromThatWorkout = sets
-      .filter((s) => s.exercise_slug === slug && s.workout_log_id === latest.workout_log_id && !s.is_warmup)
+      .filter((s) => s.exercise_slug === slug && s.workout_log_id === latest.workout_log_id && s.set_type !== "warmup")
       .sort((a, b) => a.set_number - b.set_number)
       .map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps }));
     if (fromThatWorkout.length) out.set(slug, { date: finished.get(latest.workout_log_id)!, sets: fromThatWorkout });
@@ -86,12 +86,12 @@ export async function getPreviousBests(supabase: Client, slugs: readonly string[
   if (ids.length === 0) return out;
   const { data: sets } = await supabase
     .from("workout_sets")
-    .select("exercise_slug, weight_kg, reps, is_warmup")
+    .select("exercise_slug, weight_kg, reps, set_type")
     .in("workout_log_id", ids)
     .in("exercise_slug", slugs as string[]);
   for (const slug of slugs) {
     const best = bestE1RM(
-      (sets ?? []).filter((s) => s.exercise_slug === slug).map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps, isWarmup: s.is_warmup })),
+      (sets ?? []).filter((s) => s.exercise_slug === slug).map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps, isWarmup: s.set_type === "warmup" })),
     );
     if (best !== null) out.set(slug, best);
   }
@@ -120,13 +120,13 @@ export async function getStrengthHistory(supabase: Client) {
   if (ids.length === 0) return new Map<string, { date: string; e1rm: number }[]>();
   const { data: sets } = await supabase
     .from("workout_sets")
-    .select("workout_log_id, exercise_slug, weight_kg, reps, is_warmup")
+    .select("workout_log_id, exercise_slug, weight_kg, reps, set_type")
     .in("workout_log_id", ids);
   const dateOf = new Map((workouts ?? []).map((w) => [w.id, w.performed_on]));
 
   const byExercise = new Map<string, Map<string, number>>();
   for (const s of sets ?? []) {
-    const e = bestE1RM([{ weightKg: Number(s.weight_kg), reps: s.reps, isWarmup: s.is_warmup }]);
+    const e = bestE1RM([{ weightKg: Number(s.weight_kg), reps: s.reps, isWarmup: s.set_type === "warmup" }]);
     if (e === null) continue;
     const date = dateOf.get(s.workout_log_id)!;
     const perDate = byExercise.get(s.exercise_slug) ?? new Map<string, number>();

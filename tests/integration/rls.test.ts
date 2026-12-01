@@ -153,4 +153,54 @@ describe.skipIf(!canRun)("RLS isolation", () => {
     expect((await anon.from("body_metrics").select("id")).data ?? []).toEqual([]);
     expect((await anon.from("plans").select("id")).data ?? []).toEqual([]);
   });
+
+  describe("Phase 7 tables", () => {
+    let workoutA = "";
+
+    beforeAll(async () => {
+      const w = await a.from("workout_logs").insert({ user_id: userA, name: "Upper A", performed_on: "2026-12-01" }).select("id").single();
+      expect(w.error).toBeNull();
+      workoutA = w.data!.id;
+      const rows = await Promise.all([
+        a.from("workout_exercises").insert({ user_id: userA, workout_log_id: workoutA, position: 1, exercise_slug: "barbell-bench-press", target_sets: 3 }),
+        a.from("training_schedule").insert({ user_id: userA, gym_days: [1, 2, 4, 5], cardio_days: { badminton: [6, 7] } }),
+        a.from("exercise_prefs").insert({ user_id: userA, exercise_slug: "barbell-bench-press", rest_seconds: 120 }),
+        a.from("goal_projections").insert({ user_id: userA, plan_id: planA, projected_on: "2026-12-01", rate_kg_per_week: 0.4, basis: "energy" }),
+        a.from("exercises").insert({
+          slug: `custom-${randomUUID().slice(0, 8)}`,
+          name: "My Lift",
+          primary_muscle: "chest",
+          equipment: "barbell",
+          pattern: "horizontal_push",
+          mechanic: "compound",
+          level: "beginner",
+          user_id: userA,
+        }),
+      ]);
+      for (const r of rows) expect(r.error).toBeNull();
+    });
+
+    const TABLES = ["workout_exercises", "training_schedule", "exercise_prefs", "goal_projections"] as const;
+
+    it("A reads their own rows; B and anon read none", async () => {
+      for (const t of TABLES) {
+        expect((await a.from(t).select("user_id")).data, t).toHaveLength(1);
+        expect((await b.from(t).select("user_id")).data, t).toEqual([]);
+        expect((await anon.from(t).select("user_id")).data ?? [], t).toEqual([]);
+      }
+      expect((await b.from("exercises").select("slug").like("slug", "custom-%")).data).toEqual([]);
+    });
+
+    it("B can't change or delete A's rows", async () => {
+      expect((await b.from("training_schedule").update({ gym_days: [7] }).eq("user_id", userA).select()).data).toEqual([]);
+      for (const t of TABLES) await b.from(t).delete().eq("user_id", userA);
+      for (const t of TABLES) expect((await admin.from(t).select("user_id").eq("user_id", userA)).data, t).toHaveLength(1);
+    });
+
+    it("B can't insert rows for A", async () => {
+      expect((await b.from("training_schedule").insert({ user_id: userA, gym_days: [3] })).error).not.toBeNull();
+      expect((await b.from("goal_projections").insert({ user_id: userB, plan_id: planA, projected_on: "2026-12-02", rate_kg_per_week: 0.1, basis: "plan" })).error).not.toBeNull();
+      expect((await b.from("workout_exercises").insert({ user_id: userB, workout_log_id: workoutA, position: 2, exercise_slug: "pull-up", target_sets: 3 })).error).not.toBeNull();
+    });
+  });
 });

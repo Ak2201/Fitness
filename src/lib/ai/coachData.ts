@@ -26,7 +26,7 @@ export async function gatherCoachData(supabase: Client, userId: string, today: s
   const energy = plan && latestKg ? { bmr: plan.bmr, tdee: plan.tdee, calorieTarget: plan.calorie_target, weightKg: latestKg } : null;
 
   const { data: setCounts } = workouts?.length
-    ? await supabase.from("workout_sets").select("workout_log_id").in("workout_log_id", workouts.map((w) => w.id)).eq("is_warmup", false)
+    ? await supabase.from("workout_sets").select("workout_log_id").in("workout_log_id", workouts.map((w) => w.id)).neq("set_type", "warmup")
     : { data: [] as { workout_log_id: string }[] };
 
   return {

@@ -10,7 +10,7 @@ function fakeSupabase() {
       const op: Op = { table, calls: [] };
       ops.push(op);
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "insert", "update", "delete", "eq", "maybeSingle", "single"]) {
+      for (const m of ["select", "insert", "update", "delete", "eq", "order", "limit", "maybeSingle", "single"]) {
         b[m] = (...args: unknown[]) => {
           op.calls.push([m, args]);
           return b;
@@ -183,5 +183,96 @@ describe("custom foods", () => {
   it("explains a duplicate name", async () => {
     respond = () => ({ data: null, error: { code: "23505" } });
     expect(await actions.createCustomFood(roti)).toMatchObject({ ok: false, fieldErrors: { name: "Already in My foods" } });
+  });
+});
+
+const logRow = (over: Record<string, unknown> = {}) => ({
+  name: "Oats",
+  brand: null,
+  note: null,
+  source: "usda",
+  source_id: "123456",
+  quantity: "50",
+  unit: "g",
+  grams_per_unit: "1",
+  unit_kcal: "3.8",
+  unit_protein: "0.13",
+  unit_carbs: "0.67",
+  unit_fat: "0.07",
+  meal: "breakfast",
+  calories: "1", // a stale or tampered total must never be copied
+  ...over,
+});
+const MEAL_ID = "2c5ea4c0-4067-11e9-8bad-9b1deb4d3b7d";
+
+describe("saveMealFromLog", () => {
+  it("builds the saved meal from the logged rows in the database", async () => {
+    respond = (op) => (op.table === "food_logs" ? { data: [logRow(), logRow({ name: "Milk", unit: "cup", quantity: "1", grams_per_unit: "240", unit_kcal: "122" })], error: null } : { data: null, error: null });
+    const r = await actions.saveMealFromLog({ date: "2026-12-01", meal: "breakfast", name: "  My breakfast " });
+    expect(r).toEqual({ ok: true, count: 2 });
+    const read = find("food_logs", "select")!;
+    expect(read.calls).toContainEqual(["eq", ["logged_on", "2026-12-01"]]);
+    expect(read.calls).toContainEqual(["eq", ["meal", "breakfast"]]);
+    const saved = call(find("saved_meals", "insert"), "insert")?.[0] as { name: string; items: { name: string; perUnit: { kcal: number } }[] };
+    expect(saved.name).toBe("My breakfast");
+    expect(saved.items.map((i) => i.name)).toEqual(["Oats", "Milk"]);
+    expect(saved.items[1].perUnit.kcal).toBe(122);
+  });
+
+  it("refuses an empty meal and explains a duplicate name", async () => {
+    respond = () => ({ data: [], error: null });
+    expect(await actions.saveMealFromLog({ date: "2026-12-01", meal: "lunch", name: "Lunch" })).toMatchObject({ ok: false, error: /nothing logged/ });
+    respond = (op) => (op.table === "food_logs" ? { data: [logRow()], error: null } : { data: null, error: { code: "23505" } });
+    expect(await actions.saveMealFromLog({ date: "2026-12-01", meal: "breakfast", name: "Dup" })).toMatchObject({ ok: false, error: /already have a meal called "Dup"/ });
+  });
+});
+
+describe("logSavedMeal", () => {
+  const items = [
+    { name: "Oats", brand: null, note: null, source: "usda", sourceId: "123456", quantity: 50, unit: "g", gramsPerUnit: 1, perUnit: { kcal: 3.8, protein: 0.13, carbs: 0.67, fat: 0.07 } },
+  ];
+
+  it("logs each item with totals recomputed on the server", async () => {
+    respond = (op) => (op.table === "saved_meals" && call(op, "select") ? { data: { items }, error: null } : { data: null, error: null });
+    const r = await actions.logSavedMeal({ id: MEAL_ID, date: "2026-12-01", meal: "lunch" });
+    expect(r).toEqual({ ok: true, count: 1 });
+    const rows = call(find("food_logs", "insert"), "insert")?.[0] as Record<string, unknown>[];
+    expect(rows[0]).toMatchObject({ user_id: "user-1", logged_on: "2026-12-01", meal: "lunch", name: "Oats", calories: 190, protein_g: 6.5 });
+    expect(find("saved_meals", "update")).toBeTruthy();
+  });
+
+  it("refuses stored items that don't pass validation", async () => {
+    respond = (op) => (op.table === "saved_meals" ? { data: { items: [{ ...items[0], perUnit: { kcal: -5 } }] }, error: null } : { data: null, error: null });
+    expect((await actions.logSavedMeal({ id: MEAL_ID, date: "2026-12-01", meal: "lunch" })).ok).toBe(false);
+    expect(find("food_logs", "insert")).toBeUndefined();
+  });
+
+  it("validates the date (no logging two days ahead)", async () => {
+    expect((await actions.logSavedMeal({ id: MEAL_ID, date: "2026-12-05", meal: "lunch" })).ok).toBe(false);
+  });
+});
+
+describe("copyFood", () => {
+  it("copies a whole day into the same meals, recomputing totals", async () => {
+    respond = (op) => (op.table === "food_logs" && call(op, "select") ? { data: [logRow(), logRow({ name: "Rice", meal: "dinner" })], error: null } : { data: null, error: null });
+    const r = await actions.copyFood({ fromDate: "2026-11-30", toDate: "2026-12-01", meal: null });
+    expect(r).toEqual({ ok: true, count: 2 });
+    const rows = call(find("food_logs", "insert"), "insert")?.[0] as Record<string, unknown>[];
+    expect(rows.map((x) => [x.name, x.meal, x.logged_on, x.calories])).toEqual([
+      ["Oats", "breakfast", "2026-12-01", 190],
+      ["Rice", "dinner", "2026-12-01", 190],
+    ]);
+  });
+
+  it("can copy just one meal, and refuses copying a day onto itself", async () => {
+    respond = (op) => (call(op, "select") ? { data: [logRow()], error: null } : { data: null, error: null });
+    await actions.copyFood({ fromDate: "2026-11-30", toDate: "2026-12-01", meal: "breakfast" });
+    expect(find("food_logs", "select")!.calls).toContainEqual(["eq", ["meal", "breakfast"]]);
+    expect((await actions.copyFood({ fromDate: "2026-12-01", toDate: "2026-12-01", meal: null })).ok).toBe(false);
+  });
+
+  it("says when there's nothing to copy", async () => {
+    respond = () => ({ data: [], error: null });
+    expect(await actions.copyFood({ fromDate: "2026-11-30", toDate: "2026-12-01", meal: "lunch" })).toMatchObject({ ok: false, error: /nothing to copy/ });
   });
 });

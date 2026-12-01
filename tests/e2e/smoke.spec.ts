@@ -164,4 +164,44 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await page.goto("/more/schedule");
   await expect(page.getByRole("checkbox", { name: "Thursday" }).first()).toBeChecked();
   if (shots) await page.screenshot({ path: `${shots}/schedule.png`, fullPage: false });
+
+  // 10. Food: log yesterday, copy yesterday into an empty today, save it as a meal, log the saved meal
+  const yesterday = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.toLocaleDateString("en-CA");
+  });
+  await page.goto(`/food/add?meal=breakfast&date=${yesterday}`);
+  await page.getByRole("tab", { name: "Quick add" }).click();
+  await page.getByLabel(/^Name/).fill("Toast");
+  await page.getByLabel("Calories").fill("250");
+  await page.getByRole("button", { name: "Add to Breakfast" }).click();
+  await expect(page.locator("section:visible", { hasText: "Breakfast" }).getByText("Toast")).toBeVisible();
+
+  await page.goto("/food");
+  await page.getByRole("button", { name: "Copy yesterday" }).click();
+  const breakfast = page.locator("section[aria-labelledby='meal-breakfast']:visible");
+  await expect(breakfast.getByText("Toast")).toBeVisible();
+  await page.getByRole("button", { name: "More for Breakfast" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save as a meal" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save 1 item" }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText('Saved "My breakfast"');
+  await page.keyboard.press("Escape");
+
+  await page.goto("/food/add?meal=lunch");
+  await page.getByRole("tab", { name: "Meals" }).click();
+  await page.getByRole("button", { name: "Log My breakfast" }).click();
+  await expect(page.locator("section[aria-labelledby='meal-lunch']:visible").getByText("Toast")).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/food.png`, fullPage: true });
+  const { count: foodRows } = await admin!.from("food_logs").select("id", { count: "exact", head: true }).eq("user_id", userId);
+  expect(foodRows).toBe(3);
+
+  // 11. Reminder times save (notifications themselves need a real phone and the deployed site)
+  await page.goto("/more/reminders");
+  await page.getByRole("checkbox", { name: /^Lunch/ }).check();
+  await page.getByRole("button", { name: "Save times" }).click();
+  await expect(page.getByRole("status")).toContainText("Reminder times saved");
+  const { data: rs } = await admin!.from("reminder_settings").select("lunch_at, timezone").eq("user_id", userId).single();
+  expect(rs!.lunch_at).toBe("13:30:00");
+  if (shots) await page.screenshot({ path: `${shots}/reminders.png`, fullPage: false });
 });

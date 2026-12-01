@@ -243,6 +243,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"p256dh": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"p256dh": string,"user_id"?: string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"p256dh"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"reminder_log": {
+                  Row: {
+                    "kind": string,"local_date": string,"sent_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "kind": string,"local_date": string,"sent_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "kind"?: string,"local_date"?: string,"sent_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"reminder_settings": {
+                  Row: {
+                    "breakfast_at": string | null,"dinner_at": string | null,"gym_at": string | null,"lunch_at": string | null,"timezone": string,"updated_at": string,"user_id": string,"weigh_in_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "breakfast_at"?: string | null,"dinner_at"?: string | null,"gym_at"?: string | null,"lunch_at"?: string | null,"timezone": string,"updated_at"?: string,"user_id"?: string,"weigh_in_at"?: string | null
+                  }
+                  Update: {
+                    "breakfast_at"?: string | null,"dinner_at"?: string | null,"gym_at"?: string | null,"lunch_at"?: string | null,"timezone"?: string,"updated_at"?: string,"user_id"?: string,"weigh_in_at"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"saved_meals": {
+                  Row: {
+                    "created_at": string,"id": string,"items": NonNullable<Json>,"last_used_at": string | null,"name": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"items": NonNullable<Json>,"last_used_at"?: string | null,"name": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"items"?: NonNullable<Json>,"last_used_at"?: string | null,"name"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"training_schedule": {
                   Row: {
                     "cardio_days": NonNullable<Json>,"gym_days": (number)[],"updated_at": string,"user_id": string
@@ -358,8 +414,14 @@ isOneToOne: false
             "ai_quota_take":
 { Args: { "p_feature": string,"p_per_day": number,"p_per_hour": number }; Returns: string
                            },
+"claim_push_subscription":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
+                           },
 "create_program":
 { Args: { "p_plan_id": string,"p_program": Json }; Returns: string
+                           },
+"forget_push_subscriptions":
+{ Args: { "p_endpoints": (string)[],"p_secret": string }; Returns: number
                            }
           }
           Enums: {

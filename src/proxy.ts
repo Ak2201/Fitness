@@ -7,7 +7,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except static assets and image optimisation
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // Everything except static assets, image optimisation, the service worker and vendored files
+    "/((?!_next/static|_next/image|favicon.ico|sw.js|offline.html|vendor/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|wasm|webmanifest)$).*)",
   ],
 };

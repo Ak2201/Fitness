@@ -49,3 +49,6 @@ next-env.d.ts
 /blob-report/
 /playwright/.cache/
 src/types/database.ts.tmp
+
+# copied from node_modules by scripts/copy-vendor.mjs
+/public/vendor/

@@ -59,6 +59,13 @@ Single user first, but always multi-user safe (auth + RLS).
   `components/workout/Outbox.tsx` (queue in IndexedDB, `src/lib/offline`), relying on saveSet's upsert being
   idempotent. Logout (`LogoutButton`) clears caches + queue. Bump `VERSION` in sw.js when its rules change.
   Icons: edit `scripts/make-icons.mjs`, run `node scripts/make-icons.mjs`.
+- Saved meals / copying (`src/lib/food/meals.ts`): items are built on the server from food_logs rows (per-unit
+  snapshot + amount); logging them recomputes totals. Barcode camera: `CameraScanner` (native BarcodeDetector,
+  else `barcode-detector` ponyfill with its .wasm copied to public/vendor by `scripts/copy-vendor.mjs`);
+  only check-digit-valid codes are looked up (`src/lib/food/barcode.ts`).
+- Reminders: pg_cron → `private.dispatch_reminders()` (due rules in `private.due_reminders`, tested in
+  tests/db/reminders.test.ts) → POST /api/cron/reminders (CRON_SECRET) → web-push. Message text lives in
+  `src/lib/reminders/messages.ts` and must never contain health data. Vault secrets: reminders_url, cron_secret.
 - Deploy: docs/deploy.md. Env is checked at startup (`src/lib/env.ts`); security headers in `src/lib/security`.
 
 ## Security & privacy

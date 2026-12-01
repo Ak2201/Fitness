@@ -23,7 +23,8 @@ export function buildCsp({ supabaseUrl, dev }: HeaderOptions): string {
   const secure = !dev && (sb === null || sb.http.startsWith("https:"));
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    // wasm-unsafe-eval lets the barcode scanner compile its WebAssembly (served from /vendor).
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data:${sb ? ` ${sb.http}` : ""}`,
     "font-src 'self'",

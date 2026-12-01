@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bot, CalendarDays, ChevronRight, ClipboardList, HeartPulse, RefreshCw, User, type LucideIcon } from "lucide-react";
+import { Bell, Bot, CalendarDays, ChevronRight, ClipboardList, HeartPulse, RefreshCw, User, type LucideIcon } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/auth/session";
@@ -32,6 +32,7 @@ async function MoreContent() {
       <ul className="divide-y overflow-hidden rounded-xl border bg-card">
         {plan && <Row href={`/plan/${plan.id}`} icon={ClipboardList} label="My plan" detail={`v${plan.version}`} />}
         {plan && <Row href="/more/schedule" icon={CalendarDays} label="Training days" />}
+        <Row href="/more/reminders" icon={Bell} label="Reminders" />
         <Row href="/onboarding" icon={RefreshCw} label={plan ? "Update my plan" : "Set up my plan"} />
         <Row href="/activity" icon={HeartPulse} label="Activity & Apple Health" />
         <Row href="/coach" icon={Bot} label="Coach" />

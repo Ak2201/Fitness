@@ -2,13 +2,19 @@
 
 import { requireUser } from "@/lib/auth/session";
 import { customFoodToItem, type CustomFoodRow } from "@/lib/food/custom";
+import { itemFromLog, mealItemsSchema, rowsFromItems } from "@/lib/food/meals";
 import { totalsFor, unitOptions } from "@/lib/food/nutrition";
 import { sourceUrl } from "@/lib/food/urls";
 import type { Macros } from "@/lib/food/types";
+import type { Meal } from "@/lib/food/nutrition";
 import { getUserToday } from "@/lib/time/server";
 import {
   customFoodSchema,
   deleteEntrySchema,
+  makeCopyFoodSchema,
+  makeLogSavedMealSchema,
+  makeSaveMealSchema,
+  savedMealIdSchema,
   makeLogFoodSchema,
   makeQuickAddSchema,
   updateQuantitySchema,
@@ -17,7 +23,7 @@ import type { Database } from "@/types/database";
 
 type LogInsert = Database["public"]["Tables"]["food_logs"]["Insert"];
 
-export type ActionResult = { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+export type ActionResult = { ok: true; count?: number } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 function invalid(issues: { path: PropertyKey[]; message: string }[]): ActionResult {
   const fieldErrors: Record<string, string> = {};
@@ -179,4 +185,79 @@ export async function deleteCustomFood(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return invalid(parsed.error.issues);
   const { error } = await supabase.from("custom_foods").delete().eq("id", parsed.data.id);
   return error ? failed("deleteCustomFood", error.code) : { ok: true };
+}
+
+const LOG_COLUMNS = "name, brand, note, source, source_id, quantity, unit, grams_per_unit, unit_kcal, unit_protein, unit_carbs, unit_fat, meal";
+
+/** Saves what's logged in one meal as a reusable meal. The items come from the database, not the browser. */
+export async function saveMealFromLog(input: unknown): Promise<ActionResult> {
+  const { supabase, userId } = await requireUser();
+  const parsed = makeSaveMealSchema(await getUserToday()).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { date, meal, name } = parsed.data;
+
+  const { data: logs, error: readError } = await supabase.from("food_logs").select(LOG_COLUMNS).eq("logged_on", date).eq("meal", meal).order("created_at");
+  if (readError) return failed("saveMealFromLog.read", readError.code);
+  if (!logs?.length) return { ok: false, error: "There's nothing logged in that meal to save." };
+  if (logs.length > 40) return { ok: false, error: "A saved meal can have up to 40 items." };
+
+  const { error } = await supabase.from("saved_meals").insert({ user_id: userId, name, items: logs.map(itemFromLog) });
+  if (error?.code === "23505") return { ok: false, error: `You already have a meal called "${name}".`, fieldErrors: { name: "Name already used" } };
+  return error ? failed("saveMealFromLog", error.code) : { ok: true, count: logs.length };
+}
+
+/** Logs every item of a saved meal; totals are recomputed here from the stored per-unit nutrition. */
+export async function logSavedMeal(input: unknown): Promise<ActionResult> {
+  const { supabase, userId } = await requireUser();
+  const parsed = makeLogSavedMealSchema(await getUserToday()).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { id, date, meal } = parsed.data;
+
+  const { data: saved } = await supabase.from("saved_meals").select("items").eq("id", id).maybeSingle();
+  if (!saved) return { ok: false, error: "That meal no longer exists." };
+  const items = mealItemsSchema.safeParse(saved.items);
+  if (!items.success) return failed("logSavedMeal.items", "invalid_items");
+
+  let rows;
+  try {
+    rows = rowsFromItems(items.data, { userId, date, meal });
+  } catch {
+    return { ok: false, error: "One of the items is over 10,000 kcal. Check the saved meal." };
+  }
+  const { error } = await supabase.from("food_logs").insert(rows);
+  if (error) return failed("logSavedMeal", error.code);
+  await supabase.from("saved_meals").update({ last_used_at: new Date().toISOString() }).eq("id", id);
+  return { ok: true, count: rows.length };
+}
+
+export async function deleteSavedMeal(input: unknown): Promise<ActionResult> {
+  const { supabase } = await requireUser();
+  const parsed = savedMealIdSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { error } = await supabase.from("saved_meals").delete().eq("id", parsed.data.id);
+  return error ? failed("deleteSavedMeal", error.code) : { ok: true };
+}
+
+/** Copies a day (or one meal of it) to another day: same foods and amounts, totals recomputed. */
+export async function copyFood(input: unknown): Promise<ActionResult> {
+  const { supabase, userId } = await requireUser();
+  const parsed = makeCopyFoodSchema(await getUserToday()).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { fromDate, toDate, meal } = parsed.data;
+
+  let query = supabase.from("food_logs").select(LOG_COLUMNS).eq("logged_on", fromDate).order("created_at").limit(101);
+  if (meal) query = query.eq("meal", meal);
+  const { data: logs, error: readError } = await query;
+  if (readError) return failed("copyFood.read", readError.code);
+  if (!logs?.length) return { ok: false, error: "There's nothing to copy from that day." };
+  if (logs.length > 100) return { ok: false, error: "That's more than 100 items; copy one meal at a time." };
+
+  let rows;
+  try {
+    rows = logs.flatMap((l) => rowsFromItems([itemFromLog(l)], { userId, date: toDate, meal: l.meal as Meal }));
+  } catch {
+    return { ok: false, error: "One of the items is over 10,000 kcal." };
+  }
+  const { error } = await supabase.from("food_logs").insert(rows);
+  return error ? failed("copyFood", error.code) : { ok: true, count: rows.length };
 }

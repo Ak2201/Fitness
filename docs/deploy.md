@@ -47,6 +47,8 @@ repository name. Claude merges the finished phases into `main` and pushes, after
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | same as in `.env.hosted` |
    | `ANTHROPIC_API_KEY` | from <https://platform.claude.com/> (AI features) |
    | `USDA_FDC_API_KEY` | optional, from <https://api.data.gov/signup/> |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | reminders: Claude generates these with you in step 4 |
+   | `CRON_SECRET` | reminders: a random 32+ character string (step 4) |
 
    **Never add `SUPABASE_SECRET_KEY` to Vercel.** The app refuses to start if it's there.
 3. Deploy. Tell Claude the address Vercel gives you (e.g. `https://fitness-app-xyz.vercel.app`).
@@ -64,7 +66,17 @@ repository name. Claude merges the finished phases into `main` and pushes, after
    (user A can't see user B's rows, on the real project).
 7. Browser test against the website: `E2E_BASE_URL=https://<your-app>.vercel.app npm run test:e2e`.
    It creates a throwaway user and deletes it.
-8. One real AI call per feature (food text parse, coach, weekly explanation), checking the usage
+8. Reminders: generate the VAPID keys (`npx web-push generate-vapid-keys`) and a `CRON_SECRET`
+   (`openssl rand -hex 32`) on your Mac; you paste them into Vercel. Then, in the Supabase SQL editor,
+   store the address and the same secret in Vault (values typed by you, never in git):
+
+   ```sql
+   select vault.create_secret('https://<your-app>.vercel.app/api/cron/reminders', 'reminders_url');
+   select vault.create_secret('<the CRON_SECRET>', 'cron_secret');
+   ```
+
+   The database job (every 15 minutes) does nothing until both exist.
+9. One real AI call per feature (food text parse, coach, weekly explanation), checking the usage
    is recorded and nothing health-related is logged.
 
 ## 5. Check yourself

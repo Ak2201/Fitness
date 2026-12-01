@@ -2,7 +2,7 @@
  * Rules (see strategyFor): hashed build files and icons come from the cache first; pages and page data
  * come from the network first (4 s), falling back to the last copy; API, auth, sign-in pages, server
  * actions and other sites are never cached. Logging out clears everything (message "clear"). */
-const VERSION = "v1";
+const VERSION = "v3";
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 const PRECACHE = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
@@ -17,7 +17,7 @@ function strategyFor(request, origin) {
   const p = url.pathname;
   if (p.startsWith("/api/") || p.startsWith("/auth/") || p === "/sw.js") return "none";
   if (p === "/login" || p === "/signup" || p.startsWith("/login/") || p.startsWith("/signup/")) return "none";
-  if (p.startsWith("/_next/static/") || p.startsWith("/icons/") || p === "/manifest.webmanifest" || p === "/offline.html" || p === "/apple-icon.png") {
+  if (p.startsWith("/_next/static/") || p.startsWith("/icons/") || p.startsWith("/vendor/") || p === "/manifest.webmanifest" || p === "/offline.html" || p === "/apple-icon.png") {
     return "static";
   }
   if (p.startsWith("/_next/")) return "none";
@@ -109,6 +109,36 @@ if (typeof self !== "undefined" && self.addEventListener) {
     const s = strategyFor(event.request, self.location.origin);
     if (s === "static") event.respondWith(cacheFirst(event.request));
     else if (s === "page") event.respondWith(networkFirst(event.request));
+  });
+  // Reminders: the server sends { title, body, url, tag }; tapping opens (or focuses) that page.
+  self.addEventListener("push", (event) => {
+    let data = {};
+    try {
+      data = event.data ? event.data.json() : {};
+    } catch {
+      data = {};
+    }
+    const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/dashboard";
+    event.waitUntil(
+      self.registration.showNotification(typeof data.title === "string" ? data.title : "FitPlan", {
+        body: typeof data.body === "string" ? data.body : "",
+        tag: typeof data.tag === "string" ? data.tag : undefined,
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        data: { url },
+      }),
+    );
+  });
+  self.addEventListener("notificationclick", (event) => {
+    event.notification.close();
+    const url = new URL((event.notification.data && event.notification.data.url) || "/dashboard", self.location.origin).href;
+    event.waitUntil(
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+        const open = wins.find((w) => new URL(w.url).origin === self.location.origin);
+        if (open) return open.navigate(url).then((w) => (w || open).focus());
+        return self.clients.openWindow(url);
+      }),
+    );
   });
   self.addEventListener("message", (event) => {
     if (event.data && event.data.type === "save-page" && typeof event.data.url === "string") {

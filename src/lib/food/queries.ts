@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/types/database";
+import { mealItemsSchema, summarise, type MealItem } from "./meals";
 import { recentFoods, type RecentFood } from "./recent";
 
 type Client = SupabaseClient<Database>;
@@ -25,4 +26,26 @@ export async function getCustomFoods(supabase: Client): Promise<Tables<"custom_f
   const { data, error } = await supabase.from("custom_foods").select("*").order("name");
   if (error) throw new Error(`getCustomFoods failed (${error.code})`);
   return data ?? [];
+}
+
+export interface SavedMealView {
+  id: string;
+  name: string;
+  items: MealItem[];
+  summary: ReturnType<typeof summarise>;
+}
+
+/** Saved meals, most recently used first. Rows whose items fail validation are skipped. */
+export async function getSavedMeals(supabase: Client): Promise<SavedMealView[]> {
+  const { data, error } = await supabase
+    .from("saved_meals")
+    .select("id, name, items, last_used_at, created_at")
+    .order("last_used_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(`getSavedMeals failed (${error.code})`);
+  return (data ?? []).flatMap((m) => {
+    const items = mealItemsSchema.safeParse(m.items);
+    return items.success ? [{ id: m.id, name: m.name, items: items.data, summary: summarise(items.data) }] : [];
+  });
 }

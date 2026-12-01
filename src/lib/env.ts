@@ -37,6 +37,11 @@ export function checkServerEnv(env: Env, deployed: boolean): EnvReport {
   if (!present(env.ANTHROPIC_API_KEY)) warnings.push("ANTHROPIC_API_KEY is not set: AI features are turned off.");
   if (!present(env.USDA_FDC_API_KEY)) warnings.push("USDA_FDC_API_KEY is not set: food search uses the rate-limited DEMO_KEY.");
 
+  const vapid = [env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.CRON_SECRET].filter(present).length;
+  if (vapid === 0) warnings.push("NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and CRON_SECRET are not set: reminders are turned off.");
+  else if (vapid < 3) errors.push("Reminders are half configured: set all of NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and CRON_SECRET.");
+  if (present(env.CRON_SECRET) && env.CRON_SECRET!.trim().length < 32) errors.push("CRON_SECRET must be at least 32 characters.");
+
   return { errors, warnings };
 }
 

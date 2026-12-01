@@ -6,6 +6,9 @@ const ok = {
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_1234567890",
   ANTHROPIC_API_KEY: "sk-ant-api03-xxxxxxxxxxxxxxxx",
   USDA_FDC_API_KEY: "abcdef123456",
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u",
+  VAPID_PRIVATE_KEY: "private-key-value",
+  CRON_SECRET: "c".repeat(40),
 };
 
 describe("checkServerEnv", () => {
@@ -40,9 +43,14 @@ describe("checkServerEnv", () => {
   });
 
   it("optional keys only warn", () => {
-    const r = checkServerEnv({ ...ok, ANTHROPIC_API_KEY: "", USDA_FDC_API_KEY: undefined }, true);
+    const r = checkServerEnv({ ...ok, ANTHROPIC_API_KEY: "", USDA_FDC_API_KEY: undefined, NEXT_PUBLIC_VAPID_PUBLIC_KEY: "", VAPID_PRIVATE_KEY: "", CRON_SECRET: "" }, true);
     expect(r.errors).toEqual([]);
-    expect(r.warnings).toHaveLength(2);
+    expect(r.warnings).toHaveLength(3);
+  });
+
+  it("reminders must be fully configured, with a long secret", () => {
+    expect(checkServerEnv({ ...ok, VAPID_PRIVATE_KEY: "" }, true).errors.join()).toMatch(/half configured/);
+    expect(checkServerEnv({ ...ok, CRON_SECRET: "short" }, true).errors.join()).toMatch(/at least 32/);
   });
 
   it("never echoes a value", () => {

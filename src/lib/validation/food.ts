@@ -95,3 +95,23 @@ export type CustomFoodInput = z.infer<typeof customFoodSchema>;
 
 export const searchQuerySchema = z.string().trim().min(2, "Type at least 2 letters").max(80);
 export const barcodeSchema = z.string().trim().regex(/^\d{6,14}$/, "Barcodes are 6–14 digits");
+
+const mealName = z.string().trim().min(1, "Give it a name").max(60, "Keep it under 60 characters");
+
+/** Save what's logged in one meal of a day as a reusable meal. Items are read on the server. */
+export function makeSaveMealSchema(today: string) {
+  return z.object({ date: logDateSchema(today), meal: mealSchema, name: mealName });
+}
+
+export function makeLogSavedMealSchema(today: string) {
+  return z.object({ id: z.uuid(), date: logDateSchema(today), meal: mealSchema });
+}
+
+export const savedMealIdSchema = z.object({ id: z.uuid() });
+
+/** Copy a whole day (meal = null) or one meal to another day. */
+export function makeCopyFoodSchema(today: string) {
+  return z
+    .object({ fromDate: logDateSchema(today), toDate: logDateSchema(today), meal: mealSchema.nullable() })
+    .refine((v) => v.fromDate !== v.toDate, { message: "Pick a different day to copy to", path: ["toDate"] });
+}

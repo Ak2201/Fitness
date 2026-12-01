@@ -3,11 +3,12 @@
 import { LogOut } from "lucide-react";
 import { useState, useTransition } from "react";
 import { logOut } from "@/app/(auth)/actions";
+import { removePushSubscription } from "@/app/(app)/more/reminders/actions";
 import { loadQueue, clearQueue } from "@/lib/offline/store";
 import { clearOfflineCaches } from "./ServiceWorkerRegister";
 
 /**
- * Logs out and wipes what this phone keeps for offline use (saved pages, sets waiting to upload),
+ * Logs out, turns off this phone's reminders, and wipes what it keeps for offline use (saved pages, sets waiting to upload),
  * so the next person on the device sees nothing. Warns first if sets haven't uploaded yet.
  */
 export function LogoutButton() {
@@ -16,6 +17,16 @@ export function LogoutButton() {
 
   const leave = () =>
     start(async () => {
+      // Stop this phone's reminders: they belong to the account that's leaving.
+      try {
+        const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription();
+        if (sub) {
+          await removePushSubscription({ endpoint: sub.endpoint });
+          await sub.unsubscribe();
+        }
+      } catch {
+        // No push support or offline: nothing to clean up here.
+      }
       await clearQueue();
       await clearOfflineCaches();
       await logOut();

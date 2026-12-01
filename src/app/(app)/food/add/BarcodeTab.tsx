@@ -5,20 +5,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FoodItem } from "@/lib/food/types";
+import { CameraScanner } from "./CameraScanner";
 
-export function BarcodeTab({ onSelect }: { onSelect: (item: FoodItem) => void }) {
+export function BarcodeTab({
+  onSelect,
+}: {
+  onSelect: (item: FoodItem) => void;
+}) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const valid = /^\d{6,14}$/.test(code);
 
-  const lookUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!valid) return setError("Barcodes are 6–14 digits.");
+  const find = async (value: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/foods/off/${code}`);
+      const res = await fetch(`/api/foods/off/${value}`);
       const body = await res.json();
       if (res.ok) onSelect(body.item);
       else setError(body.error ?? "Lookup failed.");
@@ -29,30 +32,46 @@ export function BarcodeTab({ onSelect }: { onSelect: (item: FoodItem) => void })
     }
   };
 
+  const lookUp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid) return setError("Barcodes are 6–14 digits.");
+    void find(code);
+  };
+
   return (
-    <form onSubmit={lookUp} className="grid gap-3">
-      <div className="grid gap-1.5">
-        <Label htmlFor="barcode">Barcode number</Label>
-        <Input
-          id="barcode"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="e.g. 8901058000290"
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          aria-invalid={Boolean(error)}
-          className="h-11 text-base tabular-nums"
-        />
-        <p className="text-sm text-muted-foreground">The digits under the barcode on the pack. Looked up in Open Food Facts.</p>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <Button type="submit" className="h-11" disabled={loading || !valid}>
-        {loading ? "Looking up…" : "Look up"}
-      </Button>
-    </form>
+    <div className="grid gap-4">
+      <CameraScanner
+        onCode={(scanned) => {
+          setCode(scanned);
+          void find(scanned);
+        }}
+      />
+      <form onSubmit={lookUp} className="grid gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="barcode">Barcode number</Label>
+          <Input
+            id="barcode"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="e.g. 8901058000290"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            aria-invalid={Boolean(error)}
+            className="h-11 text-base tabular-nums"
+          />
+          <p className="text-sm text-muted-foreground">
+            Or type the digits under the barcode. Looked up in Open Food Facts.
+          </p>
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="h-11" disabled={loading || !valid}>
+          {loading ? "Looking up…" : "Look up"}
+        </Button>
+      </form>
+    </div>
   );
 }

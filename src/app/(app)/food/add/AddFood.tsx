@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { CustomFoodRow } from "@/lib/food/custom";
 import { MEAL_LABELS, MEALS, type Meal } from "@/lib/food/nutrition";
+import type { SavedMealView } from "@/lib/food/queries";
 import type { RecentFood } from "@/lib/food/recent";
 import type { FoodItem } from "@/lib/food/types";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ import { BarcodeTab } from "./BarcodeTab";
 import { FoodList } from "./FoodList";
 import { MyFoodsTab } from "./MyFoodsTab";
 import { QuickAddTab } from "./QuickAddTab";
+import { SavedMealsTab } from "./SavedMealsTab";
 import { SearchTab } from "./SearchTab";
 import { TypeFoodTab } from "./TypeFoodTab";
 
@@ -19,6 +21,7 @@ const TABS = [
   { key: "search", label: "Search" },
   { key: "type", label: "Type it" },
   { key: "recent", label: "Recent" },
+  { key: "meals", label: "Meals" },
   { key: "mine", label: "My foods" },
   { key: "quick", label: "Quick add" },
   { key: "barcode", label: "Barcode" },
@@ -30,9 +33,10 @@ interface Props {
   initialMeal: Meal;
   recent: RecentFood[];
   customFoods: CustomFoodRow[];
+  savedMeals?: SavedMealView[];
 }
 
-export function AddFood({ date, initialMeal, recent, customFoods }: Props) {
+export function AddFood({ date, initialMeal, recent, customFoods, savedMeals = [] }: Props) {
   const router = useRouter();
   const [meal, setMeal] = useState<Meal>(initialMeal);
   const [tab, setTab] = useState<Tab>(recent.length ? "recent" : "search");
@@ -108,6 +112,7 @@ export function AddFood({ date, initialMeal, recent, customFoods }: Props) {
               ) : (
                 <p className="text-sm text-muted-foreground">Foods you log will show up here for one-tap logging.</p>
               ))}
+            {tab === "meals" && <SavedMealsTab meals={savedMeals} date={date} meal={meal} onLogged={done} />}
             {tab === "mine" && <MyFoodsTab foods={customFoods} onSelect={(item) => setSelected({ item })} />}
             {tab === "quick" && <QuickAddTab date={date} meal={meal} onLogged={done} />}
             {tab === "barcode" && <BarcodeTab onSelect={(item) => setSelected({ item })} />}

@@ -23,6 +23,7 @@ describe("service worker caching rules", () => {
     expect(strategyFor(req("/_next/static/chunks/app-123.js"), ORIGIN)).toBe("static");
     expect(strategyFor(req("/icons/icon-192.png"), ORIGIN)).toBe("static");
     expect(strategyFor(req("/offline.html"), ORIGIN)).toBe("static");
+    expect(strategyFor(req("/vendor/zxing_reader.wasm"), ORIGIN)).toBe("static");
   });
 
   it("pages and page data: network first with a saved fallback", () => {

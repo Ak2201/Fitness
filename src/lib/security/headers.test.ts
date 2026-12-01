@@ -16,9 +16,13 @@ describe("buildCsp", () => {
     expect(csp).toContain("upgrade-insecure-requests");
   });
 
+  it("allows WebAssembly for the barcode scanner, nothing else extra", () => {
+    expect(directive(buildCsp({ supabaseUrl: hosted, dev: false }), "script-src")).toBe("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
+  });
+
   it("production never allows eval; dev does (React dev tools need it)", () => {
-    expect(directive(buildCsp({ supabaseUrl: hosted, dev: false }), "script-src")).not.toContain("unsafe-eval");
-    expect(directive(buildCsp({ supabaseUrl: hosted, dev: true }), "script-src")).toContain("unsafe-eval");
+    expect(directive(buildCsp({ supabaseUrl: hosted, dev: false }), "script-src")).not.toContain("'unsafe-eval'");
+    expect(directive(buildCsp({ supabaseUrl: hosted, dev: true }), "script-src")).toContain("'unsafe-eval'");
   });
 
   it("a local http Supabase gets ws:// and no forced https upgrade", () => {

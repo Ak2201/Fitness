@@ -7,22 +7,46 @@ import { deleteSet } from "@/app/(app)/workout/actions";
 import { setKey, type QueuedSet } from "@/lib/offline/outbox";
 import { primeBeep } from "@/lib/workouts/beep";
 import { formatRest } from "@/lib/training/format";
+import {
+  DEFAULT_UNITS,
+  displayWeight,
+  distanceInputToM,
+  formatDuration,
+  formatNumber,
+  parseDuration,
+  weightInputToKg,
+  type Units,
+} from "@/lib/units";
 import { markRecords, RECORD_LABELS, type SetType } from "@/lib/workouts/records";
+import {
+  distanceColumn,
+  distanceInputText,
+  formatSet,
+  TRACKING_FIELDS,
+  weightColumn,
+  type SetValues,
+  type TrackingType,
+} from "@/lib/workouts/tracking";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 import { cn } from "@/lib/utils";
 import { useOutbox } from "./Outbox";
 import { PlatesSheet } from "./PlatesSheet";
 import { Sheet } from "./Sheet";
 
+/** One set row. Text fields hold what's on screen (in the user's units); targets are stored values (kg, m, s). */
 export interface Row {
   key: string;
   setNumber: number;
   setType: SetType;
   weight: string;
   reps: string;
+  duration: string;
+  distance: string;
   rpe: string;
   targetWeight: number | null;
   targetReps: number | null;
+  targetDuration: number | null;
+  targetDistance: number | null;
   savedId: string | null;
   dirty: boolean;
   error: string | null;
@@ -33,10 +57,9 @@ export interface Row {
 /** savedId for a set that's kept on the phone until there's signal. */
 export const QUEUED = "queued";
 
-export interface LoggedSet {
-  weightKg: number;
-  reps: number;
+export interface LoggedSet extends SetValues {
   setType: SetType;
+  trackingType: TrackingType;
 }
 
 const BARBELL = new Set(["barbell", "smith_machine", "trap_bar"]);
@@ -50,66 +73,129 @@ const TYPE_COLOR: Record<SetType, string> = {
 };
 
 const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const num = (s: string) => (s.trim() === "" ? null : Number(s));
+const num = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s)) ? null : Number(s));
 
-function initialRows(ex: LoggerExercise, queued: readonly QueuedSet[] = []): Row[] {
-  const rows: Row[] = ex.saved.map((s) => {
-    const t = ex.targets.find((x) => x.setNumber === s.set_number);
+/** Converts between stored values (kg, m, s) and the text shown in a row (user's units). */
+function codec(type: TrackingType, units: Units) {
+  const f = TRACKING_FIELDS[type];
+  const scale = f.distance ?? "long";
+  return {
+    weightText: (kg: number | null | undefined) => (kg === null || kg === undefined ? "" : formatNumber(displayWeight(kg, units.weight))),
+    durationText: (s: number | null | undefined) => (s === null || s === undefined ? "" : formatDuration(s)),
+    distanceText: (m: number | null | undefined) => distanceInputText(m ?? null, type, units),
+    weightKg: (text: string) => {
+      const n = num(text);
+      return n === null ? null : weightInputToKg(n, units.weight);
+    },
+    distanceM: (text: string) => {
+      const n = num(text);
+      return n === null ? null : distanceInputToM(n, units.distance, scale);
+    },
+  };
+}
+
+function blankRow(setNumber: number): Row {
+  return {
+    key: `s${setNumber}`,
+    setNumber,
+    setType: "normal",
+    weight: "",
+    reps: "",
+    duration: "",
+    distance: "",
+    rpe: "",
+    targetWeight: null,
+    targetReps: null,
+    targetDuration: null,
+    targetDistance: null,
+    savedId: null,
+    dirty: false,
+    error: null,
+    saving: false,
+    justSaved: false,
+  };
+}
+
+function initialRows(ex: LoggerExercise, units: Units, queued: readonly QueuedSet[] = []): Row[] {
+  const c = codec(ex.trackingType, units);
+  const withTarget = (row: Row): Row => {
+    const t = ex.targets.find((x) => x.setNumber === row.setNumber);
     return {
-      key: `s${s.set_number}`,
-      setNumber: s.set_number,
-      setType: s.set_type,
-      weight: String(s.weight_kg),
-      reps: String(s.reps),
-      rpe: s.rpe === null ? "" : String(s.rpe),
+      ...row,
       targetWeight: t?.weightKg ?? null,
-      targetReps: t?.reps ?? null,
-      savedId: s.id,
-      dirty: false,
-      error: null,
-      saving: false,
-      justSaved: false,
+      targetReps: t ? t.reps : (ex.repMax ?? null),
+      targetDuration: t?.durationSeconds ?? null,
+      targetDistance: t?.distanceM ?? null,
     };
-  });
+  };
+  const rows: Row[] = ex.saved.map((s) => ({
+    ...withTarget(blankRow(s.set_number)),
+    targetReps: ex.targets.find((x) => x.setNumber === s.set_number)?.reps ?? null,
+    setType: s.set_type,
+    weight: c.weightText(s.weight_kg),
+    reps: s.reps === null ? "" : String(s.reps),
+    duration: c.durationText(s.duration_seconds),
+    distance: c.distanceText(s.distance_m),
+    rpe: s.rpe === null ? "" : String(s.rpe),
+    savedId: s.id,
+  }));
   const savedNumbers = new Set(rows.map((r) => r.setNumber));
   for (let n = 1; n <= ex.targetSets; n++) {
     if (savedNumbers.has(n)) continue;
-    const t = ex.targets.find((x) => x.setNumber === n);
-    rows.push({
-      key: `s${n}`,
-      setNumber: n,
-      setType: "normal",
-      weight: t?.weightKg === null || t?.weightKg === undefined ? "" : String(t.weightKg),
-      reps: "",
-      rpe: "",
-      targetWeight: t?.weightKg ?? null,
-      targetReps: t?.reps ?? (ex.repMax ?? null),
-      savedId: null,
-      dirty: false,
-      error: null,
-      saving: false,
-      justSaved: false,
-    });
+    const row = withTarget(blankRow(n));
+    rows.push({ ...row, weight: c.weightText(row.targetWeight) });
   }
   // Sets logged without signal before the page was reloaded: show them as done (they upload later).
   for (const q of queued) {
     const i = q.input;
-    const patch = { setType: i.setType, weight: String(i.weightKg), reps: String(i.reps), rpe: i.rpe === null ? "" : String(i.rpe), savedId: QUEUED, dirty: false };
+    const patch = {
+      setType: i.setType,
+      weight: c.weightText(i.weightKg),
+      reps: i.reps === null || i.reps === undefined ? "" : String(i.reps),
+      duration: c.durationText(i.durationSeconds),
+      distance: c.distanceText(i.distanceM),
+      rpe: i.rpe === null ? "" : String(i.rpe),
+      savedId: QUEUED,
+      dirty: false,
+    };
     const at = rows.findIndex((r) => r.setNumber === i.setNumber);
     if (at >= 0) rows[at] = { ...rows[at], ...patch };
-    else
-      rows.push({
-        key: `s${i.setNumber}`,
-        setNumber: i.setNumber,
-        targetWeight: null,
-        targetReps: null,
-        error: null,
-        saving: false,
-        justSaved: false,
-        ...patch,
-      });
+    else rows.push({ ...blankRow(i.setNumber), ...patch });
   }
   return rows.sort((a, b) => a.setNumber - b.setNumber);
+}
+
+type RowValues = { ok: true; values: SetValues } | { ok: false; error: string };
+
+/** What a row would save: typed values (converted to kg/m/s), falling back to the set's target. */
+function rowValues(row: Row, type: TrackingType, units: Units): RowValues {
+  const f = TRACKING_FIELDS[type];
+  const c = codec(type, units);
+  let weightKg: number | null = null;
+  if (f.weight) {
+    weightKg = c.weightKg(row.weight) ?? row.targetWeight;
+    if (weightKg === null) {
+      if (f.weight === "load") return { ok: false, error: "Enter a weight" };
+      weightKg = 0; // no added weight / no assistance
+    }
+  }
+  let reps: number | null = null;
+  if (f.reps) {
+    reps = num(row.reps) ?? row.targetReps;
+    if (reps === null) return { ok: false, error: "Enter reps" };
+  }
+  let durationSeconds: number | null = null;
+  if (f.duration) {
+    if (row.duration.trim()) {
+      durationSeconds = parseDuration(row.duration);
+      if (durationSeconds === null) return { ok: false, error: "Enter a time like 1:30" };
+    } else durationSeconds = row.targetDuration;
+  }
+  const distanceM = f.distance ? (c.distanceM(row.distance) ?? row.targetDistance) : null;
+  if (type === "duration" && !durationSeconds) return { ok: false, error: "Enter a time" };
+  if (type === "distance_duration" && !distanceM && !durationSeconds) return { ok: false, error: "Enter a distance or a time" };
+  if (type === "weight_distance" && !distanceM) return { ok: false, error: "Enter a distance" };
+  return { ok: true, values: { weightKg, reps, durationSeconds, distanceM } };
 }
 
 const isDone = (r: Row) => Boolean(r.savedId) && !r.dirty;
@@ -121,9 +207,11 @@ export function ExerciseCard({
   onSetsChange,
   onOpenMenu,
   supersetLabel,
+  units = DEFAULT_UNITS,
 }: {
   ex: LoggerExercise;
   workoutId: string;
+  units?: Units;
   /** Called after a set is saved; `next` describes the following set for the rest timer. */
   onSetSaved: (restSeconds: number, next: string | undefined) => void;
   onSetsChange: (slug: string, sets: LoggedSet[]) => void;
@@ -131,9 +219,13 @@ export function ExerciseCard({
   supersetLabel?: string | null;
 }) {
   const outbox = useOutbox();
+  const type = ex.trackingType;
+  const fields = TRACKING_FIELDS[type];
+  const c = codec(type, units);
   const [rows, setRows] = useState<Row[]>(() =>
     initialRows(
       ex,
+      units,
       outbox.restored.filter((q) => q.input.workoutId === workoutId && q.input.exerciseSlug === ex.slug),
     ),
   );
@@ -143,22 +235,30 @@ export function ExerciseCard({
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
 
   const done = rows.filter(isDone);
+  const doneSets = useMemo(
+    () =>
+      rows.filter(isDone).flatMap((r) => {
+        const v = rowValues(r, type, units);
+        return v.ok ? [{ key: r.key, set: { ...v.values, setType: r.setType, trackingType: type } as LoggedSet }] : [];
+      }),
+    [rows, type, units],
+  );
   useEffect(() => {
     onSetsChange(
       ex.slug,
-      rows.filter(isDone).map((r) => ({ weightKg: Number(r.weight), reps: Number(r.reps), setType: r.setType })),
+      doneSets.map((d) => d.set),
     );
-  }, [rows, ex.slug, onSetsChange]);
+  }, [doneSets, ex.slug, onSetsChange]);
 
   // Live personal records: each done set compared with your history and earlier sets today.
   const records = useMemo(() => {
-    const doneRows = rows.filter(isDone);
     const marks = markRecords(
-      doneRows.map((r) => ({ weightKg: Number(r.weight), reps: Number(r.reps), setType: r.setType })),
+      doneSets.map((d) => d.set),
       ex.bests ?? undefined,
+      type,
     );
-    return new Map(doneRows.map((r, i) => [r.key, marks[i]]));
-  }, [rows, ex.bests]);
+    return new Map(doneSets.map((d, i) => [d.key, marks[i]]));
+  }, [doneSets, ex.bests, type]);
 
   // "Set" column: warm-ups show W; working sets are numbered 1, 2, 3…
   const labels = useMemo(() => {
@@ -172,10 +272,9 @@ export function ExerciseCard({
 
   const save = async (i: number) => {
     const row = rows[i];
-    const weight = num(row.weight) ?? row.targetWeight;
-    const reps = num(row.reps) ?? row.targetReps;
-    if (weight === null) return update(i, { error: "Enter a weight" });
-    if (reps === null) return update(i, { error: "Enter reps" });
+    const checked = rowValues(row, type, units);
+    if (!checked.ok) return update(i, { error: checked.error });
+    const v = checked.values;
     primeBeep(); // a tap is the moment browsers allow sound to be unlocked for the rest-timer beep
     update(i, { saving: true, error: null });
     const r = await outbox.submit({
@@ -183,26 +282,42 @@ export function ExerciseCard({
       exerciseSlug: ex.slug,
       position: Math.min(30, ex.position),
       setNumber: row.setNumber,
-      weightKg: weight,
-      reps,
+      weightKg: v.weightKg,
+      reps: v.reps,
+      durationSeconds: v.durationSeconds,
+      distanceM: v.distanceM,
       rpe: row.rpe === "" ? null : Number(row.rpe),
       setType: row.setType,
     });
     if (r.status === "error") return update(i, { saving: false, error: r.error });
     const savedId = r.status === "queued" ? (x: Row) => (x.savedId && x.savedId !== QUEUED ? x.savedId : QUEUED) : (x: Row) => r.id ?? x.savedId;
+    const shown = {
+      weight: fields.weight ? c.weightText(v.weightKg) : "",
+      reps: v.reps === null ? "" : String(v.reps),
+      duration: c.durationText(v.durationSeconds),
+      distance: c.distanceText(v.distanceM),
+    };
     setRows((all) =>
       all.map((x, j) => {
-        if (j === i) return { ...x, weight: String(weight), reps: String(reps), saving: false, savedId: savedId(x), dirty: false, justSaved: true };
+        if (j === i) return { ...x, ...shown, saving: false, savedId: savedId(x), dirty: false, justSaved: true };
         // Carry the weight forward to later untouched sets that have no target of their own.
-        if (j > i && !x.savedId && !x.dirty && x.targetWeight === null) return { ...x, weight: String(weight) };
+        if (fields.weight && j > i && !x.savedId && !x.dirty && x.targetWeight === null) return { ...x, weight: shown.weight };
         return x;
       }),
     );
     const nextRow = rows.slice(i + 1).find((x) => !isDone(x));
-    const next = nextRow
-      ? `Next: set ${labels[rows.indexOf(nextRow)]}${nextRow.weight || nextRow.targetWeight !== null ? ` · ${nextRow.weight || nextRow.targetWeight} kg` : ""}${nextRow.targetReps ? ` × ${nextRow.targetReps}` : ""}`
-      : undefined;
-    onSetSaved(ex.restSeconds, next);
+    onSetSaved(ex.restSeconds, nextRow ? `Next: set ${labels[rows.indexOf(nextRow)]}${nextHint(nextRow)}` : undefined);
+  };
+
+  /** " · 10 kg × 9" / " · 0:45" for the rest timer. */
+  const nextHint = (row: Row) => {
+    if (type === "weight_reps") {
+      const w = row.weight || c.weightText(row.targetWeight);
+      return `${w ? ` · ${w} ${units.weight}` : ""}${row.targetReps ? ` × ${row.targetReps}` : ""}`;
+    }
+    const target = { weightKg: row.targetWeight, reps: row.targetReps, durationSeconds: row.targetDuration, distanceM: row.targetDistance };
+    const has = (fields.reps && row.targetReps) || (fields.duration && row.targetDuration) || (fields.distance && row.targetDistance);
+    return has ? ` · ${formatSet(type, target, units)}` : "";
   };
 
   const remove = async (i: number) => {
@@ -229,19 +344,11 @@ export function ExerciseCard({
       return [
         ...all,
         {
-          key: `s${nextNumber}`,
-          setNumber: nextNumber,
-          setType: "normal",
+          ...blankRow(nextNumber),
           weight: last?.weight ?? "",
-          reps: "",
-          rpe: "",
-          targetWeight: null,
           targetReps: last?.targetReps ?? ex.repMax ?? null,
-          savedId: null,
-          dirty: false,
-          error: null,
-          saving: false,
-          justSaved: false,
+          targetDuration: last?.targetDuration ?? null,
+          targetDistance: last?.targetDistance ?? null,
         },
       ];
     });
@@ -252,9 +359,24 @@ export function ExerciseCard({
   };
 
   const plateWeight = (() => {
+    if (type !== "weight_reps") return null;
     const r = rows.find((x) => !isDone(x)) ?? rows.at(-1);
-    return r ? (num(r.weight) ?? r.targetWeight) : null;
+    return r ? (c.weightKg(r.weight) ?? r.targetWeight) : null;
   })();
+  // Input columns for this tracking type, in order.
+  const inputs: InputKind[] = [
+    ...(fields.weight ? (["weight"] as const) : []),
+    ...(fields.reps ? (["reps"] as const) : []),
+    ...(fields.distance ? (["distance"] as const) : []),
+    ...(fields.duration ? (["duration"] as const) : []),
+  ];
+  const grid = inputs.length === 1 ? GRID_ONE : GRID_TWO;
+  const header: Record<InputKind, string> = {
+    weight: weightColumn(type, units),
+    reps: "Reps",
+    distance: distanceColumn(type, units) ?? "",
+    duration: "Time",
+  };
   const complete = rows.length > 0 && done.length === rows.length;
   const Trend = ex.reason === "reset_after_stall" || ex.reason === "deload" ? TrendingDown : TrendingUp;
 
@@ -281,7 +403,7 @@ export function ExerciseCard({
                 type="button"
                 onClick={() => setPlatesFor(plateWeight)}
                 className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
-                aria-label={`Plate calculator for ${plateWeight} kg`}
+                aria-label={`Plate calculator for ${c.weightText(plateWeight)} ${units.weight}`}
               >
                 <Disc3 className="size-5" aria-hidden />
               </button>
@@ -294,7 +416,8 @@ export function ExerciseCard({
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {ex.repMin !== null ? `${ex.targetSets} × ${ex.repMin}–${ex.repMax} · ` : ""}rest {formatRest(ex.restSeconds)}
+          {fields.reps && ex.repMin !== null ? `${ex.targetSets} × ${ex.repMin}–${ex.repMax} · ` : `${ex.targetSets} ${ex.targetSets === 1 ? "set" : "sets"} · `}rest{" "}
+          {formatRest(ex.restSeconds)}
           {ex.lastDate && ` · last ${fmtDate(ex.lastDate)}`}
           <span className="float-right tabular-nums">
             {done.length}/{rows.length}
@@ -309,11 +432,14 @@ export function ExerciseCard({
       </header>
 
       <div className="px-2 pb-2">
-        <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_4.25rem_3.5rem_3rem_2.75rem] items-center gap-1.5 px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+        <div className={cn(grid, "items-center gap-1.5 px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase")}>
           <span className="text-center">Set</span>
           <span>Previous</span>
-          <span className="text-center">kg</span>
-          <span className="text-center">Reps</span>
+          {inputs.map((k) => (
+            <span key={k} className={cn("text-center", k === "weight" && "normal-case")}>
+              {header[k]}
+            </span>
+          ))}
           <span className="text-center">RPE</span>
           <span className="sr-only">Done</span>
         </div>
@@ -324,6 +450,10 @@ export function ExerciseCard({
             label={labels[i]}
             previous={previousFor(i)}
             exName={ex.name}
+            type={type}
+            units={units}
+            inputs={inputs}
+            grid={grid}
             records={records.get(row.key) ?? []}
             waiting={row.savedId === QUEUED && !row.dirty && outbox.isQueued(keyFor(row))}
             onChange={(patch) => update(i, { ...patch, dirty: true, error: null })}
@@ -371,16 +501,25 @@ export function ExerciseCard({
           </button>
         </div>
       </Sheet>
-      {platesFor !== null && <PlatesSheet open onClose={() => setPlatesFor(null)} weightKg={platesFor} />}
+      {platesFor !== null && <PlatesSheet open onClose={() => setPlatesFor(null)} weightKg={platesFor} unit={units.weight} />}
     </section>
   );
 }
+
+type InputKind = "weight" | "reps" | "distance" | "duration";
+const GRID_TWO = "grid grid-cols-[2.25rem_minmax(0,1fr)_4.25rem_3.5rem_3rem_2.75rem]";
+const GRID_ONE = "grid grid-cols-[2.25rem_minmax(0,1fr)_6.25rem_3rem_2.75rem]";
+const FIELD = "h-10 w-full rounded-md border border-transparent bg-muted/60 px-1 text-center text-base font-medium tabular-nums placeholder:text-muted-foreground/70 focus:border-ring focus:bg-background focus:outline-none";
 
 function SetRow({
   row,
   label,
   previous,
   exName,
+  type,
+  units,
+  inputs,
+  grid,
   records,
   waiting,
   onChange,
@@ -393,8 +532,12 @@ function SetRow({
   /** Saved on the phone, not uploaded yet. */
   waiting: boolean;
   label: string;
-  previous: { weightKg: number; reps: number } | undefined;
+  previous: SetValues | undefined;
   exName: string;
+  type: TrackingType;
+  units: Units;
+  inputs: InputKind[];
+  grid: string;
   records: string[];
   onChange: (patch: Partial<Row>) => void;
   onSave: () => void;
@@ -404,6 +547,20 @@ function SetRow({
 }) {
   const done = isDone(row);
   const a11y = `${exName} set ${label}`;
+  const c = codec(type, units);
+  const weightKind = TRACKING_FIELDS[type].weight;
+  const placeholders: Record<InputKind, string> = {
+    weight: row.targetWeight === null ? (weightKind === "load" ? "" : "0") : c.weightText(row.targetWeight),
+    reps: row.targetReps === null ? "" : String(row.targetReps),
+    distance: c.distanceText(row.targetDistance),
+    duration: row.targetDuration === null ? "0:00" : c.durationText(row.targetDuration),
+  };
+  const labelFor: Record<InputKind, string> = {
+    weight: `${a11y} ${weightKind === "added" ? "added weight" : weightKind === "assist" ? "assistance" : "weight"} in ${units.weight}`,
+    reps: `${a11y} reps`,
+    distance: `${a11y} distance in ${distanceColumn(type, units)}`,
+    duration: `${a11y} time (minutes:seconds)`,
+  };
 
   // Swipe left to delete (touch/pen only, and not when the gesture starts on a field or button).
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -439,7 +596,8 @@ function SetRow({
         onPointerCancel={onPointerEnd}
         style={{ transform: `translateX(${dx}px)`, touchAction: "pan-y" }}
         className={cn(
-          "relative grid grid-cols-[2.25rem_minmax(0,1fr)_4.25rem_3.5rem_3rem_2.75rem] items-center gap-1.5 bg-card px-2 py-1",
+          grid,
+          "relative items-center gap-1.5 bg-card px-2 py-1",
           dx === 0 && "transition-transform duration-200",
           done && "bg-emerald-50 dark:bg-emerald-950/40",
           row.justSaved && "animate-row-flash",
@@ -458,28 +616,21 @@ function SetRow({
           )}
           {waiting && <CloudOff className="absolute -bottom-1 -right-1 size-3.5 text-sky-600 dark:text-sky-400" aria-label="Saved on this phone, uploads when you have signal" />}
         </button>
-        <span className="truncate text-sm text-muted-foreground tabular-nums">{previous ? `${previous.weightKg} × ${previous.reps}` : "—"}</span>
-        <input
-          aria-label={`${a11y} weight in kg`}
-          type="number"
-          inputMode="decimal"
-          step="any"
-          min="0"
-          placeholder={row.targetWeight === null ? "" : String(row.targetWeight)}
-          value={row.weight}
-          onChange={(e) => onChange({ weight: e.target.value })}
-          className="h-10 w-full rounded-md border border-transparent bg-muted/60 px-1 text-center text-base font-medium tabular-nums focus:border-ring focus:bg-background focus:outline-none"
-        />
-        <input
-          aria-label={`${a11y} reps`}
-          type="number"
-          inputMode="numeric"
-          min="0"
-          placeholder={row.targetReps === null ? "" : String(row.targetReps)}
-          value={row.reps}
-          onChange={(e) => onChange({ reps: e.target.value })}
-          className="h-10 w-full rounded-md border border-transparent bg-muted/60 px-1 text-center text-base font-medium tabular-nums placeholder:text-muted-foreground/70 focus:border-ring focus:bg-background focus:outline-none"
-        />
+        <span className="truncate text-sm text-muted-foreground tabular-nums">{previous ? formatSet(type, previous, units, { compact: true }) : "—"}</span>
+        {inputs.map((k) => (
+          <input
+            key={k}
+            aria-label={labelFor[k]}
+            type={k === "duration" ? "text" : "number"}
+            inputMode={k === "reps" ? "numeric" : k === "duration" ? "numeric" : "decimal"}
+            step={k === "reps" ? undefined : "any"}
+            min={k === "duration" ? undefined : "0"}
+            placeholder={placeholders[k]}
+            value={row[k]}
+            onChange={(e) => onChange({ [k]: e.target.value } as Partial<Row>)}
+            className={FIELD}
+          />
+        ))}
         <select
           aria-label={`${a11y} RPE (optional)`}
           value={row.rpe}

@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"exercises": {
                   Row: {
-                    "created_at": string,"equipment": string,"instructions": (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles": (string)[],"slug": string,"updated_at": string,"user_id": string | null
+                    "created_at": string,"equipment": string,"instructions": (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles": (string)[],"slug": string,"tracking_type": string,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"equipment": string,"instructions"?: (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles"?: (string)[],"slug": string,"updated_at"?: string,"user_id"?: string | null
+                    "created_at"?: string,"equipment": string,"instructions"?: (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles"?: (string)[],"slug": string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"equipment"?: string,"instructions"?: (string)[],"level"?: string,"mechanic"?: string,"name"?: string,"pattern"?: string,"primary_muscle"?: string,"secondary_muscles"?: (string)[],"slug"?: string,"updated_at"?: string,"user_id"?: string | null
+                    "created_at"?: string,"equipment"?: string,"instructions"?: (string)[],"level"?: string,"mechanic"?: string,"name"?: string,"pattern"?: string,"primary_muscle"?: string,"secondary_muscles"?: (string)[],"slug"?: string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     
@@ -213,14 +213,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "activity_level": string | null,"created_at": string,"date_of_birth": string | null,"display_name": string | null,"experience_level": string | null,"height_cm": number | null,"id": string,"sex": string | null,"updated_at": string
+                    "activity_level": string | null,"created_at": string,"date_of_birth": string | null,"display_name": string | null,"distance_unit": string,"experience_level": string | null,"height_cm": number | null,"id": string,"sex": string | null,"updated_at": string,"weight_unit": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"experience_level"?: string | null,"height_cm"?: number | null,"id": string,"sex"?: string | null,"updated_at"?: string
+                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id": string,"sex"?: string | null,"updated_at"?: string,"weight_unit"?: string
                   }
                   Update: {
-                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"experience_level"?: string | null,"height_cm"?: number | null,"id"?: string,"sex"?: string | null,"updated_at"?: string
+                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id"?: string,"sex"?: string | null,"updated_at"?: string,"weight_unit"?: string
                   }
                   Relationships: [
                     
@@ -437,14 +437,14 @@ isOneToOne: true
                   ]
                 },"workout_sets": {
                   Row: {
-                    "created_at": string,"exercise_slug": string,"id": string,"is_warmup": boolean | null,"position": number,"reps": number,"rpe": number | null,"set_number": number,"set_type": string,"target_rep_max": number | null,"target_rep_min": number | null,"target_reps": number | null,"target_weight_kg": number | null,"updated_at": string,"user_id": string,"weight_kg": number,"workout_log_id": string
+                    "created_at": string,"distance_m": number | null,"duration_seconds": number | null,"exercise_slug": string,"id": string,"is_warmup": boolean | null,"position": number,"reps": number | null,"rpe": number | null,"set_number": number,"set_type": string,"target_distance_m": number | null,"target_duration_seconds": number | null,"target_rep_max": number | null,"target_rep_min": number | null,"target_reps": number | null,"target_weight_kg": number | null,"updated_at": string,"user_id": string,"weight_kg": number | null,"workout_log_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"exercise_slug": string,"id"?: string,"is_warmup"?: never,"position": number,"reps": number,"rpe"?: number | null,"set_number": number,"set_type"?: string,"target_rep_max"?: number | null,"target_rep_min"?: number | null,"target_reps"?: number | null,"target_weight_kg"?: number | null,"updated_at"?: string,"user_id"?: string,"weight_kg": number,"workout_log_id": string
+                    "created_at"?: string,"distance_m"?: number | null,"duration_seconds"?: number | null,"exercise_slug": string,"id"?: string,"is_warmup"?: never,"position": number,"reps"?: number | null,"rpe"?: number | null,"set_number": number,"set_type"?: string,"target_distance_m"?: number | null,"target_duration_seconds"?: number | null,"target_rep_max"?: number | null,"target_rep_min"?: number | null,"target_reps"?: number | null,"target_weight_kg"?: number | null,"updated_at"?: string,"user_id"?: string,"weight_kg"?: number | null,"workout_log_id": string
                   }
                   Update: {
-                    "created_at"?: string,"exercise_slug"?: string,"id"?: string,"is_warmup"?: never,"position"?: number,"reps"?: number,"rpe"?: number | null,"set_number"?: number,"set_type"?: string,"target_rep_max"?: number | null,"target_rep_min"?: number | null,"target_reps"?: number | null,"target_weight_kg"?: number | null,"updated_at"?: string,"user_id"?: string,"weight_kg"?: number,"workout_log_id"?: string
+                    "created_at"?: string,"distance_m"?: number | null,"duration_seconds"?: number | null,"exercise_slug"?: string,"id"?: string,"is_warmup"?: never,"position"?: number,"reps"?: number | null,"rpe"?: number | null,"set_number"?: number,"set_type"?: string,"target_distance_m"?: number | null,"target_duration_seconds"?: number | null,"target_rep_max"?: number | null,"target_rep_min"?: number | null,"target_reps"?: number | null,"target_weight_kg"?: number | null,"updated_at"?: string,"user_id"?: string,"weight_kg"?: number | null,"workout_log_id"?: string
                   }
                   Relationships: [
                     {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadStep, nextLoad, planOverload, type PastSession } from "./overload";
+import { loadStep, nextLoad, planOverload, progressionHint, type PastSession } from "./overload";
 
 const base = { sets: 3, repMin: 6, repMax: 10, equipment: "barbell" as const, incrementKg: 2.5 };
 const s = (weightKg: number, reps: number, rpe: number | null = null, targetReps: number | null = null) => ({
@@ -138,5 +138,110 @@ describe("planOverload", () => {
       { setNumber: 2, weightKg: 50, reps: 6 },
       { setNumber: 3, weightKg: 50, reps: 6 },
     ]);
+  });
+});
+
+describe("planOverload in pounds", () => {
+  const LB = { weight: "lb" as const, distance: "mi" as const };
+  const lbKg = (lb: number) => Math.round(lb * 0.45359237 * 100) / 100;
+
+  it("adds weight in 5 lb steps and stores kg", () => {
+    // 135 lb stored as 61.23 kg; every set hit the top of the range.
+    const p = planOverload({ ...base, units: LB, history: [session("d", [s(61.23, 10), s(61.23, 10), s(61.23, 10)])] });
+    expect(p.reason).toBe("add_weight");
+    expect(p.sets[0]).toEqual({ setNumber: 1, weightKg: lbKg(140), reps: 6 });
+    expect(p.explanation).toMatch(/\+5 lb/);
+  });
+
+  it("a 5 kg lower-body increment becomes 10 lb", () => {
+    const p = planOverload({ ...base, incrementKg: 5, units: LB, history: [session("d", [s(lbKg(225), 10), s(lbKg(225), 10), s(lbKg(225), 10)])] });
+    expect(p.sets[0].weightKg).toBe(lbKg(235));
+  });
+
+  it("explains reps targets in lb", () => {
+    const p = planOverload({ ...base, units: LB, history: [session("d", [s(lbKg(95), 8), s(lbKg(95), 8), s(lbKg(95), 8)])] });
+    expect(p.explanation).toMatch(/at 95 lb/);
+    expect(p.sets[0].weightKg).toBe(lbKg(95));
+  });
+
+  it("stall reset and deload land on the 5 lb grid", () => {
+    const missed = (d: string) => session(d, [s(lbKg(200), 6, null, 8), s(lbKg(200), 6, null, 8), s(lbKg(200), 6, null, 8)]);
+    const p = planOverload({ ...base, units: LB, history: [missed("c"), missed("b"), missed("a")] });
+    expect(p.reason).toBe("reset_after_stall");
+    expect(p.sets[0].weightKg).toBe(lbKg(180));
+    const d = planOverload({ ...base, units: LB, deload: { setsFactor: 0.5, loadFactor: 0.9 }, history: [session("d", [s(lbKg(135), 8), s(lbKg(135), 8), s(lbKg(135), 8)])] });
+    expect(d.sets[0].weightKg).toBe(lbKg(120));
+  });
+});
+
+describe("planOverload per tracking type", () => {
+  it("reps only: no weight in the targets, reps keep going up", () => {
+    const p = planOverload({ ...base, equipment: "bodyweight", trackingType: "bodyweight_reps", history: [session("d", [s(0, 12), s(0, 12), s(0, 10)])] });
+    expect(p.sets.map((x) => [x.weightKg, x.reps])).toEqual([[null, 13], [null, 13], [null, 11]]);
+    expect(p.explanation).toMatch(/bodyweight/);
+    const first = planOverload({ ...base, equipment: "bodyweight", trackingType: "bodyweight_reps", history: [] });
+    expect(first.sets[0]).toEqual({ setNumber: 1, weightKg: null, reps: 10 });
+  });
+
+  it("added weight goes up in plate steps once every set reaches the top", () => {
+    const p = planOverload({ ...base, equipment: "bodyweight", trackingType: "weighted_bodyweight", history: [session("d", [s(10, 10), s(10, 10), s(10, 10)])] });
+    expect(p.reason).toBe("add_weight");
+    expect(p.sets[0]).toEqual({ setNumber: 1, weightKg: 12.5, reps: 6 });
+  });
+
+  it("assisted: reaching the top takes assistance away (never below 0)", () => {
+    const p = planOverload({ ...base, equipment: "machine", trackingType: "assisted_bodyweight", history: [session("d", [s(30, 10), s(30, 10), s(30, 10)])] });
+    expect(p.reason).toBe("add_weight");
+    expect(p.sets[0]).toEqual({ setNumber: 1, weightKg: 27.5, reps: 6 });
+    expect(p.explanation).toMatch(/−2\.5 kg assistance/);
+    const low = planOverload({ ...base, equipment: "machine", trackingType: "assisted_bodyweight", history: [session("d", [s(2, 10), s(2, 10), s(2, 10)])] });
+    expect(low.sets[0].weightKg).toBe(0);
+  });
+
+  it("assisted: the least-assisted set is the top set; a stall adds help back", () => {
+    const p = planOverload({ ...base, equipment: "machine", trackingType: "assisted_bodyweight", history: [session("d", [s(20, 8), s(25, 10), s(25, 10)])] });
+    expect(p.sets.map((x) => [x.weightKg, x.reps])).toEqual([[20, 9], [20, 6], [20, 6]]);
+    const missed = (d: string) => session(d, [s(20, 6, null, 8), s(20, 6, null, 8), s(20, 6, null, 8)]);
+    const r = planOverload({ ...base, equipment: "machine", trackingType: "assisted_bodyweight", history: [missed("c"), missed("b"), missed("a")] });
+    expect(r.reason).toBe("reset_after_stall");
+    expect(r.sets[0].weightKg).toBe(22.5);
+  });
+
+  it("timed holds: +5 seconds per set", () => {
+    const hold = (d: number) => ({ weightKg: 0, reps: 0, rpe: null, targetReps: null, durationSeconds: d });
+    const p = planOverload({ ...base, equipment: "bodyweight", trackingType: "duration", history: [session("d", [hold(45), hold(45), hold(40)])] });
+    expect(p.reason).toBe("add_time");
+    expect(p.sets).toEqual([50, 50, 45].map((d, i) => ({ setNumber: i + 1, weightKg: null, reps: null, durationSeconds: d })));
+    expect(p.explanation).toMatch(/0:50, 0:50, 0:45/);
+    const first = planOverload({ ...base, equipment: "bodyweight", trackingType: "duration", history: [] });
+    expect(first.sets[0]).toEqual({ setNumber: 1, weightKg: null, reps: null, durationSeconds: null });
+  });
+
+  it("distance and time: last time's numbers to match or beat", () => {
+    const run = { weightKg: 0, reps: 0, rpe: null, targetReps: null, distanceM: 5000, durationSeconds: 1500 };
+    const p = planOverload({ ...base, sets: 1, equipment: "machine", trackingType: "distance_duration", history: [session("d", [run])] });
+    expect(p.reason).toBe("match_last");
+    expect(p.sets).toEqual([{ setNumber: 1, weightKg: null, reps: null, distanceM: 5000, durationSeconds: 1500 }]);
+    expect(p.explanation).toBe("Match or beat last time: 5 km · 25:00.");
+    const mi = planOverload({ ...base, sets: 1, equipment: "machine", trackingType: "distance_duration", units: { weight: "lb", distance: "mi" }, history: [session("d", [run])] });
+    expect(mi.explanation).toBe("Match or beat last time: 3.11 mi · 25:00.");
+  });
+
+  it("weight and distance: same weight and distance as last time", () => {
+    const carry = { weightKg: 40, reps: 0, rpe: null, targetReps: null, distanceM: 50 };
+    const p = planOverload({ ...base, sets: 2, equipment: "dumbbell", trackingType: "weight_distance", history: [session("d", [carry])] });
+    expect(p.sets).toEqual([1, 2].map((n) => ({ setNumber: n, weightKg: 40, reps: null, distanceM: 50 })));
+  });
+});
+
+describe("progressionHint", () => {
+  it("says the weight step in the user's unit, per tracking type", () => {
+    const base = { sets: 3, repMax: 10, incrementKg: 2.5, equipment: "barbell" as const };
+    expect(progressionHint({ ...base, type: "weight_reps" })).toBe("When all 3 sets reach 10 reps, add 2.5 kg next time.");
+    expect(progressionHint({ ...base, type: "weight_reps", units: { weight: "lb", distance: "mi" } })).toBe("When all 3 sets reach 10 reps, add 5 lb next time.");
+    expect(progressionHint({ ...base, incrementKg: 5, type: "weight_reps", units: { weight: "lb", distance: "mi" } })).toMatch(/add 10 lb/);
+    expect(progressionHint({ ...base, type: "assisted_bodyweight" })).toMatch(/take 2\.5 kg of assistance away/);
+    expect(progressionHint({ ...base, type: "duration" })).toMatch(/5 seconds longer/);
+    expect(progressionHint({ ...base, type: "distance_duration" })).toMatch(/Match or beat/);
   });
 });

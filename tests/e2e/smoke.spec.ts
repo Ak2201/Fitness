@@ -97,8 +97,13 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await expect(page.getByRole("button", { name: "Finish", exact: true })).toBeVisible();
 
   // 5. First time: type a weight for set 1; set 2 carries the weight and one tap logs its target reps
-  const firstCard = page.locator("section[aria-labelledby^='ex-']:visible").first();
+  // (the first exercise measured by weight and reps: bodyweight and timed ones have no weight column)
+  const firstCard = page
+    .locator("section[aria-labelledby^='ex-']:visible")
+    .filter({ has: page.getByLabel(/ set 1 weight in kg$/) })
+    .first();
   const exercise = (await firstCard.getByRole("heading", { level: 2 }).textContent())!.trim();
+  const cardId = await firstCard.getAttribute("aria-labelledby");
   await expect(firstCard.getByText(/First time/)).toBeVisible();
   await page.getByLabel(`${exercise} set 1 weight in kg`).fill("60");
   await page.getByLabel(`${exercise} set 1 reps`).fill("8");
@@ -152,10 +157,26 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   // 8. Repeat it: this time the first exercise has a target above last time (progressive overload)
   await page.getByRole("button", { name: "Repeat this workout" }).click();
   await expect(page.getByRole("button", { name: "Finish", exact: true })).toBeVisible();
-  const again = page.locator("section[aria-labelledby^='ex-']:visible").first();
+  const again = page.locator(`section[aria-labelledby="${cardId}"]:visible`);
   await expect(again.getByText(/(\+1 rep|Same weight).* at 60 kg/)).toBeVisible();
   await expect(again.getByLabel(`${exercise} set 1 weight in kg`)).toHaveValue("60");
   if (shots) await page.screenshot({ path: `${shots}/logger-repeat.png`, fullPage: false });
+
+  // 8b. Units: switch to pounds; the same stored 60 kg shows as 132.25 lb, and a typed 135 lb is stored as kg
+  const repeatPath = new URL(page.url()).pathname;
+  await page.goto("/more/units");
+  await page.getByRole("radio", { name: "Pounds (lb)" }).click();
+  await page.getByRole("button", { name: "Save units" }).click();
+  await expect(page.getByText(/Saved\. Workout screens now use these units/)).toBeVisible();
+  await page.goto(repeatPath);
+  await expect(again.getByLabel(`${exercise} set 1 weight in lb`)).toHaveValue("132.25");
+  await again.getByLabel(`${exercise} set 1 weight in lb`).fill("135");
+  await page.getByRole("button", { name: `Save ${exercise} set 1` }).click();
+  await expect(page.getByRole("button", { name: `${exercise} set 1 saved` })).toBeVisible();
+  await expect
+    .poll(async () => (await admin!.from("workout_sets").select("weight_kg").eq("user_id", userId).eq("set_number", 1).order("created_at", { ascending: false }).limit(1).single()).data?.weight_kg)
+    .toBe(61.23);
+  if (shots) await page.screenshot({ path: `${shots}/logger-lb.png`, fullPage: false });
 
   // 9. Today shows the goal date; the Training days page shows the saved days
   await page.goto("/dashboard");

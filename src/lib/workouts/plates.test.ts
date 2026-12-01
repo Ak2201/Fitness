@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { platesPerSide } from "./plates";
+import { PLATE_SETS, PLATES_LB, platesPerSide } from "./plates";
 
 describe("platesPerSide", () => {
   it("splits the weight on a 20 kg bar into the fewest plates per side", () => {
@@ -17,5 +17,13 @@ describe("platesPerSide", () => {
   });
   it("supports another bar weight", () => {
     expect(platesPerSide(35, 15)).toEqual({ barKg: 15, perSide: [10], remainderKg: 0 });
+  });
+  it("loads pounds with 45/35/25/10/5/2.5 lb plates on a 45 lb bar", () => {
+    expect(PLATE_SETS.lb.bars[0]).toBe(45);
+    expect(platesPerSide(135, 45, PLATES_LB)).toEqual({ barKg: 45, perSide: [45], remainderKg: 0 });
+    expect(platesPerSide(225, 45, PLATES_LB)).toEqual({ barKg: 45, perSide: [45, 45], remainderKg: 0 });
+    expect(platesPerSide(185, 45, PLATES_LB)).toEqual({ barKg: 45, perSide: [45, 25], remainderKg: 0 });
+    expect(platesPerSide(100, 45, PLATES_LB)).toEqual({ barKg: 45, perSide: [25, 2.5], remainderKg: 0 });
+    expect(platesPerSide(137, 45, PLATES_LB)).toEqual({ barKg: 45, perSide: [45], remainderKg: 2 });
   });
 });

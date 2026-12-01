@@ -231,6 +231,45 @@ describe("saveSet", () => {
     expect(r).toMatchObject({ ok: false, fieldErrors: { reps: expect.any(String), rpe: "RPE is 5–10" } });
     expect(ops).toHaveLength(0);
   });
+
+  it("follows the exercise's tracking type: a plank keeps only its time and target time", async () => {
+    respond = (op) =>
+      op.table === "workout_exercises"
+        ? { data: { rep_min: 10, rep_max: 15, targets: [{ setNumber: 2, weightKg: null, reps: null, durationSeconds: 45 }] } }
+        : { data: { id: "s" } };
+    await workout.saveSet({ ...set, exerciseSlug: "plank", weightKg: 20, reps: 5, durationSeconds: 50 });
+    const [row] = call(find("workout_sets", "upsert"), "upsert") as [Record<string, unknown>];
+    expect(row).toMatchObject({ weight_kg: null, reps: null, duration_seconds: 50, distance_m: null, target_reps: null, target_duration_seconds: 45 });
+  });
+
+  it("a run saves distance (metres) and time", async () => {
+    respond = () => ({ data: { id: "s" } });
+    await workout.saveSet({ ...set, exerciseSlug: "treadmill-run", weightKg: null, reps: null, durationSeconds: 1500, distanceM: 5000 });
+    const [row] = call(find("workout_sets", "upsert"), "upsert") as [Record<string, unknown>];
+    expect(row).toMatchObject({ weight_kg: null, reps: null, duration_seconds: 1500, distance_m: 5000 });
+  });
+
+  it("refuses values missing for the type, without writing", async () => {
+    const r = await workout.saveSet({ ...set, exerciseSlug: "plank", weightKg: null, reps: 30 });
+    expect(r).toMatchObject({ ok: false, fieldErrors: { durationSeconds: "Enter a time" } });
+    expect(find("workout_sets", "upsert")).toBeUndefined();
+  });
+
+  it("replays a set queued before time and distance existed (bodyweight with 0 kg)", async () => {
+    respond = () => ({ data: { id: "s" } });
+    const old = { workoutId: WORKOUT, exerciseSlug: "push-up", position: 1, setNumber: 1, weightKg: 0, reps: 15, rpe: null, setType: "normal" };
+    expect(await workout.saveSet(old)).toEqual({ ok: true, id: "s" });
+    const [row] = call(find("workout_sets", "upsert"), "upsert") as [Record<string, unknown>];
+    expect(row).toMatchObject({ weight_kg: null, reps: 15, duration_seconds: null });
+  });
+});
+
+describe("createCustomExercise", () => {
+  it("stores how the exercise is measured", async () => {
+    respond = () => ({});
+    expect(await workout.createCustomExercise({ name: "Sled Push", primaryMuscle: "quads", equipment: "machine", mechanic: "compound", trackingType: "weight_distance" })).toMatchObject({ ok: true });
+    expect(call(find("exercises", "insert"), "insert")?.[0]).toMatchObject({ name: "Sled Push", tracking_type: "weight_distance", user_id: "user-1" });
+  });
 });
 
 describe("finishWorkout", () => {

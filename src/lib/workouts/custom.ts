@@ -13,6 +13,8 @@ export function patternForMuscle(muscle: Muscle, mechanic: "compound" | "isolati
     lower_back: "hinge",
     triceps: "horizontal_push",
     biceps: "horizontal_pull",
+    forearms: "carry",
+    cardio: "cardio",
   };
   const isolation: Partial<Record<Muscle, Pattern>> = {
     chest: "chest_iso",
@@ -30,6 +32,7 @@ export function patternForMuscle(muscle: Muscle, mechanic: "compound" | "isolati
     back: "rear_delt",
     lats: "vertical_pull",
     lower_back: "core",
+    cardio: "cardio",
   };
   return (mechanic === "compound" ? compound[muscle] : isolation[muscle]) ?? (mechanic === "compound" ? "horizontal_push" : "core");
 }

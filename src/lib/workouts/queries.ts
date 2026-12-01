@@ -6,6 +6,9 @@ import type { PastSession } from "@/lib/training/overload";
 import { bestE1RM } from "./e1rm";
 import { bestsFrom, type ExerciseBests, type SetType } from "./records";
 import type { ExerciseInfo } from "./start";
+import { asTrackingType, setVolumeKg } from "./tracking";
+
+const numOrNull = (v: number | string | null) => (v === null ? null : Number(v));
 
 type Client = SupabaseClient<Database>;
 
@@ -30,10 +33,12 @@ export type WorkoutSet = ReturnType<typeof normalizeSet>;
 function normalizeSet(s: Tables<"workout_sets">) {
   return {
     ...s,
-    weight_kg: Number(s.weight_kg),
-    rpe: s.rpe === null ? null : Number(s.rpe),
+    weight_kg: numOrNull(s.weight_kg),
+    distance_m: numOrNull(s.distance_m),
+    rpe: numOrNull(s.rpe),
     set_type: (SET_TYPES.includes(s.set_type as SetType) ? s.set_type : "normal") as SetType,
-    target_weight_kg: s.target_weight_kg === null ? null : Number(s.target_weight_kg),
+    target_weight_kg: numOrNull(s.target_weight_kg),
+    target_distance_m: numOrNull(s.target_distance_m),
   };
 }
 const SET_TYPES: readonly SetType[] = ["warmup", "normal", "drop", "failure"];
@@ -78,7 +83,7 @@ export async function getLastTimeByExercise(
     const fromThatWorkout = sets
       .filter((s) => s.exercise_slug === slug && s.workout_log_id === latest.workout_log_id && s.set_type !== "warmup")
       .sort((a, b) => a.set_number - b.set_number)
-      .map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps }));
+      .map((s) => ({ weightKg: Number(s.weight_kg ?? 0), reps: s.reps ?? 0 }));
     if (fromThatWorkout.length) out.set(slug, { date: finished.get(latest.workout_log_id)!, sets: fromThatWorkout });
   }
   return out;
@@ -102,7 +107,7 @@ export async function getPreviousBests(supabase: Client, slugs: readonly string[
     .in("exercise_slug", slugs as string[]);
   for (const slug of slugs) {
     const best = bestE1RM(
-      (sets ?? []).filter((s) => s.exercise_slug === slug).map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps, isWarmup: s.set_type === "warmup" })),
+      (sets ?? []).filter((s) => s.exercise_slug === slug).map((s) => ({ weightKg: Number(s.weight_kg ?? 0), reps: s.reps ?? 0, isWarmup: s.set_type === "warmup" })),
     );
     if (best !== null) out.set(slug, best);
   }
@@ -119,7 +124,7 @@ export async function getRecentWorkouts(supabase: Client, limit = 10) {
   return data ?? [];
 }
 
-/** Best e1RM per exercise per workout date, for the strength chart. */
+/** Best e1RM per exercise per workout date, for the strength chart (weight × reps exercises only). */
 export async function getStrengthHistory(supabase: Client) {
   const { data: workouts } = await supabase
     .from("workout_logs")
@@ -134,9 +139,11 @@ export async function getStrengthHistory(supabase: Client) {
     .select("workout_log_id, exercise_slug, weight_kg, reps, set_type")
     .in("workout_log_id", ids);
   const dateOf = new Map((workouts ?? []).map((w) => [w.id, w.performed_on]));
+  const info = await getExerciseInfo(supabase, [...new Set((sets ?? []).map((s) => s.exercise_slug))]);
 
   const byExercise = new Map<string, Map<string, number>>();
   for (const s of sets ?? []) {
+    if ((info(s.exercise_slug)?.trackingType ?? "weight_reps") !== "weight_reps" || s.weight_kg === null || s.reps === null) continue;
     const e = bestE1RM([{ weightKg: Number(s.weight_kg), reps: s.reps, isWarmup: s.set_type === "warmup" }]);
     if (e === null) continue;
     const date = dateOf.get(s.workout_log_id)!;
@@ -170,7 +177,7 @@ export async function getExerciseHistory(
 
   let q = supabase
     .from("workout_sets")
-    .select("workout_log_id, exercise_slug, set_number, weight_kg, reps, rpe, set_type, target_reps")
+    .select("workout_log_id, exercise_slug, set_number, weight_kg, reps, duration_seconds, distance_m, rpe, set_type, target_reps")
     .in("exercise_slug", slugs as string[])
     .order("created_at", { ascending: false })
     .limit(3000);
@@ -179,16 +186,28 @@ export async function getExerciseHistory(
   if (!sets?.length) return { history, bests };
 
   const ids = [...new Set(sets.map((s) => s.workout_log_id))];
-  const { data: workouts } = await supabase
-    .from("workout_logs")
-    .select("id, performed_on, started_at, is_deload")
-    .in("id", ids)
-    .not("finished_at", "is", null);
+  const [{ data: workouts }, info] = await Promise.all([
+    supabase.from("workout_logs").select("id, performed_on, started_at, is_deload").in("id", ids).not("finished_at", "is", null),
+    getExerciseInfo(supabase, slugs),
+  ]);
   const finished = new Map((workouts ?? []).filter((w) => !before || w.started_at < before).map((w) => [w.id, w]));
 
   for (const slug of slugs) {
     const mine = sets.filter((s) => s.exercise_slug === slug && finished.has(s.workout_log_id));
-    bests.set(slug, bestsFrom(mine.map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps, setType: s.set_type as SetType }))));
+    const type = info(slug)?.trackingType ?? "weight_reps";
+    bests.set(
+      slug,
+      bestsFrom(
+        mine.map((s) => ({
+          weightKg: numOrNull(s.weight_kg),
+          reps: s.reps,
+          durationSeconds: s.duration_seconds,
+          distanceM: numOrNull(s.distance_m),
+          setType: s.set_type as SetType,
+        })),
+        type,
+      ),
+    );
     const byWorkout = [...new Set(mine.map((s) => s.workout_log_id))]
       .map((id) => finished.get(id)!)
       .sort((a, b) => (a.started_at < b.started_at ? 1 : -1))
@@ -202,7 +221,14 @@ export async function getExerciseHistory(
           sets: mine
             .filter((s) => s.workout_log_id === w.id && s.set_type !== "warmup")
             .sort((a, b) => a.set_number - b.set_number)
-            .map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps, rpe: s.rpe === null ? null : Number(s.rpe), targetReps: s.target_reps })),
+            .map((s) => ({
+              weightKg: Number(s.weight_kg ?? 0),
+              reps: s.reps ?? 0,
+              rpe: numOrNull(s.rpe),
+              targetReps: s.target_reps,
+              durationSeconds: s.duration_seconds,
+              distanceM: numOrNull(s.distance_m),
+            })),
         }))
         .filter((p) => p.sets.length > 0),
     );
@@ -215,8 +241,16 @@ export async function getExerciseInfo(supabase: Client, slugs: readonly string[]
   const custom = slugs.filter((s) => !EXERCISES_BY_SLUG.has(s));
   const map = new Map<string, ExerciseInfo>();
   if (custom.length) {
-    const { data } = await supabase.from("exercises").select("slug, name, equipment, mechanic, pattern").in("slug", custom);
-    for (const e of data ?? []) map.set(e.slug, e as unknown as ExerciseInfo);
+    const { data } = await supabase.from("exercises").select("slug, name, equipment, mechanic, pattern, tracking_type").in("slug", custom);
+    for (const e of data ?? []) {
+      map.set(e.slug, {
+        name: e.name,
+        equipment: e.equipment as ExerciseInfo["equipment"],
+        mechanic: e.mechanic as ExerciseInfo["mechanic"],
+        pattern: e.pattern as ExerciseInfo["pattern"],
+        trackingType: asTrackingType(e.tracking_type),
+      });
+    }
   }
   return (slug) => EXERCISES_BY_SLUG.get(slug) ?? map.get(slug) ?? null;
 }
@@ -225,7 +259,7 @@ export async function getExerciseInfo(supabase: Client, slugs: readonly string[]
 export async function getCustomExercises(supabase: Client) {
   const { data } = await supabase
     .from("exercises")
-    .select("slug, name, primary_muscle, equipment, mechanic, pattern")
+    .select("slug, name, primary_muscle, equipment, mechanic, pattern, tracking_type")
     .not("user_id", "is", null)
     .order("name");
   return data ?? [];
@@ -254,9 +288,12 @@ export async function getPreviousVolume(supabase: Client, name: string, before: 
     .limit(1)
     .maybeSingle();
   if (!prev) return null;
-  const { data: sets } = await supabase.from("workout_sets").select("weight_kg, reps, set_type").eq("workout_log_id", prev.id);
+  const { data: sets } = await supabase.from("workout_sets").select("exercise_slug, weight_kg, reps, set_type").eq("workout_log_id", prev.id);
+  const info = await getExerciseInfo(supabase, [...new Set((sets ?? []).map((s) => s.exercise_slug))]);
   const volumeKg = Math.round(
-    (sets ?? []).filter((s) => s.set_type !== "warmup").reduce((t, s) => t + Number(s.weight_kg) * s.reps, 0),
+    (sets ?? [])
+      .filter((s) => s.set_type !== "warmup")
+      .reduce((t, s) => t + setVolumeKg(info(s.exercise_slug)?.trackingType ?? "weight_reps", { weightKg: numOrNull(s.weight_kg), reps: s.reps }), 0),
   );
   return { id: prev.id, volumeKg, date: prev.performed_on };
 }

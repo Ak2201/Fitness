@@ -11,6 +11,8 @@ import { DAY_NAMES } from "@/lib/training/schedule";
 import { getSession } from "@/lib/training/queries";
 import { StartWorkoutForm } from "@/components/workout/StartWorkoutForm";
 import { getOpenWorkout } from "@/lib/workouts/queries";
+import { progressionHint } from "@/lib/training/overload";
+import { getUnits } from "@/lib/units/queries";
 
 export const metadata: Metadata = { title: "Session" };
 
@@ -33,7 +35,8 @@ export default function SessionPage({ params }: PageProps<"/workout/session/[ses
 async function SessionContent({ params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
   if (!UUID.test(sessionId)) notFound();
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
+  const units = await getUnits(supabase, userId);
   const [data, open] = await Promise.all([getSession(supabase, sessionId), getOpenWorkout(supabase)]); // RLS: own rows only
   if (!data) notFound();
   const { session, exercises, program } = data;
@@ -103,7 +106,14 @@ async function SessionContent({ params }: { params: Promise<{ sessionId: string 
                   </ol>
                   <p className="mt-2 flex items-center gap-1.5 text-muted-foreground">
                     <TrendingUp className="size-4" aria-hidden />
-                    When all {e.sets} sets reach {e.rep_max} reps, add {incrementFor(ex, program.progression)} kg next time.
+                    {progressionHint({
+                      type: ex.trackingType,
+                      sets: e.sets,
+                      repMax: e.rep_max,
+                      incrementKg: incrementFor(ex, program.progression),
+                      equipment: ex.equipment,
+                      units,
+                    })}
                   </p>
                 </details>
               )}

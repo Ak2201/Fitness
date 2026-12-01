@@ -339,4 +339,25 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       expect(log.error).toBeNull();
     });
   });
+
+  describe("Units and tracking types (Phase 9)", () => {
+    it("units are owner-only; timed and distance sets follow the exercise type and stay private", async () => {
+      expect((await a.from("profiles").update({ weight_unit: "lb", distance_unit: "mi" }).eq("id", userA)).error).toBeNull();
+      expect((await a.from("profiles").select("weight_unit, distance_unit").eq("id", userA).single()).data).toEqual({ weight_unit: "lb", distance_unit: "mi" });
+      await b.from("profiles").update({ weight_unit: "kg" }).eq("id", userA);
+      expect((await admin.from("profiles").select("weight_unit").eq("id", userA).single()).data?.weight_unit).toBe("lb");
+      expect((await a.from("profiles").update({ weight_unit: "stone" }).eq("id", userA)).error).not.toBeNull();
+
+      const w = await a.from("workout_logs").insert({ user_id: userA, name: "Mixed", performed_on: "2026-12-09", started_at: "2026-12-09T08:00:00Z", finished_at: "2026-12-09T09:00:00Z" }).select("id").single();
+      expect(w.error).toBeNull();
+      const plank = await a.from("workout_sets").insert({ user_id: userA, workout_log_id: w.data!.id, exercise_slug: "plank", position: 1, set_number: 1, duration_seconds: 60 }).select("id").single();
+      expect(plank.error).toBeNull();
+      const run = await a.from("workout_sets").insert({ user_id: userA, workout_log_id: w.data!.id, exercise_slug: "treadmill-run", position: 2, set_number: 1, distance_m: 5000, duration_seconds: 1500 });
+      expect(run.error).toBeNull();
+      const wrong = await a.from("workout_sets").insert({ user_id: userA, workout_log_id: w.data!.id, exercise_slug: "plank", position: 1, set_number: 2, reps: 30 });
+      expect(wrong.error).not.toBeNull();
+      expect((await b.from("workout_sets").select("id").eq("workout_log_id", w.data!.id)).data).toEqual([]);
+      await a.from("workout_logs").delete().eq("id", w.data!.id);
+    });
+  });
 });

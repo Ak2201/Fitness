@@ -8,6 +8,7 @@ import { addExercise, discardWorkout, finishWorkout, replaceExercise } from "@/a
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DISCLAIMER } from "@/lib/config";
+import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
 import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
 import { ExerciseActions } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
@@ -66,6 +67,8 @@ interface LoggerProps {
   isDeload: boolean;
   exercises: LoggerExercise[];
   library?: readonly PickerExercise[];
+  /** Units to show and type weights/distances in (values are always sent as kg and metres). */
+  units?: Units;
 }
 
 /** The live workout screen. Sets save through an outbox, so logging keeps working without signal. */
@@ -84,6 +87,7 @@ function LoggerBody({
   isDeload,
   exercises,
   library = [],
+  units = DEFAULT_UNITS,
 }: LoggerProps) {
   const router = useRouter();
   const outbox = useOutbox();
@@ -195,7 +199,7 @@ function LoggerBody({
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Volume</dt>
-            <dd className="font-semibold tabular-nums">{stats.volumeKg.toLocaleString("en-US")} kg</dd>
+            <dd className="font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Sets</dt>
@@ -255,6 +259,7 @@ function LoggerBody({
           key={`${ex.id ?? "x"}-${ex.slug}${restoredSlugs.has(ex.slug) ? "-restored" : ""}`}
           ex={ex}
           workoutId={workoutId}
+          units={units}
           onSetSaved={onSetSaved(i)}
           onSetsChange={onSetsChange}
           onOpenMenu={ex.id ? () => setMenuFor(ex.id) : undefined}
@@ -283,7 +288,7 @@ function LoggerBody({
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Volume</dt>
-            <dd className="font-semibold tabular-nums">{stats.volumeKg.toLocaleString("en-US")} kg</dd>
+            <dd className="font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Sets</dt>

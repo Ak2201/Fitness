@@ -1,6 +1,7 @@
 import type { Equipment, Exercise } from "@/lib/training/library";
 import { planOverload, type PastSession, type SetTarget } from "@/lib/training/overload";
 import { incrementFor, type ProgressionRule } from "@/lib/training/progression";
+import { DEFAULT_UNITS, type Units } from "@/lib/units";
 
 export interface PlannedExercise {
   exercise_slug: string;
@@ -11,7 +12,7 @@ export interface PlannedExercise {
   rest_seconds: number;
 }
 
-export type ExerciseInfo = Pick<Exercise, "name" | "equipment" | "mechanic" | "pattern">;
+export type ExerciseInfo = Pick<Exercise, "name" | "equipment" | "mechanic" | "pattern" | "trackingType">;
 
 export interface ExercisePrefs {
   restSeconds: number | null;
@@ -48,8 +49,11 @@ export function workoutExerciseRows(input: {
   isDeload: boolean;
   prefs: ReadonlyMap<string, ExercisePrefs>;
   info: (slug: string) => ExerciseInfo | null;
+  /** Targets are planned on this unit's loadable steps (5 lb in lb) and stored in kg. */
+  units?: Units;
 }): WorkoutExerciseRow[] {
   const rule = input.rule ?? DEFAULT_RULE;
+  const units = input.units ?? DEFAULT_UNITS;
   return input.planned.map((p) => {
     const ex = input.info(p.exercise_slug);
     const pref = input.prefs.get(p.exercise_slug);
@@ -63,6 +67,8 @@ export function workoutExerciseRows(input: {
       equipment,
       incrementKg: increment,
       deload: input.isDeload ? rule.deload : null,
+      trackingType: ex?.trackingType ?? "weight_reps",
+      units,
     });
     return {
       position: p.position,
@@ -80,6 +86,10 @@ export function workoutExerciseRows(input: {
 
 /** Defaults for an exercise added during a workout (not from the program). */
 export function adHocPlanned(slug: string, position: number, info: ExerciseInfo | null): PlannedExercise {
+  const type = info?.trackingType ?? "weight_reps";
+  // Runs, rides and rows are usually one long effort; timed holds a few sets with shorter rests.
+  if (type === "distance_duration") return { exercise_slug: slug, position, sets: 1, rep_min: 8, rep_max: 12, rest_seconds: 0 };
+  if (type === "duration") return { exercise_slug: slug, position, sets: 3, rep_min: 8, rep_max: 12, rest_seconds: 60 };
   const isolation = info?.mechanic === "isolation";
   return { exercise_slug: slug, position, sets: 3, rep_min: isolation ? 10 : 6, rep_max: isolation ? 15 : 10, rest_seconds: isolation ? 75 : 120 };
 }

@@ -8,8 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Confetti } from "@/components/workout/Confetti";
 import { requireUser } from "@/lib/auth/session";
-import { getExerciseHistory, getExerciseInfo, getPreviousVolume, getWorkoutWithSets } from "@/lib/workouts/queries";
+import { formatVolume } from "@/lib/units";
+import { getUnits } from "@/lib/units/queries";
+import { getExerciseHistory, getExerciseInfo, getPreviousVolume, getWorkoutWithSets, type WorkoutSet } from "@/lib/workouts/queries";
 import { markRecords, RECORD_LABELS, type RecordKind } from "@/lib/workouts/records";
+import { formatSet, type TrackingType } from "@/lib/workouts/tracking";
 import { formatElapsed, liveStats } from "@/lib/workouts/viewModel";
 import { repeatWorkout } from "../../actions";
 
@@ -18,6 +21,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fmtDate = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const TYPE_TAG: Record<string, string> = { warmup: "W", drop: "D", failure: "F" };
+const values = (s: WorkoutSet) => ({ weightKg: s.weight_kg, reps: s.reps, durationSeconds: s.duration_seconds, distanceM: s.distance_m });
+const targetOf = (s: WorkoutSet) => ({ weightKg: s.target_weight_kg, reps: s.target_reps, durationSeconds: s.target_duration_seconds, distanceM: s.target_distance_m });
+const hasTarget = (s: WorkoutSet) => s.target_reps !== null || s.target_duration_seconds !== null || s.target_distance_m !== null;
 
 export default function HistoryPage({ params, searchParams }: PageProps<"/workout/history/[id]">) {
   return (
@@ -36,26 +42,28 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!UUID.test(id)) notFound();
   const justFinished = sp.done === "1";
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const data = await getWorkoutWithSets(supabase, id);
   if (!data) notFound();
   const { workout, sets } = data;
   if (!workout.finished_at) redirect(`/workout/log/${id}`);
 
   const slugs = [...new Set(sets.map((s) => s.exercise_slug))];
-  const [{ bests }, info, previous] = await Promise.all([
+  const [{ bests }, info, previous, units] = await Promise.all([
     getExerciseHistory(supabase, slugs, id, 1, workout.started_at),
     getExerciseInfo(supabase, slugs),
     getPreviousVolume(supabase, workout.name, workout.started_at),
+    getUnits(supabase, userId),
   ]);
+  const typeOf = (slug: string): TrackingType => info(slug)?.trackingType ?? "weight_reps";
 
-  const stats = liveStats(sets.map((s) => ({ weightKg: s.weight_kg, reps: s.reps, setType: s.set_type })));
+  const stats = liveStats(sets.map((s) => ({ ...values(s), setType: s.set_type, trackingType: typeOf(s.exercise_slug) })));
   const seconds = workout.duration_seconds ?? Math.round((Date.parse(workout.finished_at) - Date.parse(workout.started_at)) / 1000);
   const recordsBySet = new Map<string, RecordKind[]>();
   const records: { slug: string; kinds: Set<RecordKind> }[] = [];
   for (const slug of slugs) {
     const list = sets.filter((s) => s.exercise_slug === slug);
-    const marks = markRecords(list.map((s) => ({ weightKg: s.weight_kg, reps: s.reps, setType: s.set_type })), bests.get(slug));
+    const marks = markRecords(list.map((s) => ({ ...values(s), setType: s.set_type })), bests.get(slug), typeOf(slug));
     list.forEach((s, i) => recordsBySet.set(s.id, marks[i]));
     const kinds = new Set(marks.flat());
     if (kinds.size) records.push({ slug, kinds });
@@ -77,7 +85,7 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
       <dl className="grid grid-cols-3 gap-3">
         {[
           ["Duration", seconds > 0 && seconds < 86400 ? formatElapsed(seconds) : "–"],
-          ["Volume", `${stats.volumeKg.toLocaleString("en-US")} kg`],
+          ["Volume", formatVolume(stats.volumeKg, units.weight)],
           ["Sets", String(stats.setsDone)],
         ].map(([k, v]) => (
           <div key={k} className="rounded-xl border bg-card p-3">
@@ -92,7 +100,7 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
           {delta >= 0 ? <ArrowUpRight className="size-4 text-emerald-600" aria-hidden /> : <ArrowDownRight className="size-4 text-amber-600" aria-hidden />}
           <span>
             {delta >= 0 ? "+" : "−"}
-            {Math.abs(delta).toLocaleString("en-US")} kg volume vs last {workout.name} ({previous.volumeKg.toLocaleString("en-US")} kg)
+            {formatVolume(Math.abs(delta), units.weight)} volume vs last {workout.name} ({formatVolume(previous.volumeKg, units.weight)})
           </span>
         </p>
       )}
@@ -136,11 +144,15 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
                           {rec.length > 0 && <Trophy className="size-3.5 text-amber-500" aria-label={rec.map((k) => RECORD_LABELS[k]).join(", ")} />}
                         </span>
                         <span>
-                          {s.weight_kg} kg × {s.reps}
-                          {s.target_reps !== null && (
+                          {formatSet(typeOf(slug), values(s), units)}
+                          {hasTarget(s) && (
                             <span className="text-muted-foreground">
                               {" "}
-                              (target {s.target_weight_kg === null ? `${s.target_reps} reps` : `${s.target_weight_kg} × ${s.target_reps}`})
+                              (target{" "}
+                              {typeOf(slug) === "weight_reps" && s.target_weight_kg === null
+                                ? `${s.target_reps} reps`
+                                : formatSet(typeOf(slug), targetOf(s), units, { compact: true })}
+                              )
                             </span>
                           )}
                           {s.rpe !== null && <span className="text-muted-foreground"> @ {s.rpe}</span>}

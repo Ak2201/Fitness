@@ -18,6 +18,8 @@ import { linearTrend, rollingAverage } from "@/lib/progress/weight";
 import { getUserToday } from "@/lib/time/server";
 import { EXERCISES_BY_SLUG } from "@/lib/training/library";
 import { getStrengthHistory } from "@/lib/workouts/queries";
+import { kgToUnit } from "@/lib/units";
+import { getUnits } from "@/lib/units/queries";
 
 export const metadata: Metadata = { title: "Progress" };
 
@@ -39,11 +41,12 @@ function trendText(kgPerWeek: number): string {
 
 async function ProgressContent() {
   const { supabase, userId } = await requireUser();
-  const [today, plan, { data: metrics }, strength] = await Promise.all([
+  const [today, plan, { data: metrics }, strength, units] = await Promise.all([
     getUserToday(),
     getLatestPlan(supabase, userId),
     supabase.from("body_metrics").select("id, measured_on, weight_kg, body_fat_pct").order("measured_on", { ascending: false }).limit(730),
     getStrengthHistory(supabase),
+    getUnits(supabase, userId),
   ]);
 
   const rows = (metrics ?? []).map((m) => ({
@@ -65,7 +68,11 @@ async function ProgressContent() {
   const avgBalance = averageBalance(balanceDays);
 
   const strengthSeries = [...strength]
-    .map(([slug, points]) => ({ slug, name: EXERCISES_BY_SLUG.get(slug)?.name ?? slug, points }))
+    .map(([slug, points]) => ({
+      slug,
+      name: EXERCISES_BY_SLUG.get(slug)?.name ?? slug,
+      points: points.map((p) => ({ date: p.date, e1rm: Math.round(kgToUnit(p.e1rm, units.weight) * 10) / 10 })),
+    }))
     .sort((a, b) => b.points.length - a.points.length || a.name.localeCompare(b.name));
 
   const goal = plan ? await getGoalView(supabase, plan, today) : null;
@@ -102,7 +109,7 @@ async function ProgressContent() {
 
       <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="strength-h">
         <h2 id="strength-h" className="text-lg font-semibold">Strength (estimated 1RM)</h2>
-        <StrengthChart series={strengthSeries} />
+        <StrengthChart series={strengthSeries} unit={units.weight} />
         <p className="text-xs text-muted-foreground">Estimated from your best set each workout (Epley formula; sets over 12 reps aren&apos;t counted).</p>
       </section>
 

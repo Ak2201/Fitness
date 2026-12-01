@@ -1,5 +1,6 @@
 import { z } from "zod";
 import raw from "@/data/exercises.json";
+import { TRACKING_TYPES } from "@/lib/workouts/tracking";
 
 export const PATTERNS = [
   "squat",
@@ -19,6 +20,9 @@ export const PATTERNS = [
   "biceps",
   "triceps",
   "core",
+  // Not used by the program generator's session templates: logged by choice.
+  "carry",
+  "cardio",
 ] as const;
 export type Pattern = (typeof PATTERNS)[number];
 
@@ -38,6 +42,7 @@ export const MUSCLES = [
   "forearms",
   "abs",
   "lower_back",
+  "cardio",
 ] as const;
 export type Muscle = (typeof MUSCLES)[number];
 
@@ -76,6 +81,7 @@ export const exerciseSchema = z.object({
   pattern: z.enum(PATTERNS),
   mechanic: z.enum(["compound", "isolation"]),
   level: z.enum(LEVELS),
+  trackingType: z.enum(TRACKING_TYPES),
   instructions: z.array(z.string().min(10).max(200)).min(2).max(5),
 });
 export type Exercise = z.infer<typeof exerciseSchema>;

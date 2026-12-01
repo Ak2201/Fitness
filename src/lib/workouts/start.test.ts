@@ -73,4 +73,28 @@ describe("workoutExerciseRows", () => {
     });
     expect(rows[0]).toMatchObject({ target_reason: "first_time", target_sets: 3 });
   });
+
+  it("plans in pounds when the user logs in lb, and follows each exercise's tracking type", () => {
+    const lb = (n: number) => Math.round(n * 0.45359237 * 100) / 100;
+    const rows = workoutExerciseRows({
+      planned: [
+        { exercise_slug: "barbell-bench-press", position: 1, sets: 3, rep_min: 6, rep_max: 10, rest_seconds: 150 },
+        { exercise_slug: "plank", position: 2, sets: 3, rep_min: 10, rep_max: 15, rest_seconds: 60 },
+        { exercise_slug: "push-up", position: 3, sets: 3, rep_min: 8, rep_max: 12, rest_seconds: 60 },
+      ],
+      history: new Map([
+        ["barbell-bench-press", [past([[lb(135), 10], [lb(135), 10], [lb(135), 10]])]],
+        ["plank", [{ date: "2026-11-30", isDeload: false, sets: [{ weightKg: 0, reps: 0, rpe: null, targetReps: null, durationSeconds: 40 }] }]],
+      ]),
+      rule,
+      isDeload: false,
+      prefs: new Map(),
+      info,
+      units: { weight: "lb", distance: "mi" },
+    });
+    expect(rows[0].targets[0]).toEqual({ setNumber: 1, weightKg: lb(140), reps: 6 });
+    expect(rows[0].target_note).toMatch(/\+5 lb/);
+    expect(rows[1]).toMatchObject({ target_reason: "add_time", targets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: null, reps: null, durationSeconds: 45 })) });
+    expect(rows[2].targets[0]).toEqual({ setNumber: 1, weightKg: null, reps: 12 });
+  });
 });

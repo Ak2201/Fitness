@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_BESTS } from "@/lib/workouts/records";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 
 const saveSet = vi.fn();
@@ -9,6 +10,7 @@ const deleteSet = vi.fn();
 const finishWorkout = vi.fn();
 const discardWorkout = vi.fn();
 const addExercise = vi.fn();
+const createCustomExercise = vi.fn();
 vi.mock("@/app/(app)/workout/actions", () => ({
   saveSet: (...a: unknown[]) => saveSet(...a),
   deleteSet: (...a: unknown[]) => deleteSet(...a),
@@ -21,7 +23,7 @@ vi.mock("@/app/(app)/workout/actions", () => ({
   setSuperset: vi.fn(),
   setRestTime: vi.fn(),
   updateExerciseNote: vi.fn(),
-  createCustomExercise: vi.fn(),
+  createCustomExercise: (...a: unknown[]) => createCustomExercise(...a),
 }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -36,6 +38,7 @@ const bench: LoggerExercise = {
   slug: "barbell-bench-press",
   name: "Barbell Bench Press",
   equipment: "barbell",
+  trackingType: "weight_reps",
   position: 1,
   targetSets: 3,
   repMin: 6,
@@ -46,13 +49,9 @@ const bench: LoggerExercise = {
   targets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: 10, reps: 9 })),
   reason: "add_reps",
   explanation: "↑ +1 rep: aim for 9, 9, 9 at 10 kg (last time 8, 8, 8).",
-  previous: [
-    { weightKg: 10, reps: 8 },
-    { weightKg: 10, reps: 8 },
-    { weightKg: 10, reps: 8 },
-  ],
+  previous: [1, 2, 3].map(() => ({ weightKg: 10, reps: 8, durationSeconds: null, distanceM: null })),
   lastDate: "2026-11-30",
-  bests: { heaviestKg: 10, bestE1RM: 12.7, bestSetVolume: 80 },
+  bests: { ...EMPTY_BESTS, heaviestKg: 10, bestE1RM: 12.7, bestSetVolume: 80 },
   saved: [],
 };
 const curl: LoggerExercise = {
@@ -107,6 +106,8 @@ describe("WorkoutLogger", () => {
       setNumber: 1,
       weightKg: 10,
       reps: 9,
+      durationSeconds: null,
+      distanceM: null,
       rpe: null,
       setType: "normal",
     });
@@ -233,9 +234,122 @@ describe("WorkoutLogger", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("creates a custom exercise with how it's measured", async () => {
+    createCustomExercise.mockResolvedValue({ ok: true, id: "custom-0a1b2c3d4e" });
+    const user = userEvent.setup();
+    renderLogger([bench]);
+    await user.click(screen.getByRole("button", { name: /Add exercise/ }));
+    await user.type(screen.getByLabelText("Search exercises"), "Sled Push");
+    await user.click(screen.getByRole("button", { name: /Create a custom exercise/ }));
+    await user.selectOptions(screen.getByLabelText(/How it's measured/), "weight_distance");
+    await user.click(screen.getByRole("button", { name: "Create and add" }));
+    await waitFor(() => expect(createCustomExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Sled Push", trackingType: "weight_distance", workoutId: WORKOUT })));
+  });
+
   it("with no exercises, invites you to add some", () => {
     renderLogger([]);
     expect(screen.getByText("No exercises yet")).toBeTruthy();
+  });
+});
+
+describe("WorkoutLogger units and tracking types", () => {
+  const LB = { weight: "lb" as const, distance: "mi" as const };
+  const lbKg = (lb: number) => Math.round(lb * 0.45359237 * 100) / 100;
+
+  it("shows and accepts pounds; sends kg", async () => {
+    const user = userEvent.setup();
+    const pressLb: LoggerExercise = {
+      ...bench,
+      targets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: lbKg(135), reps: 9 })),
+      previous: [1, 2, 3].map(() => ({ weightKg: lbKg(135), reps: 8, durationSeconds: null, distanceM: null })),
+    };
+    renderLogger([pressLb], { units: LB });
+    expect(screen.getAllByText("135 × 8")).toHaveLength(3);
+    const w1 = screen.getByLabelText("Barbell Bench Press set 1 weight in lb") as HTMLInputElement;
+    expect(w1.value).toBe("135");
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+    await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ weightKg: lbKg(135), reps: 9 })));
+    expect(screen.getByText("1,215 lb")).toBeTruthy(); // volume 135 × 9
+    const w2 = screen.getByLabelText("Barbell Bench Press set 2 weight in lb");
+    await user.clear(w2);
+    await user.type(w2, "140");
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 2" }));
+    await waitFor(() => expect(saveSet).toHaveBeenLastCalledWith(expect.objectContaining({ setNumber: 2, weightKg: lbKg(140) })));
+    expect((screen.getByLabelText("Barbell Bench Press set 2 weight in lb") as HTMLInputElement).value).toBe("140");
+  });
+
+  it("plank: a time column only; typed m:ss is sent as seconds", async () => {
+    const user = userEvent.setup();
+    const plank: LoggerExercise = {
+      ...bench,
+      id: "we-p",
+      slug: "plank",
+      name: "Plank",
+      equipment: "bodyweight",
+      trackingType: "duration",
+      targets: [1, 2].map((n) => ({ setNumber: n, weightKg: null, reps: null, durationSeconds: 45 })),
+      targetSets: 2,
+      previous: [{ weightKg: null, reps: null, durationSeconds: 40, distanceM: null }],
+      bests: { ...EMPTY_BESTS, longestSeconds: 40 },
+      explanation: "↑ +5 s",
+      reason: "add_time",
+    };
+    renderLogger([plank]);
+    expect(screen.queryByLabelText("Plank set 1 reps")).toBeNull();
+    expect(screen.queryByLabelText(/Plank set 1 weight/)).toBeNull();
+    expect(screen.getByText("0:40")).toBeTruthy();
+    expect((screen.getByLabelText("Plank set 1 time (minutes:seconds)") as HTMLInputElement).placeholder).toBe("0:45");
+    await user.click(screen.getByRole("button", { name: "Save Plank set 1" }));
+    await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ weightKg: null, reps: null, durationSeconds: 45, distanceM: null })));
+    await waitFor(() => expect(screen.getByLabelText(/Longest time/)).toBeTruthy());
+    await user.type(screen.getByLabelText("Plank set 2 time (minutes:seconds)"), "1:05");
+    await user.click(screen.getByRole("button", { name: "Save Plank set 2" }));
+    await waitFor(() => expect(saveSet).toHaveBeenLastCalledWith(expect.objectContaining({ setNumber: 2, durationSeconds: 65 })));
+  });
+
+  it("run: distance in miles and time; sent as metres and seconds", async () => {
+    const user = userEvent.setup();
+    const run: LoggerExercise = {
+      ...curl,
+      id: "we-r",
+      slug: "treadmill-run",
+      name: "Treadmill Run",
+      equipment: "machine",
+      trackingType: "distance_duration",
+      targetSets: 1,
+      targets: [{ setNumber: 1, weightKg: null, reps: null, distanceM: null, durationSeconds: null }],
+    };
+    renderLogger([run], { units: LB });
+    await user.click(screen.getByRole("button", { name: "Save Treadmill Run set 1" }));
+    expect(screen.getByRole("alert").textContent).toBe("Enter a distance or a time");
+    await user.type(screen.getByLabelText("Treadmill Run set 1 distance in mi"), "3.1");
+    await user.type(screen.getByLabelText("Treadmill Run set 1 time (minutes:seconds)"), "27:30");
+    await user.click(screen.getByRole("button", { name: "Save Treadmill Run set 1" }));
+    await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ distanceM: 4988.97, durationSeconds: 1650, weightKg: null, reps: null })));
+  });
+
+  it("bodyweight: reps only; assisted: assistance and reps", async () => {
+    const user = userEvent.setup();
+    const pushUp: LoggerExercise = { ...curl, id: "we-u", slug: "push-up", name: "Push-Up", equipment: "bodyweight", trackingType: "bodyweight_reps", targets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: null, reps: 12 })) };
+    const assisted: LoggerExercise = {
+      ...curl,
+      id: "we-a",
+      slug: "assisted-pull-up",
+      name: "Assisted Pull-Up",
+      equipment: "machine",
+      position: 2,
+      trackingType: "assisted_bodyweight",
+      targets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: 25, reps: 8 })),
+      previous: [{ weightKg: 30, reps: 8, durationSeconds: null, distanceM: null }],
+    };
+    renderLogger([pushUp, assisted]);
+    expect(screen.queryByLabelText(/Push-Up set 1 weight/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save Push-Up set 1" }));
+    await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ exerciseSlug: "push-up", weightKg: null, reps: 12 })));
+    expect(screen.getByText("−30 × 8")).toBeTruthy();
+    expect((screen.getByLabelText("Assisted Pull-Up set 1 assistance in kg") as HTMLInputElement).value).toBe("25");
+    await user.click(screen.getByRole("button", { name: "Save Assisted Pull-Up set 1" }));
+    await waitFor(() => expect(saveSet).toHaveBeenLastCalledWith(expect.objectContaining({ exerciseSlug: "assisted-pull-up", weightKg: 25, reps: 8 })));
   });
 });
 

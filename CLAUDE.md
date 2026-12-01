@@ -41,6 +41,11 @@ Single user first, but always multi-user safe (auth + RLS).
   set's target from there. Sessions run as a queue over the chosen gym days (`src/lib/training/queue.ts`); the goal
   date is re-projected from food balance, weigh-ins and missed sessions (`src/lib/progress/goalDate.ts`).
   Gym/cardio days live in `training_schedule`; changing them creates a new plan version.
+- Units & tracking types (Phase 9): storage is always kg and metres; `profiles.weight_unit`/`distance_unit` only change
+  display/input (`src/lib/units`: lb snaps to 0.25 lb, no round-trip drift; More → Units). The planner works on the unit's
+  loadable grid (5 lb steps) and returns kg. `exercises.tracking_type` (`src/lib/workouts/tracking.ts`) decides logger
+  columns, "previous", targets, records, volume and charts; `checkSetValues` + a DB trigger enforce per-type values
+  (assisted: weight_kg = assistance, lower is better). Seed changes go to the file named by `SEED_MIGRATION`.
 
 - Charts: Recharts client components using the validated `--viz-series-*` tokens in globals.css; always a legend
   for 2+ series, a tooltip, and a "Show as table" view.

@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/auth/session";
+import { logFailure } from "@/lib/log";
 import { getUserToday } from "@/lib/time/server";
+import { getUnits } from "@/lib/units/queries";
 import { isDeloadWeek, type ProgressionRule } from "@/lib/training/progression";
 import { customSlug, patternForMuscle } from "@/lib/workouts/custom";
 import { getExerciseHistory, getExerciseInfo, getExercisePrefs, getOpenWorkout } from "@/lib/workouts/queries";
@@ -12,6 +14,7 @@ import { parseTargets } from "@/lib/workouts/viewModel";
 import { programWeekNumber } from "@/lib/workouts/week";
 import {
   addExerciseSchema,
+  checkSetValues,
   customExerciseSchema,
   exerciseNoteSchema,
   finishWorkoutSchema,
@@ -35,19 +38,30 @@ function invalid(issues: { path: PropertyKey[]; message: string }[]): ActionResu
 }
 
 function failed(step: string, code: string | undefined): ActionResult {
-  console.error(`[workout] ${step} failed`, code ?? "unknown");
+  logFailure("workout", step, { code });
   return { ok: false, error: "Couldn't save that. Please try again." };
 }
 
-/** Targets for each exercise are decided here on the server from the user's history. */
-async function rowsFor(supabase: Client, planned: readonly PlannedExercise[], rule: ProgressionRule | null, isDeload: boolean, workoutId: string | null) {
+/**
+ * Targets for each exercise are decided here on the server from the user's history, on the loadable
+ * steps of the user's weight unit (stored in kg).
+ */
+async function rowsFor(
+  supabase: Client,
+  userId: string,
+  planned: readonly PlannedExercise[],
+  rule: ProgressionRule | null,
+  isDeload: boolean,
+  workoutId: string | null,
+) {
   const slugs = planned.map((p) => p.exercise_slug);
-  const [{ history }, prefs, info] = await Promise.all([
+  const [{ history }, prefs, info, units] = await Promise.all([
     getExerciseHistory(supabase, slugs, workoutId),
     getExercisePrefs(supabase, slugs),
     getExerciseInfo(supabase, slugs),
+    getUnits(supabase, userId),
   ]);
-  return workoutExerciseRows({ planned, history, rule, isDeload, prefs, info });
+  return workoutExerciseRows({ planned, history, rule, isDeload, prefs, info, units });
 }
 
 async function insertWorkout(supabase: Client, values: { session_id: string | null; name: string; is_deload: boolean }) {
@@ -83,7 +97,7 @@ async function saveRows(supabase: Client, workoutId: string, rows: Awaited<Retur
 export async function startWorkout(formData: FormData): Promise<void> {
   const parsed = startWorkoutSchema.safeParse({ sessionId: formData.get("sessionId") });
   if (!parsed.success) redirect("/workout");
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
 
   const open = await getOpenWorkout(supabase);
   if (open) redirect(`/workout/log/${open.id}`);
@@ -100,7 +114,7 @@ export async function startWorkout(formData: FormData): Promise<void> {
   const isDeload = program ? isDeloadWeek(week, program.deload_every_weeks) : false;
   const rule = (program?.progression as unknown as ProgressionRule | undefined) ?? null;
 
-  const rows = await rowsFor(supabase, planned ?? [], rule, isDeload, null);
+  const rows = await rowsFor(supabase, userId, planned ?? [], rule, isDeload, null);
   const id = await insertWorkout(supabase, { session_id: session.id, name: session.name, is_deload: isDeload });
   await saveRows(supabase, id, rows);
   redirect(`/workout/log/${id}`);
@@ -119,7 +133,7 @@ export async function startEmptyWorkout(): Promise<void> {
 export async function repeatWorkout(formData: FormData): Promise<void> {
   const parsed = idSchema.safeParse({ id: formData.get("id") });
   if (!parsed.success) redirect("/workout");
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const open = await getOpenWorkout(supabase);
   if (open) redirect(`/workout/log/${open.id}`);
 
@@ -145,15 +159,17 @@ export async function repeatWorkout(formData: FormData): Promise<void> {
       sets: Math.max(1, (sets ?? []).filter((s) => s.exercise_slug === slug && s.set_type !== "warmup").length),
     }));
   }
-  const rows = await rowsFor(supabase, planned, null, false, null);
+  const rows = await rowsFor(supabase, userId, planned, null, false, null);
   const id = await insertWorkout(supabase, { session_id: source.session_id, name: source.name, is_deload: false });
   await saveRows(supabase, id, rows);
   redirect(`/workout/log/${id}`);
 }
 
 /**
- * Saves one set immediately (insert, or update if that set number was already saved). The target the
- * set was given is copied from the workout's stored targets on the server, never from the client.
+ * Saves one set immediately (insert, or update if that set number was already saved). Which values are
+ * required follows the exercise's tracking type (checked here, and again by the database). The target
+ * the set was given is copied from the workout's stored targets on the server, never from the client.
+ * Weights arrive in kg and distances in metres whatever units the screen shows.
  */
 export async function saveSet(input: unknown): Promise<ActionResult> {
   const parsed = saveSetSchema.safeParse(input);
@@ -161,14 +177,20 @@ export async function saveSet(input: unknown): Promise<ActionResult> {
   const v = parsed.data;
   const { supabase, userId } = await requireUser();
 
-  const { data: listed } = await supabase
-    .from("workout_exercises")
-    .select("rep_min, rep_max, targets")
-    .eq("workout_log_id", v.workoutId)
-    .eq("exercise_slug", v.exerciseSlug)
-    .maybeSingle();
+  const [{ data: listed }, info] = await Promise.all([
+    supabase
+      .from("workout_exercises")
+      .select("rep_min, rep_max, targets")
+      .eq("workout_log_id", v.workoutId)
+      .eq("exercise_slug", v.exerciseSlug)
+      .maybeSingle(),
+    getExerciseInfo(supabase, [v.exerciseSlug]),
+  ]);
+  const checked = checkSetValues(info(v.exerciseSlug)?.trackingType ?? "weight_reps", v);
+  if (!checked.ok) return { ok: false, error: Object.values(checked.fieldErrors)[0], fieldErrors: checked.fieldErrors };
+  const values = checked.values;
   const target = listed ? parseTargets(listed.targets).find((t) => t.setNumber === v.setNumber) : undefined;
-  const isTargeted = v.setType !== "warmup" && target !== undefined;
+  const t = v.setType !== "warmup" ? target : undefined;
 
   const { data, error } = await supabase
     .from("workout_sets")
@@ -179,14 +201,18 @@ export async function saveSet(input: unknown): Promise<ActionResult> {
         exercise_slug: v.exerciseSlug,
         position: v.position,
         set_number: v.setNumber,
-        weight_kg: v.weightKg,
-        reps: v.reps,
+        weight_kg: values.weightKg,
+        reps: values.reps,
+        duration_seconds: values.durationSeconds,
+        distance_m: values.distanceM,
         rpe: v.rpe,
         set_type: v.setType,
         target_rep_min: listed?.rep_min ?? null,
         target_rep_max: listed?.rep_max ?? null,
-        target_weight_kg: isTargeted ? target.weightKg : null,
-        target_reps: isTargeted ? target.reps : null,
+        target_weight_kg: t?.weightKg ?? null,
+        target_reps: t?.reps ?? null,
+        target_duration_seconds: t?.durationSeconds ?? null,
+        target_distance_m: t?.distanceM ?? null,
       },
       { onConflict: "workout_log_id,exercise_slug,set_number" },
     )
@@ -258,14 +284,14 @@ async function listFor(supabase: Client, workoutId: string) {
 export async function addExercise(input: unknown): Promise<ActionResult> {
   const parsed = addExerciseSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const list = await listFor(supabase, parsed.data.workoutId);
   if (list.some((e) => e.exercise_slug === parsed.data.exerciseSlug)) return { ok: false, error: "That exercise is already in this workout." };
   if (list.length >= 30) return { ok: false, error: "That's the most exercises one workout can hold." };
 
   const info = await getExerciseInfo(supabase, [parsed.data.exerciseSlug]);
   const position = Math.max(0, ...list.map((e) => e.position)) + 1;
-  const [row] = await rowsFor(supabase, [adHocPlanned(parsed.data.exerciseSlug, position, info(parsed.data.exerciseSlug))], null, false, parsed.data.workoutId);
+  const [row] = await rowsFor(supabase, userId, [adHocPlanned(parsed.data.exerciseSlug, position, info(parsed.data.exerciseSlug))], null, false, parsed.data.workoutId);
   const { data, error } = await supabase
     .from("workout_exercises")
     .insert({ ...row, workout_log_id: parsed.data.workoutId, targets: row.targets as never })
@@ -292,7 +318,7 @@ export async function removeExercise(input: unknown): Promise<ActionResult> {
 export async function replaceExercise(input: unknown): Promise<ActionResult> {
   const parsed = replaceExerciseSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const { data: row } = await supabase.from("workout_exercises").select("*").eq("id", parsed.data.id).maybeSingle();
   if (!row) return { ok: false, error: "That exercise is no longer in this workout." };
   const { count } = await supabase
@@ -306,6 +332,7 @@ export async function replaceExercise(input: unknown): Promise<ActionResult> {
 
   const [next] = await rowsFor(
     supabase,
+    userId,
     [{ exercise_slug: parsed.data.exerciseSlug, position: row.position, sets: row.target_sets, rep_min: row.rep_min ?? 8, rep_max: row.rep_max ?? 12, rest_seconds: row.rest_seconds }],
     null,
     false,
@@ -408,6 +435,7 @@ export async function createCustomExercise(input: unknown): Promise<ActionResult
     mechanic: v.mechanic,
     pattern: patternForMuscle(v.primaryMuscle, v.mechanic),
     level: "beginner",
+    tracking_type: v.trackingType,
     instructions: [],
     user_id: userId,
   });

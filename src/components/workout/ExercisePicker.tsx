@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { createCustomExercise } from "@/app/(app)/workout/actions";
 import { Button } from "@/components/ui/button";
 import { EQUIPMENT, MUSCLES } from "@/lib/training/library";
+import { TRACKING_LABELS, TRACKING_TYPES, type TrackingType } from "@/lib/workouts/tracking";
 import { cn } from "@/lib/utils";
 import { Sheet } from "./Sheet";
 
@@ -136,6 +137,7 @@ function CustomExerciseForm({
   const [primaryMuscle, setMuscle] = useState<string>("chest");
   const [equipment, setEquipment] = useState<string>("dumbbell");
   const [mechanic, setMechanic] = useState<"compound" | "isolation">("isolation");
+  const [trackingType, setTrackingType] = useState<TrackingType>("weight_reps");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -143,7 +145,7 @@ function CustomExerciseForm({
     e.preventDefault();
     setError(null);
     start(async () => {
-      const r = await createCustomExercise({ name, primaryMuscle, equipment, mechanic, workoutId });
+      const r = await createCustomExercise({ name, primaryMuscle, equipment, mechanic, trackingType, workoutId });
       if (r.ok && r.id) onDone(r.id);
       else if (!r.ok) setError(r.error);
     });
@@ -172,6 +174,16 @@ function CustomExerciseForm({
           {EQUIPMENT.map((m) => (
             <option key={m} value={m}>
               {label(m)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="grid gap-1.5 text-sm font-medium">
+        How it&apos;s measured
+        <select value={trackingType} onChange={(e) => setTrackingType(e.target.value as TrackingType)} className={select.replace(" capitalize", "")}>
+          {TRACKING_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {TRACKING_LABELS[t].name} ({TRACKING_LABELS[t].example})
             </option>
           ))}
         </select>

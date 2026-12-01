@@ -14,7 +14,8 @@ export interface StrengthSeries {
 }
 
 /** Best estimated 1RM per workout for one exercise (single series: the title names it, no legend). */
-export function StrengthChart({ series }: { series: StrengthSeries[] }) {
+/** `series` values are already in `unit` (the user's weight unit). */
+export function StrengthChart({ series, unit = "kg" }: { series: StrengthSeries[]; unit?: string }) {
   const [slug, setSlug] = useState(series[0]?.slug ?? "");
   const current = series.find((s) => s.slug === slug) ?? series[0];
   if (!current) {
@@ -41,18 +42,18 @@ export function StrengthChart({ series }: { series: StrengthSeries[] }) {
         </select>
       </label>
       <p className="text-sm text-muted-foreground">
-        Best <span className="font-medium text-foreground tabular-nums">{best} kg</span>
+        Best <span className="font-medium text-foreground tabular-nums">{best} {unit}</span>
         {current.points.length > 1 && (
           <>
             {" · "}
             <span className="tabular-nums">
               {change >= 0 ? "+" : "−"}
-              {Math.abs(change)} kg since {shortDate(current.points[0].date)}
+              {Math.abs(change)} {unit} since {shortDate(current.points[0].date)}
             </span>
           </>
         )}
       </p>
-      <div className="h-56 w-full" role="img" aria-label={`Estimated one-rep max for ${current.name}: best ${best} kg over ${current.points.length} workouts.`}>
+      <div className="h-56 w-full" role="img" aria-label={`Estimated one-rep max for ${current.name}: best ${best} ${unit} over ${current.points.length} workouts.`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -12 }}>
             <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
@@ -72,7 +73,7 @@ export function StrengthChart({ series }: { series: StrengthSeries[] }) {
               content={({ active, payload }) => {
                 const p = payload?.[0]?.payload as { date: string; e1rm: number } | undefined;
                 if (!active || !p) return null;
-                return <TooltipBox title={shortDate(p.date)} rows={[{ label: "Estimated 1RM", value: `${p.e1rm} kg` }]} />;
+                return <TooltipBox title={shortDate(p.date)} rows={[{ label: "Estimated 1RM", value: `${p.e1rm} ${unit}` }]} />;
               }}
             />
             <Line dataKey="e1rm" stroke={S1} strokeWidth={2} dot={{ r: 4, fill: S1, stroke: "var(--card)", strokeWidth: 2 }} activeDot={{ r: 6 }} isAnimationActive={false} />
@@ -92,7 +93,9 @@ export function StrengthChart({ series }: { series: StrengthSeries[] }) {
             {[...current.points].reverse().map((p) => (
               <tr key={p.date} className="border-t">
                 <td className="py-1">{shortDate(p.date)}</td>
-                <td className="py-1">{p.e1rm} kg</td>
+                <td className="py-1">
+                  {p.e1rm} {unit}
+                </td>
               </tr>
             ))}
           </tbody>

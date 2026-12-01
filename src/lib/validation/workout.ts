@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EQUIPMENT, EXERCISES_BY_SLUG, MUSCLES } from "@/lib/training/library";
+import { keepFieldsFor, TRACKING_FIELDS, TRACKING_TYPES, type SetValues, type TrackingType } from "@/lib/workouts/tracking";
 
 export const SET_TYPES = ["warmup", "normal", "drop", "failure"] as const;
 
@@ -11,13 +12,20 @@ export const exerciseSlugSchema = z
 
 export const startWorkoutSchema = z.object({ sessionId: z.uuid() });
 
+/**
+ * One set as sent by the logger (and replayed from the offline outbox). Weight is always kg and distance
+ * metres, whatever units the screen shows. Which values are required depends on the exercise's tracking
+ * type, checked on the server with checkSetValues(). Older queued sets (weight + reps only) still parse.
+ */
 export const saveSetSchema = z.object({
   workoutId: z.uuid(),
   exerciseSlug: exerciseSlugSchema,
   position: z.number().int().min(1).max(30),
   setNumber: z.number().int().min(1).max(20),
-  weightKg: z.number({ error: "Enter a weight" }).min(0, "Weight can't be negative").max(1000, "That's over 1000 kg"),
-  reps: z.number({ error: "Enter reps" }).int("Whole reps only").min(0).max(100),
+  weightKg: z.number({ error: "Enter a weight" }).min(0, "Weight can't be negative").max(1000, "That's over 1000 kg").nullable().default(null),
+  reps: z.number({ error: "Enter reps" }).int("Whole reps only").min(0).max(100).nullable().default(null),
+  durationSeconds: z.number({ error: "Enter a time" }).int("Whole seconds only").min(0, "Time can't be negative").max(86400, "That's over 24 hours").nullable().default(null),
+  distanceM: z.number({ error: "Enter a distance" }).min(0, "Distance can't be negative").max(1_000_000, "That's over 1000 km").nullable().default(null),
   rpe: z
     .number()
     .min(5, "RPE is 5–10")
@@ -26,7 +34,28 @@ export const saveSetSchema = z.object({
     .nullable(),
   setType: z.enum(SET_TYPES).default("normal"),
 });
-export type SaveSetInput = z.infer<typeof saveSetSchema>;
+type ParsedSet = z.infer<typeof saveSetSchema>;
+/** What the logger sends. Time and distance are optional because sets queued before they existed lack them. */
+export type SaveSetInput = Omit<ParsedSet, "durationSeconds" | "distanceM"> & Partial<Pick<ParsedSet, "durationSeconds" | "distanceM">>;
+
+export type SetCheck = { ok: true; values: SetValues } | { ok: false; fieldErrors: Record<string, string> };
+
+/**
+ * The values a set must have for its exercise's tracking type. Values the type doesn't use are dropped;
+ * an empty added/assisting weight counts as 0 (plain bodyweight).
+ */
+export function checkSetValues(type: TrackingType, input: Partial<SetValues>): SetCheck {
+  const f = TRACKING_FIELDS[type];
+  const v = keepFieldsFor(type, input);
+  const errors: Record<string, string> = {};
+  if (f.weight === "load" && v.weightKg === null) errors.weightKg = "Enter a weight";
+  if ((f.weight === "added" || f.weight === "assist") && v.weightKg === null) v.weightKg = 0;
+  if (f.reps && v.reps === null) errors.reps = "Enter reps";
+  if (type === "duration" && !v.durationSeconds) errors.durationSeconds = "Enter a time";
+  if (type === "distance_duration" && !v.distanceM && !v.durationSeconds) errors.distanceM = "Enter a distance or a time";
+  if (type === "weight_distance" && !v.distanceM) errors.distanceM = "Enter a distance";
+  return Object.keys(errors).length ? { ok: false, fieldErrors: errors } : { ok: true, values: v };
+}
 
 export const idSchema = z.object({ id: z.uuid() });
 
@@ -47,6 +76,7 @@ export const customExerciseSchema = z.object({
   primaryMuscle: z.enum(MUSCLES, { error: "Choose a muscle" }),
   equipment: z.enum(EQUIPMENT, { error: "Choose equipment" }),
   mechanic: z.enum(["compound", "isolation"]),
+  trackingType: z.enum(TRACKING_TYPES, { error: "Choose how it's measured" }).default("weight_reps"),
   workoutId: z.uuid().optional(),
 });
 export type CustomExerciseInput = z.infer<typeof customExerciseSchema>;

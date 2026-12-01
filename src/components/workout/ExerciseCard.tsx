@@ -116,7 +116,11 @@ function blankRow(setNumber: number): Row {
   };
 }
 
-function initialRows(ex: LoggerExercise, units: Units, queued: readonly QueuedSet[] = []): Row[] {
+/**
+ * Rows to show at first: saved sets, then the planned sets not logged yet. When editing a finished
+ * workout only what was logged is shown (an exercise with nothing logged gets its planned rows).
+ */
+function initialRows(ex: LoggerExercise, units: Units, queued: readonly QueuedSet[] = [], editing = false): Row[] {
   const c = codec(ex.trackingType, units);
   const withTarget = (row: Row): Row => {
     const t = ex.targets.find((x) => x.setNumber === row.setNumber);
@@ -140,7 +144,7 @@ function initialRows(ex: LoggerExercise, units: Units, queued: readonly QueuedSe
     savedId: s.id,
   }));
   const savedNumbers = new Set(rows.map((r) => r.setNumber));
-  for (let n = 1; n <= ex.targetSets; n++) {
+  for (let n = 1; n <= (editing && rows.length > 0 ? 0 : ex.targetSets); n++) {
     if (savedNumbers.has(n)) continue;
     const row = withTarget(blankRow(n));
     const setType = ex.targets.find((x) => x.setNumber === n)?.setType ?? "normal";
@@ -209,10 +213,16 @@ export function ExerciseCard({
   onOpenMenu,
   supersetLabel,
   units = DEFAULT_UNITS,
+  editing = false,
+  registerFlush,
 }: {
   ex: LoggerExercise;
   workoutId: string;
   units?: Units;
+  /** Editing a finished workout: only logged sets are shown and there's no progression hint. */
+  editing?: boolean;
+  /** Lets the screen save every changed row at once (edit mode's Save). The function resolves false if a row couldn't be saved. */
+  registerFlush?: (slug: string, flush: (() => Promise<boolean>) | null) => void;
   /** Called after a set is saved; `next` describes the following set for the rest timer. */
   onSetSaved: (restSeconds: number, next: string | undefined) => void;
   onSetsChange: (slug: string, sets: LoggedSet[]) => void;
@@ -228,6 +238,7 @@ export function ExerciseCard({
       ex,
       units,
       outbox.restored.filter((q) => q.input.workoutId === workoutId && q.input.exerciseSlug === ex.slug),
+      editing,
     ),
   );
   const keyFor = (row: Row) => setKey({ workoutId, exerciseSlug: ex.slug, setNumber: row.setNumber });
@@ -244,11 +255,15 @@ export function ExerciseCard({
       }),
     [rows, type, units],
   );
+  // Report done sets to the screen's totals only when they actually change (a re-render that rebuilds
+  // equal values, e.g. fresh server props, must not start an update loop).
+  const reported = useRef<string | null>(null);
   useEffect(() => {
-    onSetsChange(
-      ex.slug,
-      doneSets.map((d) => d.set),
-    );
+    const sets = doneSets.map((d) => d.set);
+    const signature = JSON.stringify(sets);
+    if (reported.current === signature) return;
+    reported.current = signature;
+    onSetsChange(ex.slug, sets);
   }, [doneSets, ex.slug, onSetsChange]);
 
   // Live personal records: each done set compared with your history and earlier sets today.
@@ -271,12 +286,27 @@ export function ExerciseCard({
     return rows[i].setType === "warmup" ? undefined : ex.previous[idx];
   };
 
-  const save = async (i: number) => {
+  /** " · 10 kg × 9" / " · 0:45" for the rest timer. */
+  const nextHint = (row: Row) => {
+    if (type === "weight_reps") {
+      const w = row.weight || c.weightText(row.targetWeight);
+      return `${w ? ` · ${w} ${units.weight}` : ""}${row.targetReps ? ` × ${row.targetReps}` : ""}`;
+    }
+    const target = { weightKg: row.targetWeight, reps: row.targetReps, durationSeconds: row.targetDuration, distanceM: row.targetDistance };
+    const has = (fields.reps && row.targetReps) || (fields.duration && row.targetDuration) || (fields.distance && row.targetDistance);
+    return has ? ` · ${formatSet(type, target, units)}` : "";
+  };
+
+  /** Saves row i; resolves false if it couldn't be saved (the row shows why). */
+  const save = async (i: number): Promise<boolean> => {
     const row = rows[i];
     const checked = rowValues(row, type, units);
-    if (!checked.ok) return update(i, { error: checked.error });
+    if (!checked.ok) {
+      update(i, { error: checked.error });
+      return false;
+    }
     const v = checked.values;
-    primeBeep(); // a tap is the moment browsers allow sound to be unlocked for the rest-timer beep
+    if (!editing) primeBeep(); // a tap is the moment browsers allow sound to be unlocked for the rest-timer beep
     update(i, { saving: true, error: null });
     const r = await outbox.submit({
       workoutId,
@@ -290,7 +320,10 @@ export function ExerciseCard({
       rpe: row.rpe === "" ? null : Number(row.rpe),
       setType: row.setType,
     });
-    if (r.status === "error") return update(i, { saving: false, error: r.error });
+    if (r.status === "error") {
+      update(i, { saving: false, error: r.error });
+      return false;
+    }
     const savedId = r.status === "queued" ? (x: Row) => (x.savedId && x.savedId !== QUEUED ? x.savedId : QUEUED) : (x: Row) => r.id ?? x.savedId;
     const shown = {
       weight: fields.weight ? c.weightText(v.weightKg) : "",
@@ -308,18 +341,23 @@ export function ExerciseCard({
     );
     const nextRow = rows.slice(i + 1).find((x) => !isDone(x));
     onSetSaved(ex.restSeconds, nextRow ? `Next: set ${labels[rows.indexOf(nextRow)]}${nextHint(nextRow)}` : undefined);
+    return true;
   };
 
-  /** " · 10 kg × 9" / " · 0:45" for the rest timer. */
-  const nextHint = (row: Row) => {
-    if (type === "weight_reps") {
-      const w = row.weight || c.weightText(row.targetWeight);
-      return `${w ? ` · ${w} ${units.weight}` : ""}${row.targetReps ? ` × ${row.targetReps}` : ""}`;
-    }
-    const target = { weightKg: row.targetWeight, reps: row.targetReps, durationSeconds: row.targetDuration, distanceM: row.targetDistance };
-    const has = (fields.reps && row.targetReps) || (fields.duration && row.targetDuration) || (fields.distance && row.targetDistance);
-    return has ? ` · ${formatSet(type, target, units)}` : "";
-  };
+  // Edit mode's Save: every row changed since it was loaded or ticked is saved, one after another.
+  const flushRef = useRef<() => Promise<boolean>>(async () => true);
+  useEffect(() => {
+    flushRef.current = async () => {
+      let ok = true;
+      for (let i = 0; i < rows.length; i++) if (rows[i].dirty && !rows[i].saving && !(await save(i))) ok = false;
+      return ok;
+    };
+  });
+  useEffect(() => {
+    if (!registerFlush) return;
+    registerFlush(ex.slug, () => flushRef.current());
+    return () => registerFlush(ex.slug, null);
+  }, [registerFlush, ex.slug]);
 
   const remove = async (i: number) => {
     const row = rows[i];
@@ -424,7 +462,7 @@ export function ExerciseCard({
             {done.length}/{rows.length}
           </span>
         </p>
-        {ex.explanation && (
+        {ex.explanation && !editing && (
           <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-primary/5 px-2 py-1.5 text-sm">
             <Trend className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> <span>{ex.explanation}</span>
           </p>

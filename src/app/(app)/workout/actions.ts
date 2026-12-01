@@ -266,7 +266,11 @@ export async function removeExercise(input: unknown): Promise<ActionResult> {
   return error ? failed("removeExercise", error.code) : { ok: true };
 }
 
-/** Swaps an exercise for another (only before any set is logged for it); targets are recalculated. */
+/**
+ * Swaps an exercise for another; targets are recalculated. In a live workout only before any set is
+ * logged for it. When editing a finished workout, logged sets move to the new exercise if both are
+ * measured the same way (weight × reps, time, …), so a mislabelled exercise can be corrected.
+ */
 export async function replaceExercise(input: unknown): Promise<ActionResult> {
   const parsed = replaceExerciseSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
@@ -278,9 +282,27 @@ export async function replaceExercise(input: unknown): Promise<ActionResult> {
     .select("id", { count: "exact", head: true })
     .eq("workout_log_id", row.workout_log_id)
     .eq("exercise_slug", row.exercise_slug);
-  if (count) return { ok: false, error: "Remove the logged sets first, or add the new exercise instead." };
+  if (count) {
+    const [{ data: workout }, info] = await Promise.all([
+      supabase.from("workout_logs").select("finished_at").eq("id", row.workout_log_id).maybeSingle(),
+      getExerciseInfo(supabase, [row.exercise_slug, parsed.data.exerciseSlug]),
+    ]);
+    if (!workout?.finished_at) return { ok: false, error: "Remove the logged sets first, or add the new exercise instead." };
+    const typeOf = (slug: string) => info(slug)?.trackingType ?? "weight_reps";
+    if (typeOf(row.exercise_slug) !== typeOf(parsed.data.exerciseSlug)) {
+      return { ok: false, error: "Pick an exercise measured the same way, or remove the logged sets first." };
+    }
+  }
   const list = await listFor(supabase, row.workout_log_id);
   if (list.some((e) => e.exercise_slug === parsed.data.exerciseSlug)) return { ok: false, error: "That exercise is already in this workout." };
+  if (count) {
+    const moved = await supabase
+      .from("workout_sets")
+      .update({ exercise_slug: parsed.data.exerciseSlug })
+      .eq("workout_log_id", row.workout_log_id)
+      .eq("exercise_slug", row.exercise_slug);
+    if (moved.error) return failed("replaceExercise.sets", moved.error.code);
+  }
 
   const [next] = await rowsFor(
     supabase,
@@ -294,6 +316,14 @@ export async function replaceExercise(input: unknown): Promise<ActionResult> {
     .from("workout_exercises")
     .update({ ...next, targets: next.targets as never, notes: null })
     .eq("id", row.id);
+  if (error && count) {
+    // Put the sets back with the exercise they were logged under.
+    await supabase
+      .from("workout_sets")
+      .update({ exercise_slug: row.exercise_slug })
+      .eq("workout_log_id", row.workout_log_id)
+      .eq("exercise_slug", parsed.data.exerciseSlug);
+  }
   return error ? failed("replaceExercise", error.code) : { ok: true };
 }
 

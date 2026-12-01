@@ -80,3 +80,30 @@ export const customExerciseSchema = z.object({
   workoutId: z.uuid().optional(),
 });
 export type CustomExerciseInput = z.infer<typeof customExerciseSchema>;
+
+const isRealDate = (s: string) => {
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+
+/**
+ * Details of a finished workout from the edit screen. Date and start time are the user's local wall
+ * clock; the server works out the instants (and checks nothing is in the future) with planEditedTimes().
+ */
+export const editWorkoutSchema = z.object({
+  workoutId: z.uuid(),
+  name: z.string().trim().min(1, "Give the workout a name").max(40, "Keep the name under 40 characters"),
+  notes: z.string().trim().max(500, "Keep notes under 500 characters").default(""),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date")
+    .refine(isRealDate, "Choose a date")
+    .refine((s) => s >= "2000-01-01", "Choose a date after 2000"),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a start time"),
+  durationMinutes: z
+    .number({ error: "Enter how long it lasted" })
+    .int("Whole minutes only")
+    .min(1, "A workout lasts at least a minute")
+    .max(1440, "A workout can't last more than 24 hours"),
+});
+export type EditWorkoutInput = z.input<typeof editWorkoutSchema>;

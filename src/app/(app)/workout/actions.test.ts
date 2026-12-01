@@ -152,6 +152,36 @@ describe("editing exercises", () => {
     expect(find("workout_exercises", "update")).toBeUndefined();
   });
 
+  describe("replacing in a finished workout (editing)", () => {
+    const row = { id: WE, workout_log_id: WORKOUT, exercise_slug: "barbell-bench-press", position: 1, target_sets: 3, rep_min: 6, rep_max: 10, rest_seconds: 150 };
+    const finished = (op: Op) => {
+      if (op.table === "workout_exercises" && call(op, "maybeSingle")) return { data: row };
+      if (op.table === "workout_exercises" && call(op, "order")) return { data: [{ id: WE, position: 1, exercise_slug: "barbell-bench-press", superset_group: null }] };
+      if (op.table === "workout_sets" && call(op, "select") && !call(op, "in")) return { count: 2 };
+      if (op.table === "workout_logs" && call(op, "maybeSingle")) return { data: { finished_at: "2027-01-20T10:00:00Z" } };
+      return {};
+    };
+
+    it("moves the logged sets to the new exercise when it's measured the same way", async () => {
+      respond = finished;
+      expect(await workout.replaceExercise({ id: WE, exerciseSlug: "dumbbell-bench-press" })).toEqual({ ok: true });
+      const moved = find("workout_sets", "update");
+      expect(call(moved, "update")?.[0]).toEqual({ exercise_slug: "dumbbell-bench-press" });
+      expect(moved?.calls.filter(([m]) => m === "eq").map(([, a]) => a)).toEqual([
+        ["workout_log_id", WORKOUT],
+        ["exercise_slug", "barbell-bench-press"],
+      ]);
+      expect(call(find("workout_exercises", "update"), "update")?.[0]).toMatchObject({ exercise_slug: "dumbbell-bench-press" });
+    });
+
+    it("refuses an exercise measured differently (sets would no longer fit)", async () => {
+      respond = finished;
+      expect(await workout.replaceExercise({ id: WE, exerciseSlug: "plank" })).toMatchObject({ ok: false, error: expect.stringMatching(/measured the same way/) });
+      expect(find("workout_sets", "update")).toBeUndefined();
+      expect(find("workout_exercises", "update")).toBeUndefined();
+    });
+  });
+
   it("removing an exercise also removes its logged sets", async () => {
     respond = (op) => (op.table === "workout_exercises" && call(op, "select") ? { data: { workout_log_id: WORKOUT, exercise_slug: "pull-up" } } : {});
     expect(await workout.removeExercise({ id: WE })).toEqual({ ok: true });

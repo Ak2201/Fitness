@@ -22,11 +22,14 @@ export function ExerciseActions({
   onChanged,
   loggedSets = ex.saved.length,
   onRemoved,
+  allowReplaceLogged = false,
 }: {
   ex: LoggerExercise & { id: string };
   /** Sets logged for this exercise, including ones done on this screen and ones waiting to upload. */
   loggedSets?: number;
   onRemoved?: () => void;
+  /** Editing a finished workout: logged sets move to the replacement (the server checks it's measured the same way). */
+  allowReplaceLogged?: boolean;
   isFirst: boolean;
   isLast: boolean;
   onClose: () => void;
@@ -56,9 +59,9 @@ export function ExerciseActions({
     <Sheet open onClose={onClose} title={ex.name}>
       {view === "menu" && (
         <div className="grid gap-1">
-          <button type="button" className={item} onClick={onReplace} disabled={loggedSets > 0}>
+          <button type="button" className={item} onClick={onReplace} disabled={loggedSets > 0 && !allowReplaceLogged}>
             <Repeat className="size-5" aria-hidden /> Replace exercise
-            {loggedSets > 0 && <span className="ml-auto text-xs font-normal text-muted-foreground">sets logged</span>}
+            {loggedSets > 0 && !allowReplaceLogged && <span className="ml-auto text-xs font-normal text-muted-foreground">sets logged</span>}
           </button>
           <button type="button" className={item} onClick={() => run(() => moveExercise({ id: ex.id, direction: "up" }))} disabled={isFirst || pending}>
             <ArrowUp className="size-5" aria-hidden /> Move up

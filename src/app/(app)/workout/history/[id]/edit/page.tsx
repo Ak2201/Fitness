@@ -1,0 +1,73 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import type { PickerExercise } from "@/components/workout/ExercisePicker";
+import { WorkoutEditor } from "@/components/workout/WorkoutEditor";
+import { requireUser } from "@/lib/auth/session";
+import { getUserTimeZone, getUserToday } from "@/lib/time/server";
+import { EXERCISES } from "@/lib/training/library";
+import { getUnits } from "@/lib/units/queries";
+import { durationMinutesOf, localParts, MAX_DURATION_SECONDS } from "@/lib/workouts/editTimes";
+import { getCustomExercises, getExerciseHistory, getExerciseInfo, getWorkoutWithSets } from "@/lib/workouts/queries";
+import { buildLoggerExercises } from "@/lib/workouts/viewModel";
+
+export const metadata: Metadata = { title: "Edit workout" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default function EditWorkoutPage({ params }: PageProps<"/workout/history/[id]/edit">) {
+  return (
+    <Suspense fallback={<PageSkeleton hero={false} cards={4} />}>
+      <EditContent params={params} />
+    </Suspense>
+  );
+}
+
+async function EditContent({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const { supabase, userId } = await requireUser();
+  const data = await getWorkoutWithSets(supabase, id); // RLS: own workouts only
+  if (!data) notFound();
+  const { workout, sets } = data;
+  if (!workout.finished_at) redirect(`/workout/log/${id}`);
+
+  const [{ data: rows }, custom, units, today, timeZone] = await Promise.all([
+    supabase.from("workout_exercises").select("*").eq("workout_log_id", id).order("position").order("id"),
+    getCustomExercises(supabase),
+    getUnits(supabase, userId),
+    getUserToday(),
+    getUserTimeZone(),
+  ]);
+  const slugs = [...new Set([...(rows ?? []).map((r) => r.exercise_slug), ...sets.map((s) => s.exercise_slug)])];
+  // "Previous" and records compare with workouts before this one, as they did on the day.
+  const [{ history, bests }, info] = await Promise.all([getExerciseHistory(supabase, slugs, id, 4, workout.started_at), getExerciseInfo(supabase, slugs)]);
+  const exercises = buildLoggerExercises({ rows: rows ?? [], saved: sets, history, bests, info });
+
+  const library: PickerExercise[] = [
+    ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
+    ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
+  ];
+
+  const elapsed = Math.round((Date.parse(workout.finished_at) - Date.parse(workout.started_at)) / 1000);
+  const seconds = workout.duration_seconds ?? (elapsed > 0 && elapsed <= MAX_DURATION_SECONDS ? elapsed : 3600);
+  const start = localParts(new Date(workout.started_at), timeZone);
+
+  return (
+    <WorkoutEditor
+      workoutId={id}
+      details={{
+        name: workout.name,
+        notes: workout.notes ?? "",
+        // The stored workout date wins (older rows may differ from the start's local date).
+        date: workout.performed_on,
+        startTime: start.time,
+        durationMinutes: durationMinutesOf(seconds),
+        today,
+      }}
+      exercises={exercises}
+      library={library}
+      units={units}
+    />
+  );
+}

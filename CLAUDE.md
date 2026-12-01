@@ -53,6 +53,12 @@ Single user first, but always multi-user safe (auth + RLS).
   `setType` so warm-ups come pre-set. After a routine workout whose structure changed (exercises, order, set count/types,
   rest, supersets) the summary offers "Update routine"; sets with values take the logged values, empty sets stay automatic.
   Plan sessions show as "My plan" and can be copied into routines. Deleting a folder keeps its routines unless asked.
+- Editing past workouts (Phase 9): /workout/history/[id]/edit (`WorkoutEditor`) reuses ExerciseCard/ExerciseActions with
+  `editing` (only logged sets, no timers/rest/outbox: saves go direct; Save flushes changed rows, then
+  `updateWorkoutDetails`). Times come from `src/lib/workouts/editTimes.ts` in the user's zone (`getUserTimeZone`): date ≤
+  today, nothing in the future, 1 min–24 h. A trigger keeps finished workouts finished. Replacing an exercise in a finished
+  workout moves its sets if the tracking type matches. Records/stats/queue/goal date are computed from rows; actions
+  revalidate /workout, /dashboard, /progress, /activity.
 
 - Charts: Recharts client components using the validated `--viz-series-*` tokens in globals.css; always a legend
   for 2+ series, a tooltip, and a "Show as table" view.

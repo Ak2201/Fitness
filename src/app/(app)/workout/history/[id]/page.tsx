@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, Repeat, Trophy } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, Pencil, Repeat, Trophy } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Confetti } from "@/components/workout/Confetti";
+import { DeleteWorkout } from "@/components/workout/DeleteWorkout";
 import { RoutineUpdatePrompt, SaveAsRoutine } from "@/components/workout/routines/AfterWorkout";
 import { requireUser } from "@/lib/auth/session";
 import { formatVolume } from "@/lib/units";
@@ -61,7 +62,10 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
   const { workout, sets } = data;
   if (!workout.finished_at) redirect(`/workout/log/${id}`);
 
-  const slugs = [...new Set(sets.map((s) => s.exercise_slug))];
+  // Exercises in the workout's order (it can be changed during or after the workout), then any stray sets.
+  const { data: order } = await supabase.from("workout_exercises").select("exercise_slug, position").eq("workout_log_id", id).order("position").order("id");
+  const logged = new Set(sets.map((s) => s.exercise_slug));
+  const slugs = [...new Set([...(order ?? []).map((o) => o.exercise_slug).filter((s) => logged.has(s)), ...sets.map((s) => s.exercise_slug)])];
   const [{ bests }, info, previous, units, library, routineChange] = await Promise.all([
     getExerciseHistory(supabase, slugs, id, 1, workout.started_at),
     getExerciseInfo(supabase, slugs),
@@ -92,9 +96,17 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
       <header className={justFinished ? "animate-slide-up" : undefined}>
         {justFinished && <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">Workout complete. Nice work!</p>}
         <p className="text-sm text-muted-foreground">{fmtDate(workout.performed_on)}</p>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-          {workout.name} {workout.is_deload && <Badge variant="secondary">Deload</Badge>}
-        </h1>
+        <div className="flex items-start justify-between gap-2">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+            {workout.name} {workout.is_deload && <Badge variant="secondary">Deload</Badge>}
+          </h1>
+          <Link
+            href={`/workout/history/${workout.id}/edit`}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted"
+          >
+            <Pencil className="size-4" aria-hidden /> Edit
+          </Link>
+        </div>
       </header>
 
       <dl className="grid grid-cols-3 gap-3">
@@ -198,6 +210,7 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
           <Repeat aria-hidden /> Repeat this workout
         </Button>
       </form>
+      <DeleteWorkout workoutId={workout.id} name={workout.name} />
     </div>
   );
 }

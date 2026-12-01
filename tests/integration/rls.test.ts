@@ -406,4 +406,48 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       await a.from("routine_folders").delete().eq("id", folder.data!.id);
     });
   });
+
+  describe("Editing past workouts (Phase 9)", () => {
+    it("only the owner can edit or delete a finished workout and its sets; it can't be reopened", async () => {
+      const w = await a
+        .from("workout_logs")
+        .insert({ user_id: userA, name: "Legs", performed_on: "2026-12-08", started_at: "2026-12-08T08:00:00Z", finished_at: "2026-12-08T09:00:00Z", duration_seconds: 3600 })
+        .select("id")
+        .single();
+      expect(w.error).toBeNull();
+      const id = w.data!.id;
+      const set = await a
+        .from("workout_sets")
+        .insert({ user_id: userA, workout_log_id: id, exercise_slug: "barbell-back-squat", position: 1, set_number: 1, weight_kg: 100, reps: 5 })
+        .select("id")
+        .single();
+      expect(set.error).toBeNull();
+
+      // B: no edits, no deletes, no added sets.
+      expect((await b.from("workout_logs").update({ name: "Mine" }).eq("id", id).select("id")).data ?? []).toEqual([]);
+      expect((await b.from("workout_sets").update({ reps: 1 }).eq("id", set.data!.id).select("id")).data ?? []).toEqual([]);
+      expect((await b.from("workout_logs").delete().eq("id", id).select("id")).data ?? []).toEqual([]);
+      expect(
+        (await b.from("workout_sets").insert({ user_id: userB, workout_log_id: id, exercise_slug: "barbell-back-squat", position: 1, set_number: 2, weight_kg: 1, reps: 1 })).error,
+      ).not.toBeNull();
+      const after = await admin.from("workout_logs").select("name").eq("id", id).single();
+      expect(after.data?.name).toBe("Legs");
+      expect((await admin.from("workout_sets").select("reps").eq("workout_log_id", id)).data).toEqual([{ reps: 5 }]);
+
+      // A: edit details and sets; can't reopen it.
+      const edited = await a
+        .from("workout_logs")
+        .update({ name: "Legs (edited)", performed_on: "2026-12-07", started_at: "2026-12-07T18:00:00Z", finished_at: "2026-12-07T19:10:00Z", duration_seconds: 4200 })
+        .eq("id", id)
+        .select("id");
+      expect(edited.error).toBeNull();
+      expect(edited.data).toHaveLength(1);
+      expect((await a.from("workout_sets").update({ reps: 6 }).eq("id", set.data!.id)).error).toBeNull();
+      expect((await a.from("workout_logs").update({ finished_at: null }).eq("id", id)).error).not.toBeNull();
+
+      // A: delete it; the sets go with it.
+      expect((await a.from("workout_logs").delete().eq("id", id).not("finished_at", "is", null).select("id")).data).toHaveLength(1);
+      expect((await admin.from("workout_sets").select("id").eq("workout_log_id", id)).data).toEqual([]);
+    });
+  });
 });

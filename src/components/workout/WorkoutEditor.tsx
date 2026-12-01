@@ -1,0 +1,291 @@
+"use client";
+
+import { ChevronLeft, Dumbbell, Plus } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useMemo, useRef, useState, useTransition } from "react";
+import { addExercise, replaceExercise } from "@/app/(app)/workout/actions";
+import { updateWorkoutDetails } from "@/app/(app)/workout/history/actions";
+import { Button } from "@/components/ui/button";
+import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
+import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
+import { cn } from "@/lib/utils";
+import { DeleteWorkout } from "./DeleteWorkout";
+import { ExerciseActions } from "./ExerciseActions";
+import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
+import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
+
+/** The finished workout's details as the user sees them (local date and time, whole minutes). */
+export interface EditDetails {
+  name: string;
+  notes: string;
+  date: string;
+  startTime: string;
+  durationMinutes: number;
+  /** The user's local today: the latest date that can be chosen. */
+  today: string;
+}
+
+interface EditorProps {
+  workoutId: string;
+  details: EditDetails;
+  exercises: LoggerExercise[];
+  library?: readonly PickerExercise[];
+  units?: Units;
+}
+
+const noRest = () => {};
+const INPUT = "h-11 w-full rounded-lg border border-input bg-background px-3 text-base";
+
+/**
+ * Edit mode for a finished workout. It reuses the live logger's exercise cards and menus, but there's
+ * no clock, rest timer or offline queue: sets and exercise changes save straight to the server, and
+ * Save stores changed rows plus the title, notes, date, start time and duration, then shows the summary.
+ */
+export function WorkoutEditor({ workoutId, details, exercises, library = [], units = DEFAULT_UNITS }: EditorProps) {
+  const router = useRouter();
+  const [name, setName] = useState(details.name);
+  const [notes, setNotes] = useState(details.notes);
+  const [date, setDate] = useState(details.date);
+  const [startTime, setStartTime] = useState(details.startTime);
+  const [hours, setHours] = useState(String(Math.floor(details.durationMinutes / 60)));
+  const [minutes, setMinutes] = useState(String(details.durationMinutes % 60));
+  const [logged, setLogged] = useState<Record<string, LoggedSet[]>>({});
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; id: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [pending, start] = useTransition();
+
+  const flushers = useRef(new Map<string, () => Promise<boolean>>());
+  const registerFlush = useCallback((slug: string, fn: (() => Promise<boolean>) | null) => {
+    if (fn) flushers.current.set(slug, fn);
+    else flushers.current.delete(slug);
+  }, []);
+  const onSetsChange = useCallback((slug: string, sets: LoggedSet[]) => setLogged((l) => ({ ...l, [slug]: sets })), []);
+  const stats = liveStats(Object.values(logged).flat());
+
+  const h = Number(hours || 0);
+  const m = Number(minutes || 0);
+  const durationMinutes = Number.isFinite(h) && Number.isFinite(m) ? Math.round(h * 60 + m) : NaN;
+
+  const groups = useMemo(() => {
+    const letters = new Map<number, string>();
+    for (const e of exercises) if (e.supersetGroup !== null && !letters.has(e.supersetGroup)) letters.set(e.supersetGroup, String.fromCharCode(65 + letters.size));
+    return letters;
+  }, [exercises]);
+  const inWorkout = useMemo(() => new Set(exercises.map((e) => e.slug)), [exercises]);
+  const menuEx = exercises.find((e) => e.id === menuFor && e.id !== null) as (LoggerExercise & { id: string }) | undefined;
+  const menuIndex = menuEx ? exercises.indexOf(menuEx) : -1;
+
+  const pick = (slug: string) => {
+    const p = picker;
+    setPicker(null);
+    if (!p) return;
+    start(async () => {
+      setError(null);
+      const r = p.mode === "add" ? await addExercise({ workoutId, exerciseSlug: slug }) : await replaceExercise({ id: p.id, exerciseSlug: slug });
+      if (!r.ok) setError(r.error);
+      router.refresh();
+    });
+  };
+
+  const save = () =>
+    start(async () => {
+      setError(null);
+      setFieldErrors({});
+      try {
+        let rowsOk = true;
+        for (const flush of [...flushers.current.values()]) if (!(await flush())) rowsOk = false;
+        if (!rowsOk) {
+          setError("Some sets couldn't be saved. Fix the rows marked in red, then tap Save again.");
+          return;
+        }
+        const r = await updateWorkoutDetails({ workoutId, name, notes, date, startTime, durationMinutes });
+        if (!r.ok) {
+          setError(r.error);
+          setFieldErrors(r.fieldErrors ?? {});
+          return;
+        }
+      } catch {
+        setError("No connection. Your changes are still here; save when you have signal.");
+        return;
+      }
+      // The action revalidated the summary (and everything derived from workouts), so it renders fresh.
+      router.push(`/workout/history/${workoutId}`);
+    });
+
+  const fieldError = (k: string) =>
+    fieldErrors[k] ? (
+      <span id={`${k}-error`} className="text-sm font-normal text-destructive">
+        {fieldErrors[k]}
+      </span>
+    ) : null;
+
+  return (
+    <div className="grid gap-4 pb-24">
+      <header className="sticky top-0 z-20 -mx-4 border-b bg-background/95 px-4 pt-2 pb-3 backdrop-blur">
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href={`/workout/history/${workoutId}`}
+            className="-ml-2 flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft className="size-4" aria-hidden /> Summary
+          </Link>
+          <Button size="sm" className="h-9 px-4 font-semibold" onClick={save} disabled={pending}>
+            {pending ? "Saving…" : "Save"}
+          </Button>
+        </div>
+        <h1 className="mt-1 text-xl font-semibold tracking-tight">Edit workout</h1>
+        <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+          <div>
+            <dt className="text-xs text-muted-foreground">Duration</dt>
+            <dd className="font-semibold tabular-nums">{Number.isFinite(durationMinutes) && durationMinutes > 0 ? formatElapsed(durationMinutes * 60) : "–"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Volume</dt>
+            <dd className="font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Sets</dt>
+            <dd className="font-semibold tabular-nums">{stats.setsDone}</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section aria-label="Workout details" className="grid gap-3 rounded-2xl border bg-card p-4">
+        <label className="grid gap-1.5 text-sm font-medium">
+          Title
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={INPUT} aria-invalid={Boolean(fieldErrors.name)} />
+          {fieldError("name")}
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="grid gap-1.5 text-sm font-medium">
+            Date
+            <input type="date" value={date} max={details.today} onChange={(e) => setDate(e.target.value)} required className={INPUT} aria-invalid={Boolean(fieldErrors.date)} />
+            {fieldError("date")}
+          </label>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Start time
+            <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required className={INPUT} aria-invalid={Boolean(fieldErrors.startTime)} />
+            {fieldError("startTime")}
+          </label>
+        </div>
+        <fieldset className="grid gap-1.5">
+          <legend className="mb-1.5 text-sm font-medium">Duration</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={24}
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+                aria-label="Duration hours"
+                className={cn(INPUT, "text-center tabular-nums")}
+                aria-invalid={Boolean(fieldErrors.durationMinutes)}
+              />
+              h
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={59}
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+                aria-label="Duration minutes"
+                className={cn(INPUT, "text-center tabular-nums")}
+                aria-invalid={Boolean(fieldErrors.durationMinutes)}
+              />
+              min
+            </label>
+          </div>
+          {fieldError("durationMinutes")}
+        </fieldset>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Notes <span className="font-normal text-muted-foreground">(optional)</span>
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            maxLength={500}
+            rows={2}
+            className="rounded-lg border border-input bg-background px-3 py-2 text-base font-normal"
+            placeholder="How did it feel?"
+          />
+          {fieldError("notes")}
+        </label>
+      </section>
+
+      {exercises.length === 0 && (
+        <div className="grid place-items-center gap-2 rounded-2xl border border-dashed p-8 text-center">
+          <Dumbbell className="size-8 text-muted-foreground" aria-hidden />
+          <p className="font-medium">No exercises</p>
+          <p className="text-sm text-muted-foreground">Add the exercises you did and tick each set.</p>
+        </div>
+      )}
+
+      {exercises.map((ex) => (
+        <ExerciseCard
+          key={`${ex.id ?? "x"}-${ex.slug}`}
+          ex={ex}
+          workoutId={workoutId}
+          units={units}
+          editing
+          registerFlush={registerFlush}
+          onSetSaved={noRest}
+          onSetsChange={onSetsChange}
+          onOpenMenu={ex.id ? () => setMenuFor(ex.id) : undefined}
+          supersetLabel={ex.supersetGroup !== null ? `Superset ${groups.get(ex.supersetGroup)}` : null}
+        />
+      ))}
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <Button variant="outline" className="h-12 border-primary/40 text-primary" onClick={() => setPicker({ mode: "add" })} disabled={pending}>
+        <Plus aria-hidden /> Add exercise
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">
+        Ticked sets and exercise changes save straight away. Save stores any other changed sets and the details above. Records and stats update
+        from what you save.
+      </p>
+
+      <DeleteWorkout workoutId={workoutId} name={details.name} />
+
+      {menuEx && (
+        <ExerciseActions
+          ex={menuEx}
+          isFirst={menuIndex === 0}
+          isLast={menuIndex === exercises.length - 1}
+          onClose={() => setMenuFor(null)}
+          onReplace={() => {
+            setMenuFor(null);
+            setPicker({ mode: "replace", id: menuEx.id });
+          }}
+          loggedSets={Math.max(menuEx.saved.length, logged[menuEx.slug]?.length ?? 0)}
+          allowReplaceLogged
+          onChanged={() => router.refresh()}
+        />
+      )}
+
+      <ExercisePicker
+        open={picker !== null}
+        onClose={() => {
+          setPicker(null);
+          router.refresh();
+        }}
+        title={picker?.mode === "replace" ? "Replace exercise" : "Add exercise"}
+        exercises={library}
+        exclude={inWorkout}
+        onPick={pick}
+        workoutId={picker?.mode === "add" ? workoutId : undefined}
+      />
+    </div>
+  );
+}

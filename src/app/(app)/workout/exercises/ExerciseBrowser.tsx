@@ -1,6 +1,7 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -81,6 +82,9 @@ export function ExerciseBrowser() {
                 {e.secondaryMuscles.length > 0 && (
                   <p className="mt-2 capitalize text-muted-foreground">Also works: {e.secondaryMuscles.map(label).join(", ")}</p>
                 )}
+                <Link href={`/workout/exercises/${e.slug}`} className="mt-3 flex w-fit items-center gap-1 font-medium text-primary hover:underline">
+                  Your progress and history <ChevronRight className="size-4" aria-hidden />
+                </Link>
               </div>
             </details>
           </li>

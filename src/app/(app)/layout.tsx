@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppShell } from "@/components/app-shell/AppShell";
+import { HealthAutoSync } from "@/components/health/HealthAutoSync";
 import { KeepOffline } from "@/components/pwa/KeepOffline";
 import { TimeZoneCookie } from "@/components/TimeZoneCookie";
 import { ActiveWorkoutBar } from "@/components/workout/ActiveWorkoutBar";
@@ -12,6 +13,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <TimeZoneCookie />
       <Suspense>
         <KeepOffline />
+        <HealthAutoSync />
       </Suspense>
       {children}
       <Suspense>

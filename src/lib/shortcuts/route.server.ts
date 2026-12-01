@@ -7,7 +7,13 @@ import type { Database } from "@/types/database";
 import { hashToken, localToday, tokenFromHeader } from "./tokens";
 
 const MAX_BODY = 10_000;
-export type ShortcutContext = { db: SupabaseClient<Database>; tokenHash: string; today: () => Promise<string> };
+export type ShortcutContext = {
+  db: SupabaseClient<Database>;
+  tokenHash: string;
+  today: () => Promise<string>;
+  /** The time zone saved with the token (from the phone that created it), if any. */
+  timeZone: () => Promise<string | undefined>;
+};
 
 /** A short sentence the Shortcut can show ("Show Result"); never logged on the server. */
 export const reply = (status: number, message: string) => NextResponse.json({ ok: status < 300, message }, { status });
@@ -56,13 +62,17 @@ export async function handleShortcut<S extends z.ZodType>(
   const { url, key } = supabaseEnv();
   const db = createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const tokenHash = hashToken(token);
-  const today = async () => {
-    const { data, error } = await db.rpc("shortcut_context", { p_token_hash: tokenHash });
-    if (error) throw error;
-    return localToday((data as { timezone?: string | null } | null)?.timezone ?? null);
-  };
+  let context: Promise<string | null> | undefined;
+  const zone = () =>
+    (context ??= (async () => {
+      const { data, error } = await db.rpc("shortcut_context", { p_token_hash: tokenHash });
+      if (error) throw error;
+      return (data as { timezone?: string | null } | null)?.timezone ?? null;
+    })());
+  const today = async () => localToday(await zone());
+  const timeZone = async () => (await zone()) ?? undefined;
   try {
-    return await handler(parsed.data, { db, tokenHash, today });
+    return await handler(parsed.data, { db, tokenHash, today, timeZone });
   } catch (e) {
     return fromDbError(e as { code?: string }) ?? reply(500, "Something went wrong.");
   }

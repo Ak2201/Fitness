@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_x");
   rpc.mockReset().mockImplementation(async (fn: string) => {
     if (fn === "shortcut_context") return { data: { timezone: "Asia/Kolkata" }, error: null };
-    if (fn === "shortcut_health_day") return { data: { energy: true, weighIn: true }, error: null };
+    if (fn === "shortcut_health_sync") return { data: { energy: true, weighIn: true, workoutsAdded: 1 }, error: null };
     return { data: null, error: null };
   });
 });
@@ -87,11 +87,41 @@ describe("POST /api/shortcuts/health", () => {
   it("syncs the day's active energy and weight", async () => {
     const r = await json(await call(health.POST, { activeKcal: "512.66", weightKg: 79.2, date: "2026-12-01" }));
     expect(r).toMatchObject({ status: 200, message: "Synced 2026-12-01: 513 kcal active, 79.2 kg." });
-    expect(rpc).toHaveBeenCalledWith("shortcut_health_day", { p_token_hash: hash, p_date: "2026-12-01", p_active_kcal: 512.7, p_weight_kg: 79.2 });
+    expect(rpc).toHaveBeenCalledWith("shortcut_health_sync", {
+      p_token_hash: hash,
+      p_date: "2026-12-01",
+      p_active_kcal: 512.7,
+      p_weight_kg: 79.2,
+      p_steps: null,
+      p_workouts: [],
+    });
   });
 
   it("an empty weight from Health just syncs energy", async () => {
     await call(health.POST, { activeKcal: 300, weightKg: "", date: "2026-12-01" });
-    expect(rpc).toHaveBeenCalledWith("shortcut_health_day", expect.objectContaining({ p_active_kcal: 300, p_weight_kg: null }));
+    expect(rpc).toHaveBeenCalledWith("shortcut_health_sync", expect.objectContaining({ p_active_kcal: 300, p_weight_kg: null }));
+  });
+
+  it("sends steps and Apple Watch workouts, dated in the token's time zone", async () => {
+    const r = await json(
+      await call(health.POST, {
+        activeKcal: 640,
+        steps: "9812",
+        workouts: [{ type: "Badminton", start: "2026-12-01T18:00:00+05:30", minutes: "62 min", kcal: "455" }],
+        date: "2026-12-01",
+      }),
+    );
+    expect(r).toMatchObject({ status: 200, message: "Synced 2026-12-01: 640 kcal active, 9,812 steps, 1 new workout." });
+    const args = rpc.mock.calls.find((c) => c[0] === "shortcut_health_sync")![1] as { p_steps: number; p_workouts: Record<string, unknown>[] };
+    expect(args.p_steps).toBe(9812);
+    expect(args.p_workouts).toEqual([
+      expect.objectContaining({ type: "badminton", name: "Badminton", performedOn: "2026-12-01", durationMin: 62, calories: 455, startedAt: "2026-12-01T12:30:00.000Z" }),
+    ]);
+  });
+
+  it("rejects a body with nothing to sync, and too many workouts", async () => {
+    expect((await call(health.POST, { steps: 100 })).status).toBe(400);
+    const many = Array.from({ length: 31 }, () => ({ type: "Walking", start: "2026-12-01T08:00:00Z", minutes: 10 }));
+    expect((await call(health.POST, { workouts: many })).status).toBe(400);
   });
 });

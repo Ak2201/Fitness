@@ -65,6 +65,37 @@ describe("shortcut functions", () => {
     expect((await db.query<{ weight_kg: string }>("select weight_kg from public.body_metrics")).rows[0].weight_kg).toBe("80.10");
   });
 
+  it("Health sync (v2): steps with energy, Watch workouts added once, export duplicates skipped, kcal estimated when missing", async () => {
+    type R = { energy: boolean; weighIn: boolean; workoutsAdded: number };
+    const sync = async (kcal: number | null, steps: number | null, workouts: unknown[]) =>
+      (
+        await as(null, (tx) =>
+          tx.query<{ r: R }>("select public.shortcut_health_sync($1, $2::date, $3, null, $4, $5::jsonb) as r", [HASH_A, today, kcal, steps, JSON.stringify(workouts)]),
+        )
+      ).rows[0].r;
+    const run = { externalId: "ah-00000000000000a1", performedOn: today, startedAt: `${today}T06:00:00Z`, type: "running", name: "Running", durationMin: 30, calories: 300, met: 9.8 };
+    const walk = { ...run, externalId: "ah-00000000000000a2", startedAt: `${today}T12:00:00Z`, type: "walking", name: "Walking", calories: null, met: 3.5 };
+    expect(await sync(610, 8000, [run, walk])).toEqual({ energy: true, weighIn: false, workoutsAdded: 2 });
+    expect(await sync(650, null, [run])).toEqual({ energy: true, weighIn: false, workoutsAdded: 0 });
+    const e = await db.query<{ active_kcal: string; steps: number }>("select active_kcal, steps from public.daily_energy where user_id = $1", [A]);
+    expect(e.rows).toEqual([{ active_kcal: "650.0", steps: 8000 }]); // a run without steps keeps the last count
+    const acts = await db.query<{ type: string; calories: string; calories_estimated: boolean }>(
+      "select type, calories, calories_estimated from public.activity_logs where user_id = $1 order by started_at",
+      [A],
+    );
+    // walk: (3.5 − 1) × 80.1 kg × 0.5 h ≈ 100
+    expect(acts.rows).toEqual([
+      { type: "running", calories: "300.0", calories_estimated: false },
+      { type: "walking", calories: "100.0", calories_estimated: true },
+    ]);
+    // The same run arriving from the full Health export (different id) isn't added twice, and vice versa.
+    const dup = { ...run, externalId: "ah-00000000000000b1", startedAt: `${today}T06:00:30Z` };
+    expect((await sync(null, null, [dup])).workoutsAdded).toBe(0);
+    expect((await as(B, (tx) => tx.query("select 1 from public.activity_logs"))).rows).toHaveLength(0);
+    await expectError(A, "select public.shortcut_health_sync($1, $2::date, 1, null, null, '[]'::jsonb)", [HASH_A, today], /permission denied/);
+    await expectError(null, "select public.shortcut_health_sync($1, $2::date, null, null, null, $3::jsonb)", [HASH_A, today, JSON.stringify([{ ...run, externalId: "ah-00000000000000c1", startedAt: `${today}T20:00:00Z`, durationMin: 5000 }])], /check constraint/);
+  });
+
   it("refuses unknown tokens, dates out of range, and bad values", async () => {
     await expectError(null, "select public.shortcut_log_weight($1, $2::date, 80)", [hash("nope"), today], /invalid token/);
     await expectError(null, "select public.shortcut_log_weight('not-a-hash', $1::date, 80)", [today], /invalid token/);

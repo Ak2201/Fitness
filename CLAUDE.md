@@ -114,6 +114,11 @@ Single user first, but always multi-user safe (auth + RLS).
   Routes /api/shortcuts/{weight,food,health} (`handleShortcut` in route.server.ts) validate with zod, then call
   token-scoped SECURITY DEFINER functions (`shortcut_*`, rate limit 120/h in `private.token_user`), because a
   Shortcut has no session and the app never uses the service-role key. Keep calorie maths in TypeScript.
+- Apple Watch / Health auto-sync: the "FitPlan Sync" Shortcut posts active energy, steps, weight and today's workouts to
+  /api/shortcuts/health → `shortcut_health_sync()` (workouts normalised in `src/lib/activity/shortcutSync.ts`, deduped by
+  external id and by same type ±1 min against export imports). The app starts the Shortcut via `shortcuts://run-shortcut`
+  on open (`HealthAutoSync`, rules in `src/lib/health/autoSync.ts`: opt-in per device, iOS home-screen app only, ≥3 h apart,
+  never during a live/edited workout) and from "Sync now" on Activity. Logout uploads queued sets first (`uploadBeforeLeaving`).
 - Body progress: measurements (`src/lib/progress/measurements.ts`), photos in the private `progress-photos` bucket
   under `<user id>/` (re-encoded in the browser to strip metadata; shown via 10-minute signed URLs; storage
   policies tested in PGlite and the integration suite). Weekly check-in numbers, wins and watch-outs are decided in

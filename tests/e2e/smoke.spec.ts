@@ -242,6 +242,20 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   expect(bad.status()).toBe(401);
   const { data: w } = await admin!.from("body_metrics").select("weight_kg").eq("user_id", userId).eq("weight_kg", 77.8);
   expect(w).toHaveLength(1);
+  // Apple Watch / Health sync: energy, steps and a Watch workout, sent twice (no duplicates), shown on Activity
+  const start = new Date(Date.now() - 2 * 3600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const sync = { activeKcal: 612, steps: "9812", workouts: [{ type: "Badminton", start, minutes: "45 min", kcal: 380 }] };
+  for (let i = 0; i < 2; i++) {
+    const hs = await page.request.post("/api/shortcuts/health", { headers: { Authorization: `Bearer ${key}` }, data: sync });
+    expect(hs.status()).toBe(200);
+    expect((await hs.json()).message).toContain(i === 0 ? "1 new workout" : "0 new workouts");
+  }
+  await page.goto("/activity");
+  const card = page.locator("section[aria-labelledby='health-sync']");
+  await expect(card.getByText("9,812")).toBeVisible();
+  await expect(card.getByText(/Last synced/)).toBeVisible();
+  await expect(page.locator("li", { hasText: "Badminton" })).toHaveCount(1);
+  await page.goto("/more/shortcuts");
   // Revoking the key stops it immediately
   await page.reload();
   await page.getByRole("button", { name: "Revoke iPhone" }).click();

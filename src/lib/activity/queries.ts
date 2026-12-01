@@ -52,3 +52,17 @@ export async function getLatestWeightKg(supabase: Client): Promise<number | null
   const { data } = await supabase.from("body_metrics").select("weight_kg").order("measured_on", { ascending: false }).limit(1).maybeSingle();
   return data ? Number(data.weight_kg) : null;
 }
+
+/** For the Apple Watch & Health sync card: when data last arrived, and today's numbers. */
+export async function getHealthSyncStatus(supabase: Client, today: string) {
+  const [latest, todayRow, workouts] = await Promise.all([
+    supabase.from("daily_energy").select("updated_at").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("daily_energy").select("active_kcal, steps").eq("logged_on", today).maybeSingle(),
+    supabase.from("activity_logs").select("id", { count: "exact", head: true }).eq("performed_on", today).eq("source", "apple_health_import"),
+  ]);
+  return {
+    lastSyncedAt: latest.data?.updated_at ?? null,
+    today: todayRow.data ? { activeKcal: Number(todayRow.data.active_kcal), steps: todayRow.data.steps } : null,
+    workoutsToday: workouts.count ?? 0,
+  };
+}

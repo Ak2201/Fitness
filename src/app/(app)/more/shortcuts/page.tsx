@@ -19,7 +19,7 @@ export default function ShortcutsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">iPhone Shortcuts</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Log your weight or a quick meal with Siri, and sync Apple Health every night, without opening the app.
+          Log your weight or a quick meal with Siri, and sync your Apple Watch and Health data automatically.
         </p>
       </div>
       <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>

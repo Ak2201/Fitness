@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SaveSetInput } from "@/lib/validation/workout";
-import { enqueue, flushQueue, MAX_ATTEMPTS, removeKey, setKey, type QueuedSet } from "./outbox";
+import { enqueue, flushQueue, MAX_ATTEMPTS, removeKey, setKey, uploadBeforeLeaving, type QueuedSet } from "./outbox";
 
 const input = (setNumber: number, reps = 8, workoutId = "w1"): SaveSetInput => ({
   workoutId,
@@ -89,5 +89,28 @@ describe("flushQueue", () => {
     const send = vi.fn();
     expect((await flushQueue([], send)).remaining).toEqual([]);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("uploadBeforeLeaving", () => {
+  const item = (n: number): QueuedSet => enqueue([], { ...input(n) }, n)[0];
+  it("returns nothing when every set uploads", async () => {
+    const send = vi.fn(async () => ({ ok: true as const, id: "x" }));
+    expect(await uploadBeforeLeaving([item(1), item(2)], send)).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+  it("keeps sets the server rejected", async () => {
+    const send = vi.fn(async (i: SaveSetInput) => (i.setNumber === 1 ? { ok: false as const, error: "no" } : { ok: true as const }));
+    const left = await uploadBeforeLeaving([item(1), item(2)], send);
+    expect(left.map((q) => q.input.setNumber)).toEqual([1]);
+  });
+  it("stops at the first network error and keeps the rest", async () => {
+    const send = vi.fn(async (i: SaveSetInput) => {
+      if (i.setNumber === 2) throw new Error("offline");
+      return { ok: true as const };
+    });
+    const left = await uploadBeforeLeaving([item(1), item(2), item(3)], send);
+    expect(left.map((q) => q.input.setNumber)).toEqual([2, 3]);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });

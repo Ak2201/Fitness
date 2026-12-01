@@ -91,14 +91,14 @@ export type Database = {
                   ]
                 },"daily_energy": {
                   Row: {
-                    "active_kcal": number,"logged_on": string,"source": string,"updated_at": string,"user_id": string
+                    "active_kcal": number,"logged_on": string,"source": string,"steps": number | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active_kcal": number,"logged_on": string,"source"?: string,"updated_at"?: string,"user_id"?: string
+                    "active_kcal": number,"logged_on": string,"source"?: string,"steps"?: number | null,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "active_kcal"?: number,"logged_on"?: string,"source"?: string,"updated_at"?: string,"user_id"?: string
+                    "active_kcal"?: number,"logged_on"?: string,"source"?: string,"steps"?: number | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -556,6 +556,9 @@ isOneToOne: false
                            },
 "shortcut_health_day":
 { Args: { "p_active_kcal": number,"p_date": string,"p_token_hash": string,"p_weight_kg": number }; Returns: Json
+                           },
+"shortcut_health_sync":
+{ Args: { "p_active_kcal": number,"p_date": string,"p_steps": number,"p_token_hash": string,"p_weight_kg": number,"p_workouts": Json }; Returns: Json
                            },
 "shortcut_log_weight":
 { Args: { "p_date": string,"p_token_hash": string,"p_weight_kg": number }; Returns: undefined

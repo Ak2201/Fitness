@@ -62,3 +62,26 @@ export async function flushQueue(queue: readonly QueuedSet[], send: (input: Save
   }
   return result;
 }
+
+/**
+ * Last upload attempt before logging out: tries every queued set once (failures don't count as an attempt),
+ * and returns what is still on the phone. Sets the server rejected are kept too, so the user is warned
+ * about them instead of losing them silently.
+ */
+export async function uploadBeforeLeaving(
+  queue: readonly QueuedSet[],
+  send: (input: SaveSetInput) => Promise<SendResult>,
+): Promise<QueuedSet[]> {
+  const left: QueuedSet[] = [];
+  for (let i = 0; i < queue.length; i++) {
+    let r: SendResult;
+    try {
+      r = await send(queue[i].input);
+    } catch {
+      left.push(...queue.slice(i));
+      break;
+    }
+    if (!r.ok) left.push(queue[i]);
+  }
+  return left;
+}

@@ -34,8 +34,8 @@ const ShowReply = () => (
       </li>
     </>
   );
-const Guide = ({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) => (
-    <details className="group rounded-xl border bg-card">
+const Guide = ({ id, title, intro, children }: { id?: string; title: string; intro: string; children: React.ReactNode }) => (
+    <details id={id} className="group scroll-mt-20 rounded-xl border bg-card">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium">
         <span className="flex-1">
           {title}
@@ -96,32 +96,70 @@ export function ShortcutGuides({ baseUrl }: { baseUrl: string }) {
         </li>
       </Guide>
 
-      <Guide title="Sync Apple Health every night" intro="Active energy and weight go to the app automatically at 23:30.">
+      <Guide
+        id="health-sync"
+        title="Sync Apple Watch & Health automatically"
+        intro="Active energy, steps, weight and today's Watch workouts. Runs when you open the app, from Sync now, and at set times."
+      >
         <li>
-          In Shortcuts, open the <b>Automation</b> tab → <b>+</b> → <b>Time of Day</b>: <Code>23:30</Code>, Daily. Choose <b>Run Immediately</b>, then <b>New Blank
-          Automation</b>.
+          Make a new shortcut and name it exactly <Code>FitPlan Sync</Code> (or change the name under Activity → Shortcut name).
         </li>
         <li>
-          Add <b>Find Health Samples</b>: Type <b>Active Energy</b>, filter Start Date <b>is today</b>.
+          Add <b>Find Health Samples</b>: Type <b>Active Energy</b>, Start Date <b>is today</b>. Then <b>Calculate Statistics</b>: <b>Sum</b>.
         </li>
         <li>
-          Add <b>Calculate Statistics</b>: <b>Sum</b> of Health Samples.
+          Add <b>Find Health Samples</b>: Type <b>Steps</b>, Start Date <b>is today</b>. Then <b>Calculate Statistics</b>: <b>Sum</b>.
         </li>
         <li>
-          Add another <b>Find Health Samples</b>: Type <b>Weight</b>, Start Date <b>is today</b>, Sort by Start Date, <b>Latest First</b>, Limit <b>1</b>.
+          Add <b>Find Health Samples</b>: Type <b>Weight</b>, Start Date <b>is today</b>, Sort by Start Date, <b>Latest First</b>, Limit <b>1</b>.
+        </li>
+        <li>
+          Add <b>Find Health Samples</b>: Type <b>Workouts</b>, Start Date <b>is today</b>. (Some iOS versions call this action <b>Find Workouts</b>.)
+        </li>
+        <li>
+          Add <b>Repeat with Each</b> over those workouts. Inside the repeat, add:
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>
+              <b>Format Date</b>: Repeat Item → <b>Start Date</b>, Date Format <b>ISO 8601</b>, Include Time on.
+            </li>
+            <li>
+              <b>Get Time Between Dates</b>: from Repeat Item&apos;s <b>Start Date</b> to its <b>End Date</b>, in <b>Minutes</b>.
+            </li>
+            <li>
+              <b>Dictionary</b> with: Text <Code>type</Code> = Repeat Item → <b>Type</b>; Text <Code>start</Code> = Formatted Date; Number <Code>minutes</Code> = Time Between
+              Dates; optional Number <Code>kcal</Code> = Repeat Item&apos;s energy (if your iOS lists it; otherwise the app estimates it).
+            </li>
+            <li>
+              <b>Add to Variable</b>: name it <Code>Workouts</Code>.
+            </li>
+          </ul>
         </li>
         <Request
           baseUrl={baseUrl}
           path="/api/shortcuts/health"
           fields={[
-            ["Number", "activeKcal", "Statistics Result"],
-            ["Number", "weightKg", "Health Samples (tap it and choose Value)"],
+            ["Number", "activeKcal", "the first Statistics Result"],
+            ["Number", "steps", "the second Statistics Result"],
+            ["Number", "weightKg", "the Weight Health Samples (tap it and choose Value)"],
+            ["Array", "workouts", "the Workouts variable"],
           ]}
         />
+        <li>
+          Add <b>Get Dictionary Value</b> (<Code>message</Code>) and <b>Show Notification</b> with it, so you see &quot;Synced … 9,812 steps, 1 new workout.&quot;
+        </li>
         <li>Run it once by hand (tap ▶) and allow Health access when asked.</li>
+        <li>
+          <b>When you open the app:</b> in the app go to <b>Activity</b> and turn on <b>Sync when I open the app</b>. The app hands over to Shortcuts for a second (at most
+          every 3 hours); tap <b>◀ FitPlan</b> at the top left to come back. <b>Sync now</b> on the same card does it any time.
+        </li>
+        <li>
+          <b>Without opening the app:</b> Shortcuts → <b>Automation</b> tab → <b>+</b> → <b>Time of Day</b> (for example 07:00, then again 21:30), Daily, <b>Run
+          Immediately</b> → add <b>Run Shortcut</b>: <Code>FitPlan Sync</Code>.
+        </li>
         <li className="text-muted-foreground">
-          Weight is sent in the unit the Health app uses, so set Health to kg. Days with no weigh-in just sync energy. Missed nights can be filled in with the full export
-          under Activity &amp; Apple Health.
+          Your Watch saves to Health on your iPhone, so this picks up everything it recorded. Running it often is fine: the day&apos;s totals are replaced and each workout is
+          added once, also if you import the full Health export later. Imported workouts never add calories on top of Apple&apos;s active energy. Set Health&apos;s weight unit to
+          kg.
         </li>
       </Guide>
 

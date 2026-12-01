@@ -28,11 +28,27 @@ describe("shortcutFoodSchema", () => {
 
 describe("shortcutHealthSchema", () => {
   it("takes the day's active energy and/or weight from Health", () => {
-    expect(shortcutHealthSchema.parse({ activeKcal: "512.6" })).toEqual({ activeKcal: 512.6, weightKg: null });
-    expect(shortcutHealthSchema.parse({ weightKg: 79.2, date: "2026-11-30" })).toEqual({ activeKcal: null, weightKg: 79.2, date: "2026-11-30" });
+    expect(shortcutHealthSchema.parse({ activeKcal: "512.6" })).toEqual({ activeKcal: 512.6, weightKg: null, steps: null, workouts: [] });
+    expect(shortcutHealthSchema.parse({ weightKg: 79.2, date: "2026-11-30" })).toEqual({ activeKcal: null, weightKg: 79.2, steps: null, workouts: [], date: "2026-11-30" });
     // Health returns an empty value when there's no sample: treat as "nothing"
     expect(shortcutHealthSchema.parse({ activeKcal: 400, weightKg: "" }).weightKg).toBe(null);
     expect(shortcutHealthSchema.safeParse({}).success).toBe(false);
     expect(shortcutHealthSchema.safeParse({ activeKcal: 20000 }).success).toBe(false);
+  });
+
+  it("takes steps and Watch workouts as Shortcuts sends them", () => {
+    const v = shortcutHealthSchema.parse({
+      activeKcal: 600,
+      steps: "10 432".replace(" ", ""),
+      workouts: [{ type: "Running", start: "2026-12-01T07:00:00+05:30", minutes: "31,5 min", kcal: "" }],
+    });
+    expect(v.steps).toBe(10432);
+    expect(v.workouts).toEqual([{ type: "Running", start: "2026-12-01T07:00:00+05:30", minutes: 31.5, kcal: null }]);
+    // No workouts today: Shortcuts sends an empty value
+    expect(shortcutHealthSchema.parse({ activeKcal: 1, workouts: "" }).workouts).toEqual([]);
+    // Workouts alone are enough
+    expect(shortcutHealthSchema.safeParse({ workouts: [{ type: "Walking", start: "2026-12-01T08:00:00Z", minutes: 20 }] }).success).toBe(true);
+    expect(shortcutHealthSchema.safeParse({ activeKcal: 1, steps: 2.5 }).success).toBe(false);
+    expect(shortcutHealthSchema.safeParse({ workouts: [{ type: "Walking", start: "2026-12-01T08:00:00Z", minutes: 0 }] }).success).toBe(false);
   });
 });

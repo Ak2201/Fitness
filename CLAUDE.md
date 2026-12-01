@@ -59,6 +59,15 @@ Single user first, but always multi-user safe (auth + RLS).
   today, nothing in the future, 1 min–24 h. A trigger keeps finished workouts finished. Replacing an exercise in a finished
   workout moves its sets if the tracking type matches. Records/stats/queue/goal date are computed from rows; actions
   revalidate /workout, /dashboard, /progress, /activity.
+- Workout stats (Phase 9): numbers in `src/lib/workouts/stats.ts` (muscle split: working sets, primary 1, secondary ½,
+  cardio excluded; weekly series; `monthlyReport` judges records against all earlier history), fetched by
+  `statsQueries.ts` (paged past 1,000 rows, filtered via `workout_logs!inner`). Pages /workout/stats and
+  /workout/stats/report. Exercise page tabs use `exerciseDetail.ts` (records incl. best workout volume and rep records =
+  heaviest weight for ≥ N reps, 1–12). Warm-ups: `warmup.ts` + `addWarmupSets` (server recomputes; only before any set of
+  that exercise is logged; shifts stored targets so working sets keep theirs). Reorder: `ReorderSheet`/`DragList`
+  (pointer drag + arrow buttons/keys) → `reorderExercises`. `Sheet` ignores closes made by its own effect cleanup
+  (React dev re-runs effects), so a sheet mounted already open stays open. Client modules export no constants used by
+  server code (put shared constants in src/lib).
 
 - Charts: Recharts client components using the validated `--viz-series-*` tokens in globals.css; always a legend
   for 2+ series, a tooltip, and a "Show as table" view.

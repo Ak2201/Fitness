@@ -1,7 +1,7 @@
 import type { PastSession } from "@/lib/training/overload";
 import { paceSecondsPerKm } from "@/lib/units";
 import { estimate1RM } from "./e1rm";
-import { setVolumeKg, type SetValues, type TrackingType } from "./tracking";
+import { countsVolume, setVolumeKg, type SetValues, type TrackingType } from "./tracking";
 
 /** What a chart value measures, so it can be shown in the user's units. */
 export type MetricKind = "weight" | "reps" | "duration" | "distance" | "pace";
@@ -9,6 +9,7 @@ export type MetricKey =
   | "e1rm"
   | "heaviestKg"
   | "volumeKg"
+  | "bestSetVolumeKg"
   | "mostReps"
   | "totalReps"
   | "leastAssistKg"
@@ -30,6 +31,7 @@ export const METRICS: Record<MetricKey, MetricInfo> = {
   e1rm: { key: "e1rm", label: "Est. 1RM", long: "Estimated one-rep max", kind: "weight" },
   heaviestKg: { key: "heaviestKg", label: "Heaviest", long: "Heaviest weight", kind: "weight" },
   volumeKg: { key: "volumeKg", label: "Volume", long: "Session volume", kind: "weight" },
+  bestSetVolumeKg: { key: "bestSetVolumeKg", label: "Best set", long: "Best set volume", kind: "weight" },
   mostReps: { key: "mostReps", label: "Most reps", long: "Most reps in a set", kind: "reps" },
   totalReps: { key: "totalReps", label: "Total reps", long: "Total reps", kind: "reps" },
   leastAssistKg: { key: "leastAssistKg", label: "Assistance", long: "Least assistance", kind: "weight", lowerIsBetter: true },
@@ -41,9 +43,9 @@ export const METRICS: Record<MetricKey, MetricInfo> = {
 
 /** Which charts make sense for each tracking type (first = shown first). */
 export const CHART_METRICS: Record<TrackingType, MetricKey[]> = {
-  weight_reps: ["e1rm", "heaviestKg", "volumeKg"],
+  weight_reps: ["heaviestKg", "e1rm", "bestSetVolumeKg", "volumeKg", "totalReps"],
   bodyweight_reps: ["mostReps", "totalReps"],
-  weighted_bodyweight: ["heaviestKg", "mostReps", "volumeKg"],
+  weighted_bodyweight: ["heaviestKg", "mostReps", "bestSetVolumeKg", "volumeKg", "totalReps"],
   assisted_bodyweight: ["leastAssistKg", "mostReps"],
   duration: ["longestSeconds", "totalSeconds"],
   distance_duration: ["distanceM", "totalSeconds", "paceSecPerKm"],
@@ -77,6 +79,7 @@ export function exercisePoints(sessionsNewestFirst: readonly PastSession[], type
       e1rm: maxOf(e1rms),
       heaviestKg: weights.length ? Math.max(0, ...weights) : null,
       volumeKg: Math.round(sum(sets.map((x) => setVolumeKg(type, x)))),
+      bestSetVolumeKg: countsVolume(type) ? maxOf(sets.map((x) => setVolumeKg(type, x)).filter((v) => v > 0)) : null,
       mostReps: maxOf(reps),
       totalReps: reps.length ? sum(reps) : null,
       leastAssistKg: type === "assisted_bodyweight" ? minOf(sets.filter((x) => x.reps > 0).map((x) => x.weightKg)) : null,

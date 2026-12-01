@@ -335,3 +335,91 @@ describe("saveWeighIn", () => {
     expect(ops).toHaveLength(0);
   });
 });
+
+describe("reorderExercises", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const list = [
+    { id: A, position: 1, exercise_slug: "a", superset_group: null },
+    { id: B, position: 2, exercise_slug: "b", superset_group: null },
+    { id: C, position: 3, exercise_slug: "c", superset_group: null },
+  ];
+
+  it("renumbers positions 1..n in the new order, writing only rows that moved", async () => {
+    respond = (op) => (op.table === "workout_exercises" && call(op, "select") ? { data: list } : {});
+    expect(await workout.reorderExercises({ workoutId: WORKOUT, ids: [C, A, B] })).toEqual({ ok: true });
+    const updates = ops.filter((o) => o.table === "workout_exercises" && call(o, "update")).map((o) => [call(o, "update")?.[0], call(o, "eq")?.[1]]);
+    expect(updates).toEqual([
+      [{ position: 1 }, C],
+      [{ position: 2 }, A],
+      [{ position: 3 }, B],
+    ]);
+  });
+
+  it("refuses an order that doesn't match the workout's exercises", async () => {
+    respond = (op) => (op.table === "workout_exercises" && call(op, "select") ? { data: list } : {});
+    const r = await workout.reorderExercises({ workoutId: WORKOUT, ids: [A, B] });
+    expect(r.ok).toBe(false);
+    expect(ops.some((o) => call(o, "update"))).toBe(false);
+    expect((await workout.reorderExercises({ workoutId: WORKOUT, ids: ["nope"] })).ok).toBe(false);
+  });
+});
+
+describe("addWarmupSets", () => {
+  const ROW = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const base = (over: { finished?: string | null; count?: number; slug?: string; targetSets?: number } = {}) => (op: Op) => {
+    if (op.table === "workout_exercises" && call(op, "select"))
+      return {
+        data: {
+          id: ROW,
+          workout_log_id: WORKOUT,
+          exercise_slug: over.slug ?? "barbell-back-squat",
+          target_sets: over.targetSets ?? 3,
+          targets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: 100, reps: 5 })),
+        },
+      };
+    if (op.table === "workout_logs") return { data: { finished_at: over.finished ?? null } };
+    if (op.table === "workout_sets") return { count: over.count ?? 0 };
+    return {};
+  };
+
+  it("works out warm-ups on the server and moves the planned sets down", async () => {
+    respond = base();
+    const r = await workout.addWarmupSets({ id: ROW, workingKg: 100 });
+    expect(r).toEqual({
+      ok: true,
+      sets: [
+        { weightKg: 20, reps: 10 },
+        { weightKg: 40, reps: 8 },
+        { weightKg: 60, reps: 5 },
+        { weightKg: 80, reps: 3 },
+      ],
+    });
+    const update = call(find("workout_exercises", "update"), "update")?.[0] as { target_sets: number; targets: { setNumber: number; setType?: string }[] };
+    expect(update.target_sets).toBe(7);
+    expect(update.targets.map((t) => [t.setNumber, t.setType ?? "normal"])).toEqual([
+      [1, "warmup"],
+      [2, "warmup"],
+      [3, "warmup"],
+      [4, "warmup"],
+      [5, "normal"],
+      [6, "normal"],
+      [7, "normal"],
+    ]);
+  });
+
+  it("refuses once a set is logged, after the workout ended, for non-weight exercises, and for bad input", async () => {
+    respond = base({ count: 1 });
+    expect((await workout.addWarmupSets({ id: ROW, workingKg: 100 })).ok).toBe(false);
+    respond = base({ finished: "2026-12-01T10:00:00Z" });
+    expect((await workout.addWarmupSets({ id: ROW, workingKg: 100 })).ok).toBe(false);
+    respond = base({ slug: "plank" });
+    expect((await workout.addWarmupSets({ id: ROW, workingKg: 100 })).ok).toBe(false);
+    respond = base({ targetSets: 18 });
+    expect((await workout.addWarmupSets({ id: ROW, workingKg: 100 })).ok).toBe(false);
+    respond = base();
+    expect((await workout.addWarmupSets({ id: ROW, workingKg: -5 })).ok).toBe(false);
+    expect(ops.some((o) => o.table === "workout_exercises" && call(o, "update"))).toBe(false);
+  });
+});

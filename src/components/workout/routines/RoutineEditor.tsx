@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Link2, Link2Off, Plus, Repeat, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Link2, Link2Off, Plus, Repeat, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { saveRoutine } from "@/app/(app)/workout/routines/actions";
@@ -13,6 +13,7 @@ import { normalizeSupersets, type RoutineExercise } from "@/lib/workouts/routine
 import { distanceColumn, TRACKING_FIELDS, weightColumn, type TrackingType } from "@/lib/workouts/tracking";
 import { cn } from "@/lib/utils";
 import { ExercisePicker, type PickerExercise } from "../ExercisePicker";
+import { ReorderSheet } from "../ReorderSheet";
 
 const REST_CHOICES = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 const TYPE_OPTIONS: { value: SetType; label: string }[] = [
@@ -77,6 +78,7 @@ export function RoutineEditor({
   );
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
   const [pending, start] = useTransition();
 
   const groups = normalizeSupersets(exercises.map((e) => e.supersetGroup));
@@ -174,6 +176,12 @@ export function RoutineEditor({
       <p className="text-xs text-muted-foreground">
         Leave weight and reps empty to get targets from your progress when you start (last time plus a little more). Type reps as 8, or a range like 8-12.
       </p>
+
+      {exercises.length > 1 && (
+        <Button variant="ghost" size="sm" className="h-9 w-fit justify-self-end" onClick={() => setReordering(true)}>
+          <GripVertical aria-hidden /> Reorder
+        </Button>
+      )}
 
       {exercises.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Add the exercises for this routine.</p>}
 
@@ -325,6 +333,16 @@ export function RoutineEditor({
           {pending ? "Saving…" : "Save routine"}
         </Button>
       </div>
+
+      <ReorderSheet
+        open={reordering}
+        items={exercises.map((e, i) => ({ key: e.key, label: nameOf(e.slug), detail: groups[i] !== null ? `Superset ${letters.get(groups[i]!)}` : undefined }))}
+        onClose={() => setReordering(false)}
+        onSave={(keys) => {
+          setExercises((list) => keys.map((k) => list.find((e) => e.key === k)!).filter(Boolean));
+          setReordering(false);
+        }}
+      />
 
       <ExercisePicker
         open={picker !== null}

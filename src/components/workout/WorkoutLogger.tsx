@@ -4,7 +4,7 @@ import { ChevronLeft, CircleAlert, CloudOff, Dumbbell, Plus } from "lucide-react
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { addExercise, discardWorkout, finishWorkout, replaceExercise } from "@/app/(app)/workout/actions";
+import { addExercise, discardWorkout, finishWorkout, reorderExercises, replaceExercise } from "@/app/(app)/workout/actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DISCLAIMER } from "@/lib/config";
@@ -14,6 +14,7 @@ import { ExerciseActions } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
 import { OutboxProvider, useOutbox } from "./Outbox";
+import { ReorderSheet } from "./ReorderSheet";
 import { RestTimer, type RestState } from "./RestTimer";
 import { Sheet } from "./Sheet";
 
@@ -102,6 +103,8 @@ function LoggerBody({
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; id: string } | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  const [reorderError, setReorderError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +177,21 @@ function LoggerBody({
         setError(r.error);
         setConfirmingDiscard(false);
       }
+    });
+
+  const saveOrder = (ids: string[]) =>
+    start(async () => {
+      setReorderError(null);
+      let r: Awaited<ReturnType<typeof reorderExercises>>;
+      try {
+        r = await reorderExercises({ workoutId, ids });
+      } catch {
+        setReorderError("Reordering needs a connection. Try again when you have signal.");
+        return;
+      }
+      if (!r.ok) return setReorderError(r.error);
+      setReordering(false);
+      router.refresh();
     });
 
   const menuEx = exercises.find((e) => e.id === menuFor && e.id !== null) as (LoggerExercise & { id: string }) | undefined;
@@ -348,8 +366,22 @@ function LoggerBody({
           loggedSets={menuEx.saved.length + (logged[menuEx.slug]?.length ?? 0)}
           onRemoved={() => void outbox.discardWhere((q) => q.input.workoutId === workoutId && q.input.exerciseSlug === menuEx.slug)}
           onChanged={() => router.refresh()}
+          onReorder={() => {
+            setMenuFor(null);
+            setReorderError(null);
+            setReordering(true);
+          }}
         />
       )}
+
+      <ReorderSheet
+        open={reordering}
+        items={exercises.filter((e) => e.id !== null).map((e) => ({ key: e.id!, label: e.name, detail: e.supersetGroup !== null ? `Superset ${groups.get(e.supersetGroup)}` : undefined }))}
+        onClose={() => setReordering(false)}
+        onSave={saveOrder}
+        pending={pending}
+        error={reorderError}
+      />
 
       <ExercisePicker
         open={picker !== null}

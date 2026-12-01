@@ -11,6 +11,8 @@ const finishWorkout = vi.fn();
 const discardWorkout = vi.fn();
 const addExercise = vi.fn();
 const createCustomExercise = vi.fn();
+const addWarmupSets = vi.fn();
+const reorderExercises = vi.fn();
 vi.mock("@/app/(app)/workout/actions", () => ({
   saveSet: (...a: unknown[]) => saveSet(...a),
   deleteSet: (...a: unknown[]) => deleteSet(...a),
@@ -24,6 +26,8 @@ vi.mock("@/app/(app)/workout/actions", () => ({
   setRestTime: vi.fn(),
   updateExerciseNote: vi.fn(),
   createCustomExercise: (...a: unknown[]) => createCustomExercise(...a),
+  addWarmupSets: (...a: unknown[]) => addWarmupSets(...a),
+  reorderExercises: (...a: unknown[]) => reorderExercises(...a),
 }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -146,6 +150,39 @@ describe("WorkoutLogger", () => {
     await user.click(screen.getByRole("button", { name: "Save Dumbbell Curl set 1" }));
     expect(screen.getByRole("alert").textContent).toBe("Enter a weight");
     expect(saveSet).not.toHaveBeenCalled();
+  });
+
+  it("adds warm-up sets in front of the working sets, which keep their set targets", async () => {
+    const user = userEvent.setup();
+    const heavy: LoggerExercise = { ...bench, targets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: 100, reps: 5 })) };
+    addWarmupSets.mockResolvedValue({ ok: true, sets: [{ weightKg: 20, reps: 10 }, { weightKg: 60, reps: 5 }] });
+    saveSet.mockResolvedValue({ ok: true, id: "s1" });
+    renderLogger([heavy]);
+    await user.click(screen.getByRole("button", { name: "Add warm-up sets for Barbell Bench Press" }));
+    const dialog = screen.getByRole("dialog", { name: "Warm-up sets" });
+    expect(within(dialog).getByText("20 kg × 10")).toBeTruthy(); // preview from the same rules the server uses
+    await user.click(within(dialog).getByRole("button", { name: "Add warm-up sets" }));
+    expect(addWarmupSets).toHaveBeenCalledWith({ id: "we-1", workingKg: 100 });
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /Barbell Bench Press set W: Warm-up/ })).toHaveLength(2));
+    expect((screen.getAllByLabelText("Barbell Bench Press set W weight in kg")[0] as HTMLInputElement).value).toBe("20");
+    // The first working set is now set number 3 on the server.
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+    await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ setNumber: 3, setType: "normal", weightKg: 100 })));
+    // Once sets exist, warm-ups can't be inserted any more.
+    expect(screen.queryByRole("button", { name: "Add warm-up sets for Barbell Bench Press" })).toBeNull();
+  });
+
+  it("reorders exercises from the menu with the drag list's arrow buttons", async () => {
+    const user = userEvent.setup();
+    reorderExercises.mockResolvedValue({ ok: true });
+    renderLogger([bench, curl]);
+    await user.click(screen.getByRole("button", { name: "Barbell Bench Press options" }));
+    await user.click(screen.getByRole("button", { name: /Reorder exercises/ }));
+    const dialog = screen.getByRole("dialog", { name: "Reorder exercises" });
+    await user.click(within(dialog).getByRole("button", { name: "Move Dumbbell Curl up" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save order" }));
+    await waitFor(() => expect(reorderExercises).toHaveBeenCalledWith({ workoutId: WORKOUT, ids: ["we-2", "we-1"] }));
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("changes a set to a warm-up from the set menu", async () => {

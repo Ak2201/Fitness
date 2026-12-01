@@ -22,9 +22,14 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  // Closes done by the effect's cleanup (unmounting, a hidden page, or React re-running effects in
+  // development) must not report back as the user closing the sheet: the "close" event fires later,
+  // after the sheet may have been opened again.
+  const silentCloses = useRef(0);
 
   useEffect(() => {
     const d = ref.current;
+    const silent = silentCloses;
     if (!d) return;
     if (open && !d.open) {
       if (typeof d.showModal === "function") d.showModal();
@@ -37,8 +42,10 @@ export function Sheet({
     // the previous page around, hidden). A modal dialog left open there would block the new page.
     return () => {
       if (!d.open) return;
-      if (typeof d.close === "function") d.close();
-      else d.removeAttribute("open");
+      if (typeof d.close === "function") {
+        silent.current++;
+        d.close();
+      } else d.removeAttribute("open");
     };
   }, [open]);
 
@@ -47,7 +54,13 @@ export function Sheet({
       ref={ref}
       className="sheet"
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        if (silentCloses.current > 0) {
+          silentCloses.current--;
+          return;
+        }
+        onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

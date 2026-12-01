@@ -68,6 +68,10 @@ export const addExerciseSchema = z.object({ workoutId: z.uuid(), exerciseSlug: e
 export const replaceExerciseSchema = z.object({ id: z.uuid(), exerciseSlug: exerciseSlugSchema });
 export const moveExerciseSchema = z.object({ id: z.uuid(), direction: z.enum(["up", "down"]) });
 export const supersetSchema = z.object({ id: z.uuid(), join: z.boolean() });
+/** The workout's exercise ids (workout_exercises rows) in their new order. */
+export const reorderExercisesSchema = z.object({ workoutId: z.uuid(), ids: z.array(z.uuid()).min(1).max(40) });
+/** Warm-ups for one exercise (workout_exercises row), worked out on the server from the working weight. */
+export const warmupSchema = z.object({ id: z.uuid(), workingKg: z.number().positive("Enter a working weight first").max(1000, "That's over 1000 kg") });
 export const exerciseNoteSchema = z.object({ id: z.uuid(), notes: z.string().trim().max(300, "Keep notes under 300 characters") });
 export const restSchema = z.object({ id: z.uuid(), restSeconds: z.number().int().min(0).max(600), remember: z.boolean() });
 
@@ -107,3 +111,8 @@ export const editWorkoutSchema = z.object({
     .max(1440, "A workout can't last more than 24 hours"),
 });
 export type EditWorkoutInput = z.input<typeof editWorkoutSchema>;
+
+/** Statistics page range (days); anything else falls back to 30. */
+export const statsRangeSchema = z.enum(["7", "30", "90"]).catch("30");
+/** Monthly report month, "2026-11". */
+export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);

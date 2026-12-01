@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BookOpen, CalendarDays, ChevronRight, Flame, Plus, TriangleAlert } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, ChevronRight, Flame, Plus, TriangleAlert } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { CardioPlanCard } from "@/components/training/CardioPlanCard";
 import { GenerateScheduleForm } from "@/components/training/GenerateScheduleForm";
@@ -30,9 +30,14 @@ export default function WorkoutPage() {
     <div className="grid gap-5">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Workout</h1>
-        <Link href="/workout/exercises" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-9")}>
-          <BookOpen aria-hidden /> Exercises
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/workout/stats" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-9")}>
+            <BarChart3 aria-hidden /> Statistics
+          </Link>
+          <Link href="/workout/exercises" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-9")}>
+            <BookOpen aria-hidden /> Exercises
+          </Link>
+        </div>
       </div>
       <Suspense fallback={<PageSkeleton hero={false} cards={4} />}>
         <WorkoutContent />
@@ -45,9 +50,15 @@ async function WorkoutContent() {
   const { supabase, userId } = await requireUser();
   const [plan, today] = await Promise.all([getLatestPlan(supabase, userId), getUserToday()]);
   if (!plan) {
-    const open = await getOpenWorkout(supabase);
+    const [open, recent] = await Promise.all([getOpenWorkout(supabase), getRecentWorkouts(supabase, 60)]);
+    const streak = weekStreak(today, recent.map((w) => w.performed_on));
     return (
       <>
+        {streak > 0 && (
+          <p className="flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400">
+            <Flame className="size-4" aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
+          </p>
+        )}
         <Link href="/onboarding" className="flex items-center justify-between rounded-xl border bg-card px-4 py-4 font-medium">
           Set up your plan to get a workout schedule <ChevronRight className="size-4" aria-hidden />
         </Link>

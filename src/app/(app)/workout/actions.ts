@@ -11,7 +11,10 @@ import { insertWorkout, rowsFor, saveRows } from "@/lib/workouts/begin.server";
 import { getExerciseInfo, getOpenWorkout } from "@/lib/workouts/queries";
 import { adHocPlanned, type PlannedExercise } from "@/lib/workouts/start";
 import { parseTargets } from "@/lib/workouts/viewModel";
+import { isSameSet } from "@/lib/workouts/reorder";
+import { prependWarmups, warmupSets, type WarmupSet } from "@/lib/workouts/warmup";
 import { programWeekNumber } from "@/lib/workouts/week";
+import { getUnits } from "@/lib/units/queries";
 import {
   addExerciseSchema,
   checkSetValues,
@@ -20,11 +23,13 @@ import {
   finishWorkoutSchema,
   idSchema,
   moveExerciseSchema,
+  reorderExercisesSchema,
   replaceExerciseSchema,
   restSchema,
   saveSetSchema,
   startWorkoutSchema,
   supersetSchema,
+  warmupSchema,
 } from "@/lib/validation/workout";
 import type { Database } from "@/types/database";
 
@@ -345,6 +350,55 @@ export async function moveExercise(input: unknown): Promise<ActionResult> {
   );
   const err = results.find((r) => r?.error)?.error;
   return err ? failed("moveExercise", err.code) : { ok: true };
+}
+
+/** Puts the workout's exercises in the given order (drag to reorder); the ids must be exactly the workout's exercises. */
+export async function reorderExercises(input: unknown): Promise<ActionResult> {
+  const parsed = reorderExercisesSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { supabase } = await requireUser();
+  const list = await listFor(supabase, parsed.data.workoutId);
+  if (!isSameSet(list.map((e) => e.id), parsed.data.ids)) return { ok: false, error: "The exercise list changed. Please try again." };
+  const position = new Map(list.map((e) => [e.id, e.position]));
+  const results = await Promise.all(
+    parsed.data.ids.map((id, k) => (position.get(id) === k + 1 ? null : supabase.from("workout_exercises").update({ position: k + 1 }).eq("id", id))),
+  );
+  const err = results.find((r) => r?.error)?.error;
+  return err ? failed("reorderExercises", err.code) : { ok: true };
+}
+
+export type WarmupResult = { ok: true; sets: WarmupSet[] } | { ok: false; error: string };
+
+/**
+ * Adds warm-up sets in front of an exercise in a live workout, worked out here from the working weight
+ * (bar, 40%, 60%, 80%, rounded to loadable weights in the user's unit). Only before any set of that
+ * exercise is logged, so set numbers can move without touching saved sets; planned targets move with them.
+ */
+export async function addWarmupSets(input: unknown): Promise<WarmupResult> {
+  const parsed = warmupSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check your input." };
+  const { supabase, userId } = await requireUser();
+  const { data: row } = await supabase.from("workout_exercises").select("id, workout_log_id, exercise_slug, target_sets, targets").eq("id", parsed.data.id).maybeSingle();
+  if (!row) return { ok: false, error: "That exercise is no longer in this workout." };
+  const [{ data: workout }, { count }, info, units] = await Promise.all([
+    supabase.from("workout_logs").select("finished_at").eq("id", row.workout_log_id).maybeSingle(),
+    supabase.from("workout_sets").select("id", { count: "exact", head: true }).eq("workout_log_id", row.workout_log_id).eq("exercise_slug", row.exercise_slug),
+    getExerciseInfo(supabase, [row.exercise_slug]),
+    getUnits(supabase, userId),
+  ]);
+  if (!workout || workout.finished_at) return { ok: false, error: "Warm-ups can only be added during a workout." };
+  if ((count ?? 0) > 0) return { ok: false, error: "Add warm-ups before logging sets for this exercise." };
+  const ex = info(row.exercise_slug);
+  if (!ex || ex.trackingType !== "weight_reps") return { ok: false, error: "Warm-ups are for exercises with weight and reps." };
+  const sets = warmupSets(parsed.data.workingKg, { unit: units.weight, equipment: ex.equipment });
+  if (sets.length === 0) return { ok: false, error: "That weight is too light to need warm-up sets." };
+  const next = prependWarmups(parseTargets(row.targets), row.target_sets, sets);
+  if (!next) return { ok: false, error: "That would be more than 20 sets for this exercise." };
+  const { error } = await supabase
+    .from("workout_exercises")
+    .update({ targets: next.targets as never, target_sets: next.targetSets })
+    .eq("id", row.id);
+  return error ? (failed("addWarmupSets", error.code) as { ok: false; error: string }) : { ok: true, sets };
 }
 
 /** join=true groups this exercise with the next one into a superset; false takes it out of its group. */

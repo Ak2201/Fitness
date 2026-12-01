@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, CloudOff, Disc3, Link2, MoreHorizontal, Plus, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
+import { Check, CloudOff, Disc3, Flame, Link2, MoreHorizontal, Plus, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteSet } from "@/app/(app)/workout/actions";
+import { addWarmupSets, deleteSet } from "@/app/(app)/workout/actions";
 import { setKey, type QueuedSet } from "@/lib/offline/outbox";
 import { primeBeep } from "@/lib/workouts/beep";
 import { formatRest } from "@/lib/training/format";
@@ -28,6 +28,7 @@ import {
   type TrackingType,
 } from "@/lib/workouts/tracking";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
+import { warmupSets, type WarmupSet } from "@/lib/workouts/warmup";
 import { cn } from "@/lib/utils";
 import { useOutbox } from "./Outbox";
 import { PlatesSheet } from "./PlatesSheet";
@@ -244,6 +245,9 @@ export function ExerciseCard({
   const keyFor = (row: Row) => setKey({ workoutId, exerciseSlug: ex.slug, setNumber: row.setNumber });
   const [typeFor, setTypeFor] = useState<number | null>(null);
   const [platesFor, setPlatesFor] = useState<number | null>(null);
+  const [warmupFor, setWarmupFor] = useState<number | null>(null);
+  const [warmupError, setWarmupError] = useState<string | null>(null);
+  const [warmupPending, setWarmupPending] = useState(false);
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
 
   const done = rows.filter(isDone);
@@ -334,8 +338,10 @@ export function ExerciseCard({
     setRows((all) =>
       all.map((x, j) => {
         if (j === i) return { ...x, ...shown, saving: false, savedId: savedId(x), dirty: false, justSaved: true };
-        // Carry the weight forward to later untouched sets that have no target of their own.
-        if (fields.weight && j > i && !x.savedId && !x.dirty && x.targetWeight === null) return { ...x, weight: shown.weight };
+        // Carry the weight forward to later untouched sets that have no target of their own (a warm-up's
+        // weight only carries to other warm-ups, never to working sets).
+        const sameKind = (row.setType === "warmup") === (x.setType === "warmup");
+        if (fields.weight && j > i && sameKind && !x.savedId && !x.dirty && x.targetWeight === null) return { ...x, weight: shown.weight };
         return x;
       }),
     );
@@ -397,6 +403,40 @@ export function ExerciseCard({
     setTypeFor(null);
   };
 
+  // Warm-ups go in front of the planned sets, so only before anything is logged for this exercise.
+  const workingWeight = (() => {
+    const r = rows.find((x) => x.setType !== "warmup");
+    return r ? (c.weightKg(r.weight) ?? r.targetWeight) : null;
+  })();
+  const canWarmUp =
+    !editing && type === "weight_reps" && ex.id !== null && rows.every((r) => !r.savedId && r.setType !== "warmup") && workingWeight !== null && workingWeight > 0;
+  const addWarmups = async () => {
+    if (warmupFor === null || !ex.id) return;
+    setWarmupPending(true);
+    setWarmupError(null);
+    let r: Awaited<ReturnType<typeof addWarmupSets>>;
+    try {
+      r = await addWarmupSets({ id: ex.id, workingKg: warmupFor });
+    } catch {
+      r = { ok: false, error: "Adding warm-ups needs a connection. Try again when you have signal." };
+    }
+    setWarmupPending(false);
+    if (!r.ok) return setWarmupError(r.error);
+    const sets: WarmupSet[] = r.sets;
+    const n = sets.length;
+    setRows((all) => [
+      ...sets.map((w, i) => ({
+        ...blankRow(i + 1),
+        setType: "warmup" as const,
+        weight: c.weightText(w.weightKg),
+        targetWeight: w.weightKg,
+        targetReps: w.reps,
+      })),
+      ...all.map((x) => ({ ...x, setNumber: x.setNumber + n, key: `s${x.setNumber + n}` })),
+    ]);
+    setWarmupFor(null);
+  };
+
   const plateWeight = (() => {
     if (type !== "weight_reps") return null;
     const r = rows.find((x) => !isDone(x)) ?? rows.at(-1);
@@ -417,6 +457,7 @@ export function ExerciseCard({
     duration: "Time",
   };
   const complete = rows.length > 0 && done.length === rows.length;
+  const plannedWorking = Math.max(0, ex.targetSets - ex.targets.filter((t) => t.setType === "warmup").length);
   const Trend = ex.reason === "reset_after_stall" || ex.reason === "deload" ? TrendingDown : TrendingUp;
 
   return (
@@ -437,6 +478,19 @@ export function ExerciseCard({
             </Link>
           </h2>
           <div className="flex shrink-0 items-center gap-1">
+            {canWarmUp && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWarmupError(null);
+                  setWarmupFor(workingWeight);
+                }}
+                className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                aria-label={`Add warm-up sets for ${ex.name}`}
+              >
+                <Flame className="size-5" aria-hidden />
+              </button>
+            )}
             {BARBELL.has(ex.equipment) && plateWeight !== null && plateWeight > 0 && (
               <button
                 type="button"
@@ -455,7 +509,7 @@ export function ExerciseCard({
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {fields.reps && ex.repMin !== null ? `${ex.targetSets} × ${ex.repMin}–${ex.repMax} · ` : `${ex.targetSets} ${ex.targetSets === 1 ? "set" : "sets"} · `}rest{" "}
+          {fields.reps && ex.repMin !== null ? `${plannedWorking} × ${ex.repMin}–${ex.repMax} · ` : `${plannedWorking} ${plannedWorking === 1 ? "set" : "sets"} · `}rest{" "}
           {formatRest(ex.restSeconds)}
           {ex.lastDate && ` · last ${fmtDate(ex.lastDate)}`}
           <span className="float-right tabular-nums">
@@ -540,8 +594,51 @@ export function ExerciseCard({
           </button>
         </div>
       </Sheet>
+      <Sheet open={warmupFor !== null} onClose={() => setWarmupFor(null)} title="Warm-up sets" description={ex.name}>
+        {warmupFor !== null && (
+          <WarmupPreview workingKg={warmupFor} sets={warmupSets(warmupFor, { unit: units.weight, equipment: ex.equipment })} units={units} />
+        )}
+        {warmupError && (
+          <p role="alert" className="text-sm text-destructive">
+            {warmupError}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={addWarmups}
+          disabled={warmupPending || (warmupFor !== null && warmupSets(warmupFor, { unit: units.weight, equipment: ex.equipment }).length === 0)}
+          className="h-12 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {warmupPending ? "Adding…" : "Add warm-up sets"}
+        </button>
+      </Sheet>
       {platesFor !== null && <PlatesSheet open onClose={() => setPlatesFor(null)} weightKg={platesFor} unit={units.weight} />}
     </section>
+  );
+}
+
+/** The warm-ups that would be added for a working weight (the server works them out again when adding). */
+function WarmupPreview({ workingKg, sets, units }: { workingKg: number; sets: WarmupSet[]; units: Units }) {
+  const w = (kg: number) => `${formatNumber(displayWeight(kg, units.weight))} ${units.weight}`;
+  if (sets.length === 0) return <p className="text-sm">{w(workingKg)} is light enough to start without warm-up sets.</p>;
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm text-muted-foreground">
+        For a working weight of <span className="font-medium text-foreground">{w(workingKg)}</span>, rounded to weights you can load:
+      </p>
+      <ol className="divide-y rounded-xl border text-sm tabular-nums">
+        {sets.map((s, i) => (
+          <li key={i} className="flex items-center gap-3 px-3 py-2">
+            <span className="w-5 font-bold text-amber-600 dark:text-amber-400">W</span>
+            <span className="flex-1">
+              {w(s.weightKg)} × {s.reps}
+            </span>
+            <span className="text-muted-foreground">{Math.round((displayWeight(s.weightKg, units.weight) / displayWeight(workingKg, units.weight)) * 100)}%</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-muted-foreground">They go before your working sets and don&apos;t count toward volume or records.</p>
+    </div>
   );
 }
 

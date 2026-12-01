@@ -64,14 +64,14 @@ export function ExerciseChart({
   return (
     <figure className="grid gap-3">
       {metrics.length > 1 && (
-        <div className="flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Chart metric">
+        <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1" role="group" aria-label="Chart metric">
           {metrics.map((m) => (
             <button
               key={m.key}
               type="button"
               onClick={() => setKey(m.key)}
               aria-pressed={key === m.key}
-              className={cn("h-8 flex-1 rounded-md text-sm font-medium transition-colors", key === m.key ? "bg-background shadow-sm" : "text-muted-foreground")}
+              className={cn("h-8 flex-1 shrink-0 rounded-md px-2 text-sm font-medium whitespace-nowrap transition-colors", key === m.key ? "bg-background shadow-sm" : "text-muted-foreground")}
             >
               {m.label}
             </button>

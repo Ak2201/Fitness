@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Link2, Link2Off, NotebookPen, Repeat, Timer, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Link2, Link2Off, NotebookPen, Repeat, Timer, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { moveExercise, removeExercise, setRestTime, setSuperset, updateExerciseNote } from "@/app/(app)/workout/actions";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,10 @@ export function ExerciseActions({
   loggedSets = ex.saved.length,
   onRemoved,
   allowReplaceLogged = false,
+  onReorder,
 }: {
+  /** Opens the drag-to-reorder list for all exercises. */
+  onReorder?: () => void;
   ex: LoggerExercise & { id: string };
   /** Sets logged for this exercise, including ones done on this screen and ones waiting to upload. */
   loggedSets?: number;
@@ -69,6 +72,11 @@ export function ExerciseActions({
           <button type="button" className={item} onClick={() => run(() => moveExercise({ id: ex.id, direction: "down" }))} disabled={isLast || pending}>
             <ArrowDown className="size-5" aria-hidden /> Move down
           </button>
+          {onReorder && (
+            <button type="button" className={item} onClick={onReorder} disabled={pending || (isFirst && isLast)}>
+              <GripVertical className="size-5" aria-hidden /> Reorder exercises
+            </button>
+          )}
           {ex.supersetGroup ? (
             <button type="button" className={item} onClick={() => run(() => setSuperset({ id: ex.id, join: false }))} disabled={pending}>
               <Link2Off className="size-5" aria-hidden /> Remove from superset

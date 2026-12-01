@@ -4,7 +4,7 @@ import { ChevronLeft, Dumbbell, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, useTransition } from "react";
-import { addExercise, replaceExercise } from "@/app/(app)/workout/actions";
+import { addExercise, reorderExercises, replaceExercise } from "@/app/(app)/workout/actions";
 import { updateWorkoutDetails } from "@/app/(app)/workout/history/actions";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
@@ -14,6 +14,7 @@ import { DeleteWorkout } from "./DeleteWorkout";
 import { ExerciseActions } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
+import { ReorderSheet } from "./ReorderSheet";
 
 /** The finished workout's details as the user sees them (local date and time, whole minutes). */
 export interface EditDetails {
@@ -54,6 +55,8 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; id: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const [reorderError, setReorderError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
 
@@ -89,6 +92,19 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
       router.refresh();
     });
   };
+
+  const saveOrder = (ids: string[]) =>
+    start(async () => {
+      setReorderError(null);
+      try {
+        const r = await reorderExercises({ workoutId, ids });
+        if (!r.ok) return setReorderError(r.error);
+      } catch {
+        return setReorderError("No connection. Try again when you have signal.");
+      }
+      setReordering(false);
+      router.refresh();
+    });
 
   const save = () =>
     start(async () => {
@@ -271,8 +287,22 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
           loggedSets={Math.max(menuEx.saved.length, logged[menuEx.slug]?.length ?? 0)}
           allowReplaceLogged
           onChanged={() => router.refresh()}
+          onReorder={() => {
+            setMenuFor(null);
+            setReorderError(null);
+            setReordering(true);
+          }}
         />
       )}
+
+      <ReorderSheet
+        open={reordering}
+        items={exercises.filter((e) => e.id !== null).map((e) => ({ key: e.id!, label: e.name }))}
+        onClose={() => setReordering(false)}
+        onSave={saveOrder}
+        pending={pending}
+        error={reorderError}
+      />
 
       <ExercisePicker
         open={picker !== null}

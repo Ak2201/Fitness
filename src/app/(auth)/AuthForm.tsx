@@ -47,6 +47,7 @@ export function AuthForm({ mode, action, next, notice }: Props) {
         <CardHeader>
           <CardTitle>Check your inbox</CardTitle>
           <CardDescription>{state.message}</CardDescription>
+          {state.devInbox && <DevInboxHint url={state.devInbox} />}
         </CardHeader>
         <CardContent>
           <Link href="/login" className="text-sm font-medium underline underline-offset-4">
@@ -69,7 +70,10 @@ export function AuthForm({ mode, action, next, notice }: Props) {
 
           {(state.error || notice) && (
             <Alert variant={state.error ? "destructive" : "default"} role="alert">
-              <AlertDescription>{state.error ?? notice}</AlertDescription>
+              <AlertDescription>
+                {state.error ?? notice}
+                {state.devInbox && <DevInboxHint url={state.devInbox} />}
+              </AlertDescription>
             </Alert>
           )}
 
@@ -133,5 +137,18 @@ export function AuthForm({ mode, action, next, notice }: Props) {
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+/** Local development: confirmation emails land in the Mailpit test inbox, not a real mailbox. */
+function DevInboxHint({ url }: { url: string }) {
+  return (
+    <p className="mt-2 text-sm">
+      Running locally: the email is in the{" "}
+      <a href={url} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-4">
+        test inbox ({url.replace("http://", "")})
+      </a>
+      , not your real email.
+    </p>
   );
 }

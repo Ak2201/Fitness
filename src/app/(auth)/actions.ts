@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { devInboxUrl } from "@/lib/auth/devInbox";
 import { safeNextPath } from "@/lib/auth/paths";
 import { createClient } from "@/lib/supabase/server";
 import { credentialsSchema } from "@/lib/validation/auth";
@@ -9,6 +10,8 @@ import { credentialsSchema } from "@/lib/validation/auth";
 export interface AuthState {
   error?: string;
   message?: string;
+  /** Local development only: where confirmation emails actually arrive. */
+  devInbox?: string | null;
   fieldErrors?: { email?: string; password?: string };
   email?: string;
 }
@@ -46,7 +49,7 @@ export async function logIn(_prev: AuthState, formData: FormData): Promise<AuthS
       error.code === "email_not_confirmed"
         ? "Please confirm your email first. Check your inbox for the link."
         : "Email or password is incorrect.";
-    return { error: message, email: parsed.data.email };
+    return { error: message, email: parsed.data.email, devInbox: error.code === "email_not_confirmed" ? devInboxUrl() : null };
   }
 
   redirect(safeNextPath(formData.get("next") as string | null));
@@ -77,6 +80,7 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   return {
     message: "Check your email for a confirmation link. It finishes setting up your account.",
     email: parsed.data.email,
+    devInbox: devInboxUrl(),
   };
 }
 

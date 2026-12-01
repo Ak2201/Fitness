@@ -462,6 +462,9 @@ isOneToOne: false
 "create_program":
 { Args: { "p_plan_id": string,"p_program": Json }; Returns: string
                            },
+"delete_my_account":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "forget_push_subscriptions":
 { Args: { "p_endpoints": (string)[],"p_secret": string }; Returns: number
                            },

@@ -250,4 +250,29 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await expect(page.getByRole("heading", { name: "This week" })).toBeVisible();
   await expect(page.getByText("88.5 cm")).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/week.png`, fullPage: true });
+
+  // 14. Your data: the export is a ZIP of CSVs with this user's rows; then delete the account for real
+  const exp = await page.request.get("/api/export");
+  expect(exp.status()).toBe(200);
+  expect(exp.headers()["content-type"]).toBe("application/zip");
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const zip = unzipSync(new Uint8Array(await exp.body()));
+  expect(Object.keys(zip)).toEqual(expect.arrayContaining(["README.txt", "food_logs.csv", "workout_sets.csv", "body_measurements.csv"]));
+  expect(strFromU8(zip["food_logs.csv"])).toContain("Toast");
+  expect(strFromU8(zip["food_logs.csv"])).not.toContain(userId!);
+  expect(Object.keys(zip)).not.toContain("access_tokens.csv");
+
+  await page.goto("/more/data");
+  await page.getByRole("button", { name: "Delete my account…" }).click();
+  const del = page.getByRole("button", { name: "Delete everything" });
+  await expect(del).toBeDisabled();
+  await page.getByRole("textbox", { name: /Type DELETE/ }).fill("DELETE");
+  await del.click();
+  await expect(page.getByRole("heading", { name: "Your account is deleted" })).toBeVisible();
+  expect((await admin!.auth.admin.getUserById(userId!)).data.user).toBeNull();
+  const { count: leftover } = await admin!.from("food_logs").select("id", { count: "exact", head: true }).eq("user_id", userId!);
+  expect(leftover).toBe(0);
+  userId = null; // nothing left for afterAll to clean up
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login/);
 });

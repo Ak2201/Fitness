@@ -89,3 +89,16 @@ workout. Then add the site to your home screen (Stage 2 makes that a proper app)
 - Code: push to `main` → Vercel deploys automatically. Other branches get preview addresses.
 - Database: new migration files → `supabase db push` (always shows the list first).
 - Auth settings: edit `supabase/config.toml` → `supabase config diff` → `supabase config push`.
+
+## Backups
+
+The free Supabase plan keeps no backups you can download. Every few weeks, on your Mac:
+
+```
+npm run db:backup
+```
+
+It asks for the database password (from step 1), then a backup passphrase. Save that passphrase in your
+password manager. The encrypted file goes to `~/FitPlan Backups/`. To read one:
+`npm run db:backup:open -- "<file>"` (delete the opened folder afterwards; it's your health data).
+Photos aren't in the backup: download them from More → Your data → Download photos.

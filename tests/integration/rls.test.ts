@@ -298,4 +298,29 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       await admin.storage.from("progress-photos").remove([pathA]);
     });
   });
+
+  describe("Delete my account (real Auth, Storage and cascade)", () => {
+    it("removes the login, every row and the photo files of that user only", async () => {
+      const { id: userC, client: c } = await makeUser();
+      const path = `${userC}/${randomUUID()}.jpg`;
+      const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==", "base64");
+      expect((await c.from("body_metrics").insert({ user_id: userC, measured_on: "2026-12-01", weight_kg: 70 })).error).toBeNull();
+      expect((await c.from("saved_meals").insert({ user_id: userC, name: "M", items: [{ x: 1 }] })).error).toBeNull();
+      expect((await c.storage.from("progress-photos").upload(path, jpeg, { contentType: "image/jpeg" })).error).toBeNull();
+      expect((await c.from("progress_photos").insert({ user_id: userC, taken_on: "2026-12-01", pose: "front", storage_path: path, width: 400, height: 400 })).error).toBeNull();
+
+      // What the app's deleteAccount action does: files through Storage, then the account.
+      expect((await c.storage.from("progress-photos").remove([path])).error).toBeNull();
+      expect((await anon.rpc("delete_my_account")).error).not.toBeNull(); // anon can't
+      expect((await c.rpc("delete_my_account")).error).toBeNull();
+
+      expect((await admin.auth.admin.getUserById(userC)).data.user).toBeNull();
+      for (const t of ["body_metrics", "saved_meals", "progress_photos"] as const) {
+        expect((await admin.from(t).select("user_id").eq("user_id", userC)).data, t).toEqual([]);
+      }
+      expect((await admin.from("profiles").select("id").eq("id", userC)).data).toEqual([]);
+      expect((await admin.storage.from("progress-photos").list(userC)).data).toEqual([]);
+      expect((await admin.from("body_metrics").select("user_id").eq("user_id", userA)).data!.length).toBeGreaterThan(0);
+    });
+  });
 });

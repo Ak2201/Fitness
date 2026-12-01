@@ -77,10 +77,16 @@ Single user first, but always multi-user safe (auth + RLS).
 - Local Supabase: `supabase start -x realtime,imgproxy,edge-runtime,logflare,vector` (storage is needed).
 - Deploy: docs/deploy.md. Env is checked at startup (`src/lib/env.ts`); security headers in `src/lib/security`.
 
+- Your data (More → Your data): /api/export builds a ZIP of CSVs page by page (Supabase returns ≤1,000 rows a
+  request; keep it under Vercel's ~4.5 MB response cap: no photos server-side; the browser zips photos itself).
+  Add new user tables to `EXPORT_TABLES` unless they hold secrets. Delete account = Storage files first, then
+  `delete_my_account()` (cascade). Backups: `npm run db:backup` (encrypted, to ~/FitPlan Backups).
+
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
   Every new user table gets a cross-user isolation test in `tests/integration`.
-- No health data in logs, error messages, or analytics.
+- No health data in logs, error messages, or analytics. Log via `logFailure()`/`safeErrorInfo()` (src/lib/log.ts);
+  tests/privacy/logging.test.ts fails on any console call that could print values.
 - `.env.local` never committed; keep `.env.example` updated with placeholder names.
 - Service-role key is for integration tests only — never imported by app code.
 

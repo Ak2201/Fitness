@@ -11,6 +11,6 @@ export default defineConfig({
   esbuild: { jsx: "automatic" },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "tests/db/**/*.test.ts", "tests/pwa/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "tests/db/**/*.test.ts", "tests/pwa/**/*.test.ts", "tests/privacy/**/*.test.ts"],
   },
 });

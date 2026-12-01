@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Activity, ChevronRight, CircleAlert, Scale, Utensils } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { InstallTip } from "@/components/pwa/InstallTip";
 import { TodayOverview } from "@/components/today/TodayOverview";
 import { TodayDate } from "@/components/today/TodayDate";
 import { requireUser } from "@/lib/auth/session";
@@ -26,9 +27,12 @@ export const metadata: Metadata = { title: "Today" };
 
 export default function TodayPage() {
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      <TodayContent />
-    </Suspense>
+    <div className="grid gap-5">
+      <InstallTip />
+      <Suspense fallback={<PageSkeleton />}>
+        <TodayContent />
+      </Suspense>
+    </div>
   );
 }
 

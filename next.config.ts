@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // The service worker must never be served stale, or fixes to it would never reach phones.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
       {
         source: "/:path*",
         headers: securityHeaders({

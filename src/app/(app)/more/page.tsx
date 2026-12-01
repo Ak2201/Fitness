@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bot, CalendarDays, ChevronRight, ClipboardList, HeartPulse, LogOut, RefreshCw, User, type LucideIcon } from "lucide-react";
+import { Bot, CalendarDays, ChevronRight, ClipboardList, HeartPulse, RefreshCw, User, type LucideIcon } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/auth/session";
 import { getLatestPlan } from "@/lib/plans/queries";
-import { logOut } from "../../(auth)/actions";
+import { LogoutButton } from "@/components/pwa/LogoutButton";
 
 export const metadata: Metadata = { title: "More" };
 
@@ -38,14 +38,7 @@ async function MoreContent() {
         <Row icon={User} label="Profile" phase={4} />
       </ul>
 
-      <form action={logOut}>
-        <button
-          type="submit"
-          className="flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3.5 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/5"
-        >
-          <LogOut className="size-5" aria-hidden /> Log out
-        </button>
-      </form>
+      <LogoutButton />
     </div>
   );
 }

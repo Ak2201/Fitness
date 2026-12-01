@@ -28,6 +28,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 const { WorkoutLogger } = await import("./WorkoutLogger");
+const store = await import("@/lib/offline/store");
 
 const WORKOUT = "22222222-2222-4222-8222-222222222222";
 const bench: LoggerExercise = {
@@ -72,7 +73,8 @@ const curl: LoggerExercise = {
 const renderLogger = (exercises: LoggerExercise[], extra: Partial<Parameters<typeof WorkoutLogger>[0]> = {}) =>
   render(<WorkoutLogger workoutId={WORKOUT} name="Upper A" isDeload={false} exercises={exercises} {...extra} />);
 
-beforeEach(() => {
+beforeEach(async () => {
+  await store.clearQueue();
   saveSet.mockReset().mockResolvedValue({ ok: true, id: "set-1" });
   finishWorkout.mockReset();
   discardWorkout.mockReset();
@@ -234,5 +236,81 @@ describe("WorkoutLogger", () => {
   it("with no exercises, invites you to add some", () => {
     renderLogger([]);
     expect(screen.getByText("No exercises yet")).toBeTruthy();
+  });
+});
+
+describe("WorkoutLogger without signal", () => {
+  const offline = () => saveSet.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  it("a set logged without signal counts as done, starts rest, and waits on the phone", async () => {
+    offline();
+    const user = userEvent.setup();
+    renderLogger([bench]);
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+
+    await waitFor(() => expect(screen.getByRole("timer")).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Barbell Bench Press set 1 saved" })).toBeTruthy();
+    expect(screen.getByLabelText("Saved on this phone, uploads when you have signal")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(/Offline · 1 set saved on this phone/);
+    expect(await store.loadQueue()).toHaveLength(1);
+  });
+
+  it("uploads waiting sets when the connection comes back", async () => {
+    offline();
+    const user = userEvent.setup();
+    renderLogger([bench]);
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+    await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
+
+    saveSet.mockReset().mockResolvedValue({ ok: true, id: "set-9" });
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ setNumber: 1, weightKg: 10, reps: 9 }));
+    expect(screen.queryByLabelText("Saved on this phone, uploads when you have signal")).toBeNull();
+    expect(await store.loadQueue()).toEqual([]);
+  });
+
+  it("finish waits until every set is uploaded", async () => {
+    offline();
+    const user = userEvent.setup();
+    renderLogger([bench]);
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+    await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
+
+    await user.click(screen.getByRole("button", { name: "Finish" }));
+    const sheet = within(screen.getByRole("dialog"));
+    await user.click(sheet.getByRole("button", { name: "Finish workout" }));
+    await waitFor(() => expect(sheet.getByText(/1 set is still saved only on this phone/)).toBeTruthy());
+    expect(finishWorkout).not.toHaveBeenCalled();
+  });
+
+  it("after a reload, sets still waiting on the phone show as done and upload", async () => {
+    await store.saveQueue([
+      {
+        key: `${WORKOUT}|barbell-bench-press|1`,
+        input: { workoutId: WORKOUT, exerciseSlug: "barbell-bench-press", position: 1, setNumber: 1, weightKg: 12.5, reps: 7, rpe: 8, setType: "normal" },
+        queuedAt: 1,
+        attempts: 0,
+      },
+    ]);
+    saveSet.mockResolvedValue({ ok: true, id: "set-5" });
+    renderLogger([bench]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Barbell Bench Press set 1 saved" })).toBeTruthy());
+    expect((screen.getByLabelText("Barbell Bench Press set 1 weight in kg") as HTMLInputElement).value).toBe("12.5");
+    await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ weightKg: 12.5, reps: 7, rpe: 8 })));
+    await waitFor(async () => expect(await store.loadQueue()).toEqual([]));
+  });
+
+  it("removing a set that's still waiting drops it from the phone without calling the server", async () => {
+    offline();
+    const user = userEvent.setup();
+    renderLogger([bench]);
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+    await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());
+
+    await user.click(screen.getByRole("button", { name: /Barbell Bench Press set 1: Normal. Change set type/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove set" }));
+    await waitFor(async () => expect(await store.loadQueue()).toEqual([]));
+    expect(deleteSet).not.toHaveBeenCalled();
   });
 });

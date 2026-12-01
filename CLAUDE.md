@@ -54,6 +54,13 @@ Single user first, but always multi-user safe (auth + RLS).
   numbers decided in code, or coaches from a delimited <user_data> block. Every AI route: auth, zod, ai_quota_take,
   token usage recorded, logs without prompt/response text. Tests fake the Anthropic client (no real API calls).
 
+- Offline/PWA (Phase 8): `public/sw.js` (hand-written; rules in `strategyFor`, tested in tests/pwa) caches build
+  files cache-first and pages network-first; never API/auth/login/server actions. Sets save through
+  `components/workout/Outbox.tsx` (queue in IndexedDB, `src/lib/offline`), relying on saveSet's upsert being
+  idempotent. Logout (`LogoutButton`) clears caches + queue. Bump `VERSION` in sw.js when its rules change.
+  Icons: edit `scripts/make-icons.mjs`, run `node scripts/make-icons.mjs`.
+- Deploy: docs/deploy.md. Env is checked at startup (`src/lib/env.ts`); security headers in `src/lib/security`.
+
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
   Every new user table gets a cross-user isolation test in `tests/integration`.

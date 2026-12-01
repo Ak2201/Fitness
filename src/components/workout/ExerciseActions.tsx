@@ -20,8 +20,13 @@ export function ExerciseActions({
   onClose,
   onReplace,
   onChanged,
+  loggedSets = ex.saved.length,
+  onRemoved,
 }: {
   ex: LoggerExercise & { id: string };
+  /** Sets logged for this exercise, including ones done on this screen and ones waiting to upload. */
+  loggedSets?: number;
+  onRemoved?: () => void;
   isFirst: boolean;
   isLast: boolean;
   onClose: () => void;
@@ -51,9 +56,9 @@ export function ExerciseActions({
     <Sheet open onClose={onClose} title={ex.name}>
       {view === "menu" && (
         <div className="grid gap-1">
-          <button type="button" className={item} onClick={onReplace} disabled={ex.saved.length > 0}>
+          <button type="button" className={item} onClick={onReplace} disabled={loggedSets > 0}>
             <Repeat className="size-5" aria-hidden /> Replace exercise
-            {ex.saved.length > 0 && <span className="ml-auto text-xs font-normal text-muted-foreground">sets logged</span>}
+            {loggedSets > 0 && <span className="ml-auto text-xs font-normal text-muted-foreground">sets logged</span>}
           </button>
           <button type="button" className={item} onClick={() => run(() => moveExercise({ id: ex.id, direction: "up" }))} disabled={isFirst || pending}>
             <ArrowUp className="size-5" aria-hidden /> Move up
@@ -128,13 +133,19 @@ export function ExerciseActions({
         <div className="grid gap-3">
           <p className="text-sm">
             Remove {ex.name}
-            {ex.saved.length > 0 ? ` and its ${ex.saved.length} logged ${ex.saved.length === 1 ? "set" : "sets"}` : ""} from this workout?
+            {loggedSets > 0 ? ` and its ${loggedSets} logged ${loggedSets === 1 ? "set" : "sets"}` : ""} from this workout?
           </p>
           <div className="flex gap-2">
             <Button variant="outline" className="h-11 flex-1" onClick={() => setView("menu")}>
               Keep it
             </Button>
-            <Button variant="destructive" className="h-11 flex-1" disabled={pending} onClick={() => run(() => removeExercise({ id: ex.id }))}>
+            <Button variant="destructive" className="h-11 flex-1" disabled={pending} onClick={() =>
+                run(async () => {
+                  const r = await removeExercise({ id: ex.id });
+                  if (r.ok) onRemoved?.();
+                  return r;
+                })
+              }>
               Yes, remove
             </Button>
           </div>

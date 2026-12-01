@@ -1,13 +1,16 @@
 "use client";
 
-import { Check, Disc3, Link2, MoreHorizontal, Plus, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
+import { Check, CloudOff, Disc3, Link2, MoreHorizontal, Plus, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteSet, saveSet } from "@/app/(app)/workout/actions";
+import { deleteSet } from "@/app/(app)/workout/actions";
+import { setKey, type QueuedSet } from "@/lib/offline/outbox";
+import { primeBeep } from "@/lib/workouts/beep";
 import { formatRest } from "@/lib/training/format";
 import { markRecords, RECORD_LABELS, type SetType } from "@/lib/workouts/records";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 import { cn } from "@/lib/utils";
+import { useOutbox } from "./Outbox";
 import { PlatesSheet } from "./PlatesSheet";
 import { Sheet } from "./Sheet";
 
@@ -26,6 +29,9 @@ export interface Row {
   saving: boolean;
   justSaved: boolean;
 }
+
+/** savedId for a set that's kept on the phone until there's signal. */
+export const QUEUED = "queued";
 
 export interface LoggedSet {
   weightKg: number;
@@ -46,7 +52,7 @@ const TYPE_COLOR: Record<SetType, string> = {
 const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
-function initialRows(ex: LoggerExercise): Row[] {
+function initialRows(ex: LoggerExercise, queued: readonly QueuedSet[] = []): Row[] {
   const rows: Row[] = ex.saved.map((s) => {
     const t = ex.targets.find((x) => x.setNumber === s.set_number);
     return {
@@ -85,6 +91,24 @@ function initialRows(ex: LoggerExercise): Row[] {
       justSaved: false,
     });
   }
+  // Sets logged without signal before the page was reloaded: show them as done (they upload later).
+  for (const q of queued) {
+    const i = q.input;
+    const patch = { setType: i.setType, weight: String(i.weightKg), reps: String(i.reps), rpe: i.rpe === null ? "" : String(i.rpe), savedId: QUEUED, dirty: false };
+    const at = rows.findIndex((r) => r.setNumber === i.setNumber);
+    if (at >= 0) rows[at] = { ...rows[at], ...patch };
+    else
+      rows.push({
+        key: `s${i.setNumber}`,
+        setNumber: i.setNumber,
+        targetWeight: null,
+        targetReps: null,
+        error: null,
+        saving: false,
+        justSaved: false,
+        ...patch,
+      });
+  }
   return rows.sort((a, b) => a.setNumber - b.setNumber);
 }
 
@@ -106,7 +130,14 @@ export function ExerciseCard({
   onOpenMenu?: () => void;
   supersetLabel?: string | null;
 }) {
-  const [rows, setRows] = useState<Row[]>(() => initialRows(ex));
+  const outbox = useOutbox();
+  const [rows, setRows] = useState<Row[]>(() =>
+    initialRows(
+      ex,
+      outbox.restored.filter((q) => q.input.workoutId === workoutId && q.input.exerciseSlug === ex.slug),
+    ),
+  );
+  const keyFor = (row: Row) => setKey({ workoutId, exerciseSlug: ex.slug, setNumber: row.setNumber });
   const [typeFor, setTypeFor] = useState<number | null>(null);
   const [platesFor, setPlatesFor] = useState<number | null>(null);
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
@@ -145,8 +176,9 @@ export function ExerciseCard({
     const reps = num(row.reps) ?? row.targetReps;
     if (weight === null) return update(i, { error: "Enter a weight" });
     if (reps === null) return update(i, { error: "Enter reps" });
+    primeBeep(); // a tap is the moment browsers allow sound to be unlocked for the rest-timer beep
     update(i, { saving: true, error: null });
-    const r = await saveSet({
+    const r = await outbox.submit({
       workoutId,
       exerciseSlug: ex.slug,
       position: Math.min(30, ex.position),
@@ -156,10 +188,11 @@ export function ExerciseCard({
       rpe: row.rpe === "" ? null : Number(row.rpe),
       setType: row.setType,
     });
-    if (!r.ok) return update(i, { saving: false, error: r.error });
+    if (r.status === "error") return update(i, { saving: false, error: r.error });
+    const savedId = r.status === "queued" ? (x: Row) => (x.savedId && x.savedId !== QUEUED ? x.savedId : QUEUED) : (x: Row) => r.id ?? x.savedId;
     setRows((all) =>
       all.map((x, j) => {
-        if (j === i) return { ...x, weight: String(weight), reps: String(reps), saving: false, savedId: r.id ?? x.savedId, dirty: false, justSaved: true };
+        if (j === i) return { ...x, weight: String(weight), reps: String(reps), saving: false, savedId: savedId(x), dirty: false, justSaved: true };
         // Carry the weight forward to later untouched sets that have no target of their own.
         if (j > i && !x.savedId && !x.dirty && x.targetWeight === null) return { ...x, weight: String(weight) };
         return x;
@@ -174,9 +207,16 @@ export function ExerciseCard({
 
   const remove = async (i: number) => {
     const row = rows[i];
-    if (row.savedId) {
-      const r = await deleteSet({ id: row.savedId });
-      if (!r.ok) return update(i, { error: r.error });
+    // A copy waiting on the phone must go too, or it would upload later and bring the set back.
+    const queued = await outbox.discard(keyFor(row));
+    const serverId = row.savedId && row.savedId !== QUEUED ? row.savedId : queued.id;
+    if (serverId) {
+      try {
+        const r = await deleteSet({ id: serverId });
+        if (!r.ok) return update(i, { error: r.error });
+      } catch {
+        return update(i, { error: "Removing a set that's already uploaded needs a connection. Try again when you have signal." });
+      }
     }
     setRows((all) => all.filter((_, j) => j !== i));
   };
@@ -285,6 +325,7 @@ export function ExerciseCard({
             previous={previousFor(i)}
             exName={ex.name}
             records={records.get(row.key) ?? []}
+            waiting={row.savedId === QUEUED && !row.dirty && outbox.isQueued(keyFor(row))}
             onChange={(patch) => update(i, { ...patch, dirty: true, error: null })}
             onSave={() => save(i)}
             onType={() => setTypeFor(i)}
@@ -341,6 +382,7 @@ function SetRow({
   previous,
   exName,
   records,
+  waiting,
   onChange,
   onSave,
   onType,
@@ -348,6 +390,8 @@ function SetRow({
   onAnimationEnd,
 }: {
   row: Row;
+  /** Saved on the phone, not uploaded yet. */
+  waiting: boolean;
   label: string;
   previous: { weightKg: number; reps: number } | undefined;
   exName: string;
@@ -412,6 +456,7 @@ function SetRow({
           {records.length > 0 && (
             <Trophy className="animate-trophy absolute -top-1 -right-1 size-3.5 text-amber-500" aria-label={records.map((k) => RECORD_LABELS[k as keyof typeof RECORD_LABELS]).join(", ")} />
           )}
+          {waiting && <CloudOff className="absolute -bottom-1 -right-1 size-3.5 text-sky-600 dark:text-sky-400" aria-label="Saved on this phone, uploads when you have signal" />}
         </button>
         <span className="truncate text-sm text-muted-foreground tabular-nums">{previous ? `${previous.weightKg} × ${previous.reps}` : "—"}</span>
         <input

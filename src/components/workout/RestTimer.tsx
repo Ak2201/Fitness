@@ -3,6 +3,7 @@
 import { Minus, Plus, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatRest } from "@/lib/training/format";
+import { beep } from "@/lib/workouts/beep";
 
 export interface RestState {
   endsAt: number;
@@ -13,7 +14,9 @@ export interface RestState {
 
 /**
  * Rest countdown bar shown after a set is ticked: a progress ring, −15 s / +15 s, and Skip.
- * Vibrates once when the rest is over (where supported). The clock is only read in effects.
+ * When the rest is over it beeps and vibrates once (where supported; iPhone Safari can't vibrate).
+ * The countdown is worked out from the end time, so it's right again the moment the phone is unlocked.
+ * The clock is only read in effects.
  */
 export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null; onAdjust: (seconds: number) => void; onClose: () => void }) {
   const [now, setNow] = useState<number | null>(null);
@@ -36,6 +39,8 @@ export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null;
   useEffect(() => {
     if (!done || !rest || buzzed.current === rest.endsAt) return;
     buzzed.current = rest.endsAt;
+    // Only beep if the rest ended just now, not when the phone is unlocked long after it ended.
+    if (Date.now() - rest.endsAt < 5000) beep();
     try {
       navigator.vibrate?.([200, 100, 200]);
     } catch {

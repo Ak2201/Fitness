@@ -33,6 +33,13 @@ export function Sheet({
       if (typeof d.close === "function") d.close();
       else d.removeAttribute("open");
     }
+    // Also close when the sheet is unmounted or its page is hidden after navigating away (Next keeps
+    // the previous page around, hidden). A modal dialog left open there would block the new page.
+    return () => {
+      if (!d.open) return;
+      if (typeof d.close === "function") d.close();
+      else d.removeAttribute("open");
+    };
   }, [open]);
 
   return (

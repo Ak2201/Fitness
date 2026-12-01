@@ -116,6 +116,33 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   expect(sets![1].weight_kg).toBe(60);
   expect(sets![1].reps).toBe(sets![1].target_reps);
 
+  // 6b. No signal: the set is kept on the phone, the page even reloads offline (service worker,
+  //     production builds only), and the set uploads by itself when the connection is back.
+  const loggerPath = new URL(page.url()).pathname;
+  const swReady = await page.evaluate(async (path) => {
+    if (!navigator.serviceWorker?.controller) return false;
+    for (let i = 0; i < 40; i++) {
+      if (await caches.match(path)) return true;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return false;
+  }, loggerPath);
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: `Save ${exercise} set 3` }).click();
+  await expect(page.getByRole("button", { name: `${exercise} set 3 saved` })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "saved on this phone" })).toContainText("1 set saved on this phone");
+  if (swReady) {
+    await page.reload();
+    await expect(page.getByRole("button", { name: `${exercise} set 3 saved` })).toBeVisible();
+    await expect(page.getByLabel("Saved on this phone, uploads when you have signal")).toBeVisible();
+  }
+  if (shots) await page.screenshot({ path: `${shots}/logger-offline.png`, fullPage: false });
+  await page.context().setOffline(false);
+  await expect(page.getByRole("status").filter({ hasText: "saved on this phone" })).toHaveCount(0, { timeout: 30_000 });
+  const { data: after } = await admin!.from("workout_sets").select("set_number").eq("user_id", userId).order("set_number");
+  expect(after!.map((x) => x.set_number)).toEqual([1, 2, 3]);
+  console.log(`offline reload checked: ${swReady}`);
+
   // 7. Finish → summary
   await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Finish workout" }).click();

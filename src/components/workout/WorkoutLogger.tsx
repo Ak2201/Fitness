@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, CircleAlert, Dumbbell, Plus } from "lucide-react";
+import { ChevronLeft, CircleAlert, CloudOff, Dumbbell, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
@@ -12,6 +12,7 @@ import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/vi
 import { ExerciseActions } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
+import { OutboxProvider, useOutbox } from "./Outbox";
 import { RestTimer, type RestState } from "./RestTimer";
 import { Sheet } from "./Sheet";
 
@@ -57,14 +58,7 @@ function useElapsed(startedAt: number | null) {
   return startedAt !== null && now !== null ? (now - startedAt) / 1000 : 0;
 }
 
-export function WorkoutLogger({
-  workoutId,
-  name = "Workout",
-  startedAt = null,
-  isDeload,
-  exercises,
-  library = [],
-}: {
+interface LoggerProps {
   workoutId: string;
   name?: string;
   /** Epoch ms when the workout started. */
@@ -72,8 +66,33 @@ export function WorkoutLogger({
   isDeload: boolean;
   exercises: LoggerExercise[];
   library?: readonly PickerExercise[];
-}) {
+}
+
+/** The live workout screen. Sets save through an outbox, so logging keeps working without signal. */
+export function WorkoutLogger(props: LoggerProps) {
+  return (
+    <OutboxProvider>
+      <LoggerBody {...props} />
+    </OutboxProvider>
+  );
+}
+
+function LoggerBody({
+  workoutId,
+  name = "Workout",
+  startedAt = null,
+  isDeload,
+  exercises,
+  library = [],
+}: LoggerProps) {
   const router = useRouter();
+  const outbox = useOutbox();
+  const waiting = outbox.queue.filter((q) => q.input.workoutId === workoutId).length;
+  const restoredSlugs = useMemo(
+    () => new Set(outbox.restored.filter((q) => q.input.workoutId === workoutId).map((q) => q.input.exerciseSlug)),
+    [outbox.restored, workoutId],
+  );
+  const nameOf = (slug: string) => exercises.find((e) => e.slug === slug)?.name ?? slug;
   const [rest, setRest] = useState<RestState | null>(null);
   const [logged, setLogged] = useState<Record<string, LoggedSet[]>>({});
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -124,7 +143,19 @@ export function WorkoutLogger({
   const finish = () =>
     start(async () => {
       setError(null);
-      const r = await finishWorkout({ workoutId, notes });
+      // Every set must be on the server before the workout is closed and summarised.
+      const left = (await outbox.flush()).filter((q) => q.input.workoutId === workoutId).length;
+      if (left > 0) {
+        setError(`${left} ${left === 1 ? "set is" : "sets are"} still saved only on this phone. Finish when you have signal; nothing is lost meanwhile.`);
+        return;
+      }
+      let r: Awaited<ReturnType<typeof finishWorkout>>;
+      try {
+        r = await finishWorkout({ workoutId, notes });
+      } catch {
+        setError("No connection. Your sets are safe; finish when you have signal.");
+        return;
+      }
       if (r && !r.ok) setError(r.error); // success redirects
     });
 
@@ -133,6 +164,7 @@ export function WorkoutLogger({
   const discard = () =>
     start(async () => {
       setError(null);
+      await outbox.discardWhere((q) => q.input.workoutId === workoutId);
       const r = await discardWorkout({ id: workoutId });
       if (r && !r.ok) {
         setError(r.error);
@@ -172,6 +204,36 @@ export function WorkoutLogger({
         </dl>
       </header>
 
+      {(waiting > 0 || !outbox.online) && (
+        <p role="status" className="flex items-start gap-2 rounded-xl border border-sky-500/40 bg-sky-500/5 px-3 py-2.5 text-sm">
+          <CloudOff className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
+          <span>
+            {outbox.online ? "Uploading" : "Offline"}
+            {waiting > 0 ? ` · ${waiting} ${waiting === 1 ? "set" : "sets"} saved on this phone. ` : ". "}
+            Keep logging; {waiting > 0 ? "they upload" : "sets upload"} automatically when you have signal.
+          </span>
+        </p>
+      )}
+
+      {outbox.failed.length > 0 && (
+        <Alert variant="destructive">
+          <CircleAlert aria-hidden />
+          <AlertTitle>Some sets couldn&apos;t be uploaded</AlertTitle>
+          <AlertDescription>
+            <ul className="grid gap-0.5">
+              {outbox.failed.map((f) => (
+                <li key={f.key}>
+                  {nameOf(f.exerciseSlug)}, set {f.setNumber}: {f.error}
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="mt-1 underline" onClick={() => outbox.dismissFailed()}>
+              OK
+            </button>
+          </AlertDescription>
+        </Alert>
+      )}
+
       {isDeload && (
         <Alert>
           <CircleAlert aria-hidden />
@@ -190,7 +252,7 @@ export function WorkoutLogger({
 
       {exercises.map((ex, i) => (
         <ExerciseCard
-          key={`${ex.id ?? "x"}-${ex.slug}`}
+          key={`${ex.id ?? "x"}-${ex.slug}${restoredSlugs.has(ex.slug) ? "-restored" : ""}`}
           ex={ex}
           workoutId={workoutId}
           onSetSaved={onSetSaved(i)}
@@ -209,7 +271,9 @@ export function WorkoutLogger({
       <Button variant="outline" className="h-12 border-primary/40 text-primary" onClick={() => setPicker({ mode: "add" })} disabled={pending}>
         <Plus aria-hidden /> Add exercise
       </Button>
-      <p className="text-center text-xs text-muted-foreground">Each set saves when you tap ✓. You can leave and come back. {DISCLAIMER}</p>
+      <p className="text-center text-xs text-muted-foreground">
+        Each set saves when you tap ✓, even without signal. You can leave and come back. {DISCLAIMER}
+      </p>
 
       <Sheet open={finishing} onClose={() => setFinishing(false)} title="Finish workout?">
         <dl className="grid grid-cols-3 gap-2 rounded-xl bg-muted/50 p-3 text-center">
@@ -276,6 +340,8 @@ export function WorkoutLogger({
             setMenuFor(null);
             setPicker({ mode: "replace", id: menuEx.id });
           }}
+          loggedSets={menuEx.saved.length + (logged[menuEx.slug]?.length ?? 0)}
+          onRemoved={() => void outbox.discardWhere((q) => q.input.workoutId === workoutId && q.input.exerciseSlug === menuEx.slug)}
           onChanged={() => router.refresh()}
         />
       )}

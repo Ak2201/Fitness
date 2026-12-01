@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Offline · FitPlan</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #171717; --muted: #737373; --card: #f5f5f5; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0a0a0a; --fg: #fafafa; --muted: #a3a3a3; --card: #171717; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 system-ui, -apple-system, sans-serif; padding: 24px; box-sizing: border-box; }
+  main { max-width: 360px; text-align: center; }
+  h1 { font-size: 22px; margin: 16px 0 8px; }
+  p { color: var(--muted); margin: 0 0 20px; }
+  a { display: inline-block; padding: 12px 20px; border-radius: 12px; background: var(--fg); color: var(--bg);
+      text-decoration: none; font-weight: 600; }
+  img { border-radius: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" width="72" height="72" alt="">
+  <h1>No connection</h1>
+  <p>This page hasn't been opened on this phone yet, so there's no saved copy. Pages you've visited
+     before (like a workout in progress) still open, and sets you log are kept and uploaded later.</p>
+  <a href="/dashboard">Try again</a>
+</main>
+</body>
+</html>

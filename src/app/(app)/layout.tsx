@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { AppShell } from "@/components/app-shell/AppShell";
+import { KeepOffline } from "@/components/pwa/KeepOffline";
 import { TimeZoneCookie } from "@/components/TimeZoneCookie";
 
 // The shell is static so it renders instantly. Auth is enforced by src/proxy.ts and by
@@ -7,6 +9,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <AppShell>
       <TimeZoneCookie />
+      <Suspense>
+        <KeepOffline />
+      </Suspense>
       {children}
     </AppShell>
   );

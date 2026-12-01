@@ -45,7 +45,7 @@ export const STEP_FIELDS = {
   about: ["displayName", "dateOfBirth", "sex", "heightCm", "activityLevel"],
   body: ["weightKg", "bodyFatPct"],
   goal: ["goal", "targetType", "targetWeightKg", "targetBodyFatPct", "timelineWeeks"],
-  training: ["trainingDays", "minutesPerSession", "experienceLevel", "cardioTypes"],
+  training: ["gymDays", "trainingDays", "minutesPerSession", "experienceLevel", "cardioTypes", "cardioDays"],
 } as const;
 
 export interface GoalFields {
@@ -146,8 +146,22 @@ export function makeOnboardingSchema(today: string) {
         .array(z.enum(CARDIO_TYPES))
         .max(CARDIO_TYPES.length)
         .refine((a) => new Set(a).size === a.length, "Duplicate cardio types"),
+      gymDays: z
+        .array(z.number().int().min(1).max(7))
+        .min(1, "Pick at least one gym day")
+        .max(7)
+        .refine((a) => new Set(a).size === a.length, "Each day only once"),
+      cardioDays: z
+        .partialRecord(
+          z.enum(CARDIO_TYPES),
+          z.array(z.number().int().min(1).max(7)).max(7).refine((a) => new Set(a).size === a.length, "Each day only once"),
+        )
+        .optional(),
     })
     .superRefine((v, ctx) => {
+      if (v.gymDays.length !== v.trainingDays) {
+        ctx.addIssue({ code: "custom", path: ["gymDays"], message: "Gym days don't match the number of training days" });
+      }
       for (const issue of goalIssues(v)) {
         ctx.addIssue({ code: "custom", path: [issue.path], message: issue.message });
       }

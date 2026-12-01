@@ -53,6 +53,7 @@ const valid: OnboardingValues = {
   targetWeightKg: 72,
   timelineWeeks: 16,
   trainingDays: 4,
+  gymDays: [1, 2, 4, 5],
   minutesPerSession: 60,
   experienceLevel: "intermediate",
   cardioTypes: ["walking"],

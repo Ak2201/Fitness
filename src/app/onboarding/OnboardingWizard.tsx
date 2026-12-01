@@ -7,6 +7,7 @@ import { Controller, useForm, useWatch, type FieldPath } from "react-hook-form";
 import type { z } from "zod";
 import { CheckboxChips } from "@/components/forms/CheckboxChips";
 import { ChoiceCards } from "@/components/forms/ChoiceCards";
+import { DayPicker } from "@/components/forms/DayPicker";
 import { FieldError } from "@/components/forms/FieldError";
 import { NumberField } from "@/components/forms/NumberField";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -17,6 +18,7 @@ import { DISCLAIMER } from "@/lib/config";
 import { ACTIVITY_LABELS, CARDIO_LABELS, EXPERIENCE_LABELS, GOAL_LABELS } from "@/lib/labels";
 import { AGGRESSIVE_RATE_FRACTION, buildPlan, SAFETY_FLAG_MESSAGES, targetWeightFromBodyFat } from "@/lib/nutrition";
 import { toPlanInput } from "@/lib/plans/mapping";
+import { DAY_SHORT } from "@/lib/training/schedule";
 import { cn } from "@/lib/utils";
 import {
   ACTIVITY_LEVELS,
@@ -67,8 +69,10 @@ export function OnboardingWizard({ initial, today }: { initial: Partial<FormInpu
     defaultValues: {
       targetType: "weight",
       trainingDays: 4,
+      gymDays: [1, 2, 4, 5],
       minutesPerSession: 60,
       cardioTypes: [],
+      cardioDays: {},
       ...initial,
     },
   });
@@ -318,17 +322,18 @@ export function OnboardingWizard({ initial, today }: { initial: Partial<FormInpu
           <>
             <Controller
               control={control}
-              name="trainingDays"
+              name="gymDays"
               render={({ field }) => (
-                <ChoiceCards
-                  name="trainingDays"
-                  legend="Gym days per week"
-                  columns={7}
-                  compact
-                  options={[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: d, label: String(d) }))}
-                  value={field.value}
-                  onChange={field.onChange}
-                  error={errors.trainingDays?.message}
+                <DayPicker
+                  id="gymDays"
+                  legend="Which days can you go to the gym?"
+                  hint={`${field.value?.length ?? 0} ${(field.value?.length ?? 0) === 1 ? "day" : "days"} a week. Miss one and your sessions move to the next day you picked.`}
+                  value={(field.value ?? []).filter((d): d is number => typeof d === "number")}
+                  onChange={(days) => {
+                    field.onChange(days);
+                    form.setValue("trainingDays", Math.max(1, days.length), { shouldValidate: false });
+                  }}
+                  error={errors.gymDays?.message ?? errors.trainingDays?.message}
                 />
               )}
             />
@@ -376,6 +381,35 @@ export function OnboardingWizard({ initial, today }: { initial: Partial<FormInpu
                 />
               )}
             />
+            {(values.cardioTypes ?? []).length > 0 && (
+              <Controller
+                control={control}
+                name="cardioDays"
+                render={({ field }) => (
+                  <div className="grid gap-3 rounded-xl border p-3">
+                    <p className="text-sm text-muted-foreground">
+                      Pick the days you can do each one, or leave a row empty and we&apos;ll choose.
+                    </p>
+                    {(values.cardioTypes ?? []).map((c) =>
+                      c ? (
+                        <DayPicker
+                          key={c}
+                          size="sm"
+                          legend={`${CARDIO_LABELS[c]} days`}
+                          value={((field.value ?? {})[c] ?? []).filter((d): d is number => typeof d === "number")}
+                          onChange={(days) => {
+                            const nextDays = { ...(field.value ?? {}) } as Record<string, number[]>;
+                            if (days.length) nextDays[c] = days;
+                            else delete nextDays[c];
+                            field.onChange(nextDays);
+                          }}
+                        />
+                      ) : null,
+                    )}
+                  </div>
+                )}
+              />
+            )}
           </>
         )}
 
@@ -413,6 +447,11 @@ export function OnboardingWizard({ initial, today }: { initial: Partial<FormInpu
 }
 
 type Watched = Partial<FormInput>;
+
+function formatDays(days: readonly (number | undefined)[] | undefined): string {
+  const list = (days ?? []).filter((d): d is number => typeof d === "number").sort((a, b) => a - b);
+  return list.length ? list.map((d) => DAY_SHORT[d - 1]).join(", ") : "—";
+}
 
 function impliedTarget(v: Watched): number | undefined {
   const w = toNumber(v.weightKg);
@@ -508,9 +547,20 @@ function ConfirmStep({ values, today, onEdit }: { values: Watched; today: string
       step: 3,
       title: "Training",
       rows: [
-        ["Schedule", `${values.trainingDays} days × ${values.minutesPerSession} min`],
+        ["Gym days", `${formatDays(values.gymDays)} · ${values.minutesPerSession} min`],
         ["Experience", values.experienceLevel ? EXPERIENCE_LABELS[values.experienceLevel].label : "—"],
-        ["Cardio", values.cardioTypes?.length ? values.cardioTypes.map((c) => c && CARDIO_LABELS[c]).join(", ") : "None"],
+        [
+          "Cardio",
+          values.cardioTypes?.length
+            ? values.cardioTypes
+                .map((c) => {
+                  if (!c) return "";
+                  const days = (values.cardioDays as Record<string, number[]> | undefined)?.[c];
+                  return days?.length ? `${CARDIO_LABELS[c]} (${formatDays(days)})` : CARDIO_LABELS[c];
+                })
+                .join(", ")
+            : "None",
+        ],
       ],
     },
   ] as const;

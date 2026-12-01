@@ -17,6 +17,7 @@ const valid: OnboardingValues = {
   targetWeightKg: 72,
   timelineWeeks: 16,
   trainingDays: 4,
+  gymDays: [1, 2, 4, 5],
   minutesPerSession: 60,
   experienceLevel: "intermediate",
   cardioTypes: ["walking", "badminton"],
@@ -67,6 +68,18 @@ describe("onboarding schema", () => {
     ["cardioTypes.0", { cardioTypes: ["skydiving"] }],
   ])("rejects bad %s", (path, patch) => {
     expect(issuesFor({ ...valid, ...patch })).toContain(path);
+  });
+
+  it("needs gym days that match the number of training days", () => {
+    expect(issuesFor({ ...valid, gymDays: [] })).toContain("gymDays");
+    expect(issuesFor({ ...valid, gymDays: [1, 1, 2, 3] })).toContain("gymDays");
+    expect(issuesFor({ ...valid, gymDays: [1, 2, 3] })).toContain("gymDays"); // 3 days but trainingDays is 4
+    expect(issuesFor({ ...valid, gymDays: [1, 2, 3, 8] })).toContain("gymDays.3");
+  });
+
+  it("accepts chosen cardio days per type and rejects bad days", () => {
+    expect(issuesFor({ ...valid, cardioDays: { badminton: [6, 7] } })).toEqual([]);
+    expect(issuesFor({ ...valid, cardioDays: { badminton: [0] } })).toContain("cardioDays.badminton.0");
   });
 
   it("rejects duplicate cardio types", () => {

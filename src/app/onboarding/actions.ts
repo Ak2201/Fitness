@@ -23,7 +23,12 @@ export async function createPlan(values: unknown, clientToday?: string): Promise
   const { supabase, userId } = await requireUser();
   const today = resolveToday(typeof clientToday === "string" ? clientToday : undefined);
 
-  const parsed = makeOnboardingSchema(today).safeParse(values);
+  // The number of training days always follows the chosen gym days.
+  const input =
+    values && typeof values === "object" && Array.isArray((values as { gymDays?: unknown }).gymDays)
+      ? { ...values, trainingDays: (values as { gymDays: unknown[] }).gymDays.length }
+      : values;
+  const parsed = makeOnboardingSchema(today).safeParse(input);
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {
@@ -46,6 +51,8 @@ export async function createPlan(values: unknown, clientToday?: string): Promise
     experience: v.experienceLevel,
     goal: v.goal,
     cardioTypes: v.cardioTypes,
+    gymDays: v.gymDays,
+    cardioDays: v.cardioDays,
   });
 
   const profile = await supabase.from("profiles").update(toProfileUpdate(v)).eq("id", userId);

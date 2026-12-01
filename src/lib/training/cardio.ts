@@ -63,17 +63,31 @@ export function buildCardioPlan(input: {
   cardioTypes: readonly CardioType[];
   liftingDays: readonly number[];
   recoveryDay: number | null;
+  /** Days the user chose for a cardio type (e.g. badminton on Sat and Sun). Those are always scheduled. */
+  fixedDays?: Partial<Record<CardioType, readonly number[]>>;
 }): CardioPlan {
-  const count = SESSIONS_PER_WEEK[input.goal];
   const lifting = new Set(input.liftingDays);
-  const restDays = [1, 2, 3, 4, 5, 6, 7].filter((d) => !lifting.has(d));
+  const fixed: CardioSession[] = [];
+  for (const type of input.cardioTypes) {
+    for (const d of [...new Set(input.fixedDays?.[type] ?? [])].sort((a, b) => a - b)) {
+      fixed.push({ dayOfWeek: d, type, minutes: minutesFor(type, input.goal), intensity: INTENSITY[type], afterLifting: lifting.has(d) });
+    }
+  }
+  const autoTypes = input.cardioTypes.filter((t) => !(input.fixedDays?.[t]?.length));
+  if (fixed.length > 0 && autoTypes.length === 0) {
+    const sessions = fixed.sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+    return { sessions, dailySteps: STEPS[input.goal], weeklyMinutes: sessions.reduce((t, s) => t + s.minutes, 0) };
+  }
+  const usedDays = new Set(fixed.map((f) => f.dayOfWeek));
+  const count = Math.max(0, SESSIONS_PER_WEEK[input.goal] - fixed.length);
+  const restDays = [1, 2, 3, 4, 5, 6, 7].filter((d) => !lifting.has(d) && !usedDays.has(d));
   const orderedRest = input.recoveryDay ? [input.recoveryDay, ...restDays.filter((d) => d !== input.recoveryDay)] : restDays;
 
   const onRest = spread(orderedRest, Math.min(count, orderedRest.length));
-  const onLifting = spread([...input.liftingDays], count - onRest.length);
+  const onLifting = spread(input.liftingDays.filter((d) => !usedDays.has(d)), count - onRest.length);
   const days = [...onRest.map((d) => ({ d, after: false })), ...onLifting.map((d) => ({ d, after: true }))];
 
-  const types: CardioType[] = input.cardioTypes.length ? [...input.cardioTypes] : ["walking"];
+  const types: CardioType[] = autoTypes.length ? [...autoTypes] : ["walking"];
   const lightest = [...types].sort((a, b) => INTENSITY_RANK[INTENSITY[a]] - INTENSITY_RANK[INTENSITY[b]])[0];
   const easyAfterLifting: CardioType = INTENSITY[lightest] === "vigorous" ? "walking" : lightest;
 
@@ -90,9 +104,10 @@ export function buildCardioPlan(input: {
     return { dayOfWeek: d, type, minutes: minutesFor(type, input.goal), intensity: INTENSITY[type], afterLifting: false };
   });
 
+  const all = [...fixed, ...sessions].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
   return {
-    sessions,
+    sessions: all,
     dailySteps: STEPS[input.goal],
-    weeklyMinutes: sessions.reduce((t, s) => t + s.minutes, 0),
+    weeklyMinutes: all.reduce((t, s) => t + s.minutes, 0),
   };
 }

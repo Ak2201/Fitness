@@ -193,7 +193,7 @@ describe("buildCardioPlan", () => {
 
   it("puts cardio after lifting when there aren't enough rest days", () => {
     const p = buildCardioPlan({ goal: "lose", cardioTypes: ["walking"], liftingDays: [1, 2, 3, 4, 5, 6], recoveryDay: 7 });
-    expect(p.sessions.map((s) => s.dayOfWeek)).toEqual([7, 1, 4]);
+    expect(p.sessions.map((s) => s.dayOfWeek)).toEqual([1, 4, 7]); // returned in weekday order
     expect(p.sessions.filter((s) => s.afterLifting)).toHaveLength(2);
   });
 

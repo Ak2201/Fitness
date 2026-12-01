@@ -14,6 +14,10 @@ export interface ProgramInput {
   experience: Level;
   goal: Goal;
   cardioTypes: readonly CardioType[];
+  /** Weekdays (1 = Mon … 7 = Sun) the user can go to the gym; length must equal trainingDays. */
+  gymDays?: readonly number[];
+  /** Days chosen per cardio type; types without days are placed automatically. */
+  cardioDays?: Partial<Record<CardioType, readonly number[]>>;
 }
 
 export interface ProgramSession {
@@ -36,8 +40,16 @@ export interface Program {
 /** The whole weekly program, deterministic for a given input. Plain data (JSON-safe). */
 export function buildProgram(input: ProgramInput, library: readonly Exercise[] = EXERCISES): Program {
   const split = chooseSplit(input.trainingDays);
-  const days = liftingDays(input.trainingDays);
-  const recoveryDay = recoveryDayFor(input.trainingDays);
+  let days = liftingDays(input.trainingDays);
+  let recoveryDay = recoveryDayFor(input.trainingDays);
+  if (input.gymDays) {
+    const chosen = [...new Set(input.gymDays)].sort((a, b) => a - b);
+    if (chosen.length !== input.trainingDays || chosen.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) {
+      throw new RangeError("gymDays must be trainingDays distinct weekdays from 1 to 7");
+    }
+    days = chosen.slice(0, split.sessions.length);
+    recoveryDay = split.recoveryDay ? (chosen[split.sessions.length] ?? null) : null;
+  }
   const count = exerciseCountForMinutes(input.minutesPerSession);
   const extra = extraSetsForMinutes(input.minutesPerSession);
   const progression = defaultProgression(input.experience);
@@ -72,6 +84,12 @@ export function buildProgram(input: ProgramInput, library: readonly Exercise[] =
     deloadEveryWeeks: progression.deload.everyWeeks,
     progression,
     sessions: sessions.sort((a, b) => a.dayOfWeek - b.dayOfWeek),
-    cardio: buildCardioPlan({ goal: input.goal, cardioTypes: input.cardioTypes, liftingDays: days, recoveryDay }),
+    cardio: buildCardioPlan({
+      goal: input.goal,
+      cardioTypes: input.cardioTypes,
+      liftingDays: days,
+      recoveryDay,
+      fixedDays: input.cardioDays,
+    }),
   };
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,7 +56,14 @@ describe("OnboardingWizard", () => {
     await waitFor(() => expect(heading()).toBe("Training"));
 
     await user.click(screen.getByRole("radio", { name: /Intermediate/ }));
+    // Gym days: Mon, Tue, Thu, Fri by default → swap Friday for Saturday.
+    const gym = within(screen.getByRole("group", { name: /Which days can you go to the gym/ }));
+    await user.click(gym.getByRole("checkbox", { name: "Friday" }));
+    await user.click(gym.getByRole("checkbox", { name: "Saturday" }));
     await user.click(screen.getByRole("checkbox", { name: "Badminton" }));
+    const badminton = within(screen.getByRole("group", { name: "Badminton days" }));
+    await user.click(badminton.getByRole("checkbox", { name: "Saturday" }));
+    await user.click(badminton.getByRole("checkbox", { name: "Sunday" }));
     await next(user);
     await waitFor(() => expect(heading()).toBe("Confirm"));
 
@@ -64,6 +71,8 @@ describe("OnboardingWizard", () => {
     expect(screen.getByText(/2,209 kcal/)).toBeTruthy();
     expect(screen.getByText(/Protein 144 g · Fat 61 g · Carbs 271 g/)).toBeTruthy();
     expect(screen.getByText("This is not medical advice.")).toBeTruthy();
+    expect(screen.getByText(/Mon, Tue, Thu, Sat · 60 min/)).toBeTruthy();
+    expect(screen.getByText("Badminton (Sat, Sun)")).toBeTruthy();
 
     // A tap right as the step appears is ignored (no accidental skip past review)…
     await user.click(screen.getByRole("button", { name: "Generate my plan" }));
@@ -88,7 +97,27 @@ describe("OnboardingWizard", () => {
       minutesPerSession: 60,
       experienceLevel: "intermediate",
       cardioTypes: ["badminton"],
+      gymDays: [1, 2, 4, 6],
+      cardioDays: { badminton: [6, 7] },
     });
+  });
+
+  it("needs at least one gym day", async () => {
+    const user = userEvent.setup();
+    render(
+      <OnboardingWizard
+        today="2026-12-01"
+        initial={{ dateOfBirth: "1996-06-15", sex: "male", heightCm: 180, activityLevel: "moderate", weightKg: 80, goal: "maintain", experienceLevel: "beginner", gymDays: [3], trainingDays: 1 }}
+      />,
+    );
+    for (const title of ["Your body now", "Your goal", "Training"]) {
+      await next(user);
+      await waitFor(() => expect(heading()).toBe(title));
+    }
+    await user.click(screen.getByRole("checkbox", { name: "Wednesday" }));
+    await next(user);
+    await waitFor(() => expect(screen.getByText("Pick at least one gym day")).toBeTruthy());
+    expect(heading()).toBe("Training");
   });
 
   it("blocks Next and shows errors when step 1 is empty", async () => {

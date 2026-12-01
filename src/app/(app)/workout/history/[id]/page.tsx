@@ -2,35 +2,40 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, Trophy } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, Repeat, Trophy } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Confetti } from "@/components/workout/Confetti";
 import { requireUser } from "@/lib/auth/session";
-import { EXERCISES_BY_SLUG } from "@/lib/training/library";
-import { getPreviousBests, getWorkoutWithSets } from "@/lib/workouts/queries";
-import { summarizeWorkout } from "@/lib/workouts/summary";
+import { getExerciseHistory, getExerciseInfo, getPreviousVolume, getWorkoutWithSets } from "@/lib/workouts/queries";
+import { markRecords, RECORD_LABELS, type RecordKind } from "@/lib/workouts/records";
+import { formatElapsed, liveStats } from "@/lib/workouts/viewModel";
+import { repeatWorkout } from "../../actions";
 
 export const metadata: Metadata = { title: "Workout summary" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fmtDate = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const TYPE_TAG: Record<string, string> = { warmup: "W", drop: "D", failure: "F" };
 
-export default function HistoryPage({ params }: PageProps<"/workout/history/[id]">) {
+export default function HistoryPage({ params, searchParams }: PageProps<"/workout/history/[id]">) {
   return (
     <div className="grid gap-5">
       <Link href="/workout" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden /> Workout
       </Link>
       <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
-        <HistoryContent params={params} />
+        <HistoryContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function HistoryContent({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+async function HistoryContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!UUID.test(id)) notFound();
+  const justFinished = sp.done === "1";
   const { supabase } = await requireUser();
   const data = await getWorkoutWithSets(supabase, id);
   if (!data) notFound();
@@ -38,16 +43,31 @@ async function HistoryContent({ params }: { params: Promise<{ id: string }> }) {
   if (!workout.finished_at) redirect(`/workout/log/${id}`);
 
   const slugs = [...new Set(sets.map((s) => s.exercise_slug))];
-  const previous = await getPreviousBests(supabase, slugs, workout.started_at);
-  const summary = summarizeWorkout(
-    sets.map((s) => ({ exerciseSlug: s.exercise_slug, weightKg: s.weight_kg, reps: s.reps, isWarmup: s.set_type === "warmup" })),
-    previous,
-  );
-  const minutes = Math.round((Date.parse(workout.finished_at) - Date.parse(workout.started_at)) / 60000);
+  const [{ bests }, info, previous] = await Promise.all([
+    getExerciseHistory(supabase, slugs, id, 1, workout.started_at),
+    getExerciseInfo(supabase, slugs),
+    getPreviousVolume(supabase, workout.name, workout.started_at),
+  ]);
+
+  const stats = liveStats(sets.map((s) => ({ weightKg: s.weight_kg, reps: s.reps, setType: s.set_type })));
+  const seconds = workout.duration_seconds ?? Math.round((Date.parse(workout.finished_at) - Date.parse(workout.started_at)) / 1000);
+  const recordsBySet = new Map<string, RecordKind[]>();
+  const records: { slug: string; kinds: Set<RecordKind> }[] = [];
+  for (const slug of slugs) {
+    const list = sets.filter((s) => s.exercise_slug === slug);
+    const marks = markRecords(list.map((s) => ({ weightKg: s.weight_kg, reps: s.reps, setType: s.set_type })), bests.get(slug));
+    list.forEach((s, i) => recordsBySet.set(s.id, marks[i]));
+    const kinds = new Set(marks.flat());
+    if (kinds.size) records.push({ slug, kinds });
+  }
+  const delta = previous ? stats.volumeKg - previous.volumeKg : null;
+  const name = (slug: string) => info(slug)?.name ?? slug;
 
   return (
     <div className="grid gap-5">
-      <header>
+      {justFinished && <Confetti />}
+      <header className={justFinished ? "animate-slide-up" : undefined}>
+        {justFinished && <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">Workout complete. Nice work!</p>}
         <p className="text-sm text-muted-foreground">{fmtDate(workout.performed_on)}</p>
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           {workout.name} {workout.is_deload && <Badge variant="secondary">Deload</Badge>}
@@ -56,9 +76,9 @@ async function HistoryContent({ params }: { params: Promise<{ id: string }> }) {
 
       <dl className="grid grid-cols-3 gap-3">
         {[
-          ["Sets", String(summary.workingSets)],
-          ["Volume", `${summary.volumeKg.toLocaleString("en-US")} kg`],
-          ["Time", minutes > 0 && minutes < 600 ? `${minutes} min` : "–"],
+          ["Duration", seconds > 0 && seconds < 86400 ? formatElapsed(seconds) : "–"],
+          ["Volume", `${stats.volumeKg.toLocaleString("en-US")} kg`],
+          ["Sets", String(stats.setsDone)],
         ].map(([k, v]) => (
           <div key={k} className="rounded-xl border bg-card p-3">
             <dt className="text-xs text-muted-foreground">{k}</dt>
@@ -67,18 +87,26 @@ async function HistoryContent({ params }: { params: Promise<{ id: string }> }) {
         ))}
       </dl>
 
-      {summary.records.length > 0 && (
-        <section className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
+      {delta !== null && previous && (
+        <p className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
+          {delta >= 0 ? <ArrowUpRight className="size-4 text-emerald-600" aria-hidden /> : <ArrowDownRight className="size-4 text-amber-600" aria-hidden />}
+          <span>
+            {delta >= 0 ? "+" : "−"}
+            {Math.abs(delta).toLocaleString("en-US")} kg volume vs last {workout.name} ({previous.volumeKg.toLocaleString("en-US")} kg)
+          </span>
+        </p>
+      )}
+
+      {records.length > 0 && (
+        <section className={`rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 ${justFinished ? "animate-slide-up" : ""}`}>
           <h2 className="flex items-center gap-2 font-semibold">
-            <Trophy className="size-4 text-amber-600" aria-hidden /> New records (estimated 1RM)
+            <Trophy className="animate-trophy size-5 text-amber-500" aria-hidden /> {records.length === 1 ? "New personal record" : `${records.length} new personal records`}
           </h2>
-          <ul className="mt-2 grid gap-1 text-sm">
-            {summary.records.map((r) => (
-              <li key={r.exerciseSlug} className="flex justify-between gap-3">
-                <span>{EXERCISES_BY_SLUG.get(r.exerciseSlug)?.name ?? r.exerciseSlug}</span>
-                <span className="tabular-nums">
-                  {r.e1rm} kg{r.previous !== null && <span className="text-muted-foreground"> (was {r.previous})</span>}
-                </span>
+          <ul className="mt-2 grid gap-1.5 text-sm">
+            {records.map((r) => (
+              <li key={r.slug}>
+                <span className="font-medium">{name(r.slug)}</span>
+                <span className="text-muted-foreground"> · {[...r.kinds].map((k) => RECORD_LABELS[k]).join(", ")}</span>
               </li>
             ))}
           </ul>
@@ -86,27 +114,49 @@ async function HistoryContent({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       <section className="grid gap-3">
-        {slugs.map((slug) => (
-          <div key={slug} className="rounded-xl border bg-card">
-            <h2 className="border-b px-4 py-2.5 font-medium">{EXERCISES_BY_SLUG.get(slug)?.name ?? slug}</h2>
-            <ol className="divide-y text-sm">
-              {sets
-                .filter((s) => s.exercise_slug === slug)
-                .map((s) => (
-                  <li key={s.id} className="flex justify-between px-4 py-2 tabular-nums">
-                    <span className="text-muted-foreground">Set {s.set_number}</span>
-                    <span>
-                      {s.weight_kg} kg × {s.reps}
-                      {s.rpe !== null && <span className="text-muted-foreground"> @ RPE {s.rpe}</span>}
-                    </span>
-                  </li>
-                ))}
-            </ol>
-          </div>
-        ))}
+        {slugs.map((slug) => {
+          let n = 0;
+          return (
+            <div key={slug} className="rounded-xl border bg-card">
+              <h2 className="border-b px-4 py-2.5 font-medium">
+                <Link href={`/workout/exercises/${slug}`} className="hover:underline">
+                  {name(slug)}
+                </Link>
+              </h2>
+              <ol className="divide-y text-sm">
+                {sets
+                  .filter((s) => s.exercise_slug === slug)
+                  .map((s) => {
+                    const tag = TYPE_TAG[s.set_type] ?? String(++n);
+                    const rec = recordsBySet.get(s.id) ?? [];
+                    return (
+                      <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-2 tabular-nums">
+                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                          Set {tag}
+                          {rec.length > 0 && <Trophy className="size-3.5 text-amber-500" aria-label={rec.map((k) => RECORD_LABELS[k]).join(", ")} />}
+                        </span>
+                        <span>
+                          {s.weight_kg} kg × {s.reps}
+                          {s.target_reps !== null && <span className="text-muted-foreground"> (target {s.target_weight_kg ?? "–"} × {s.target_reps})</span>}
+                          {s.rpe !== null && <span className="text-muted-foreground"> @ {s.rpe}</span>}
+                        </span>
+                      </li>
+                    );
+                  })}
+              </ol>
+            </div>
+          );
+        })}
       </section>
 
       {workout.notes && <p className="rounded-xl border bg-card p-4 text-sm">{workout.notes}</p>}
+
+      <form action={repeatWorkout}>
+        <input type="hidden" name="id" value={workout.id} />
+        <Button type="submit" variant="outline" className="h-12 w-full">
+          <Repeat aria-hidden /> Repeat this workout
+        </Button>
+      </form>
     </div>
   );
 }

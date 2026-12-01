@@ -161,6 +161,8 @@ export async function getExerciseHistory(
   slugs: readonly string[],
   excludeWorkoutId: string | null,
   sessionsPerExercise = 4,
+  /** Only count workouts that started before this time (for looking back at an old workout). */
+  before?: string,
 ): Promise<{ history: Map<string, PastSession[]>; bests: Map<string, ExerciseBests> }> {
   const history = new Map<string, PastSession[]>();
   const bests = new Map<string, ExerciseBests>();
@@ -182,7 +184,7 @@ export async function getExerciseHistory(
     .select("id, performed_on, started_at, is_deload")
     .in("id", ids)
     .not("finished_at", "is", null);
-  const finished = new Map((workouts ?? []).map((w) => [w.id, w]));
+  const finished = new Map((workouts ?? []).filter((w) => !before || w.started_at < before).map((w) => [w.id, w]));
 
   for (const slug of slugs) {
     const mine = sets.filter((s) => s.exercise_slug === slug && finished.has(s.workout_log_id));
@@ -238,4 +240,23 @@ export async function getExercisePrefs(supabase: Client, slugs: readonly string[
     out.set(p.exercise_slug, { restSeconds: p.rest_seconds, incrementKg: p.increment_kg === null ? null : Number(p.increment_kg), note: p.note });
   }
   return out;
+}
+
+/** Total working volume of the most recent earlier finished workout with the same name (for "vs last time"). */
+export async function getPreviousVolume(supabase: Client, name: string, before: string): Promise<{ id: string; volumeKg: number; date: string } | null> {
+  const { data: prev } = await supabase
+    .from("workout_logs")
+    .select("id, performed_on")
+    .eq("name", name)
+    .lt("started_at", before)
+    .not("finished_at", "is", null)
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!prev) return null;
+  const { data: sets } = await supabase.from("workout_sets").select("weight_kg, reps, set_type").eq("workout_log_id", prev.id);
+  const volumeKg = Math.round(
+    (sets ?? []).filter((s) => s.set_type !== "warmup").reduce((t, s) => t + Number(s.weight_kg) * s.reps, 0),
+  );
+  return { id: prev.id, volumeKg, date: prev.performed_on };
 }

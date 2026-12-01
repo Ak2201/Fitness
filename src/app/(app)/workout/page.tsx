@@ -1,19 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BookOpen, ChevronRight } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, Flame, Plus, TriangleAlert } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { CardioPlanCard } from "@/components/training/CardioPlanCard";
 import { GenerateScheduleForm } from "@/components/training/GenerateScheduleForm";
-import { WeekList } from "@/components/training/WeekList";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { StartWorkoutForm } from "@/components/workout/StartWorkoutForm";
+import { shortDay, UpcomingWeek } from "@/components/workout/UpcomingWeek";
+import { WorkoutCalendar } from "@/components/workout/WorkoutCalendar";
 import { requireUser } from "@/lib/auth/session";
+import { addDays } from "@/lib/nutrition";
 import { getLatestPlan } from "@/lib/plans/queries";
-import { sessionMinutes, SPLIT_LABELS, toWeekDays, type SplitId } from "@/lib/training";
+import { getUserToday } from "@/lib/time/server";
+import { sessionMinutes, SPLIT_LABELS, type SplitId } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
-import { OpenWorkoutBanner } from "@/components/workout/OpenWorkoutBanner";
+import { weekStreak } from "@/lib/workouts/calendar";
 import { getOpenWorkout, getRecentWorkouts } from "@/lib/workouts/queries";
+import { getUpcoming } from "@/lib/workouts/upcoming";
 import { cn } from "@/lib/utils";
+import { startEmptyWorkout } from "./actions";
 
 export const metadata: Metadata = { title: "Workout" };
 
@@ -35,7 +41,7 @@ export default function WorkoutPage() {
 
 async function WorkoutContent() {
   const { supabase, userId } = await requireUser();
-  const plan = await getLatestPlan(supabase, userId);
+  const [plan, today] = await Promise.all([getLatestPlan(supabase, userId), getUserToday()]);
   if (!plan) {
     return (
       <Link href="/onboarding" className="flex items-center justify-between rounded-xl border bg-card px-4 py-4 font-medium">
@@ -44,31 +50,70 @@ async function WorkoutContent() {
     );
   }
 
-  const [loaded, open, recent] = await Promise.all([
-    getProgramForPlan(supabase, plan.id),
-    getOpenWorkout(supabase),
-    getRecentWorkouts(supabase, 8),
-  ]);
+  const [loaded, open, recent] = await Promise.all([getProgramForPlan(supabase, plan.id), getOpenWorkout(supabase), getRecentWorkouts(supabase, 40)]);
   if (!loaded) return <GenerateScheduleForm planId={plan.id} />;
 
-  const week = toWeekDays(
-    loaded.sessions.map((s) => ({ ...s, exerciseCount: s.exercises.length, minutes: sessionMinutes(s.exercises) })),
-    loaded.program.cardio_plan,
-  );
+  const upcoming = await getUpcoming(supabase, loaded, today, 7);
+  const sessionInfo = new Map(loaded.sessions.map((s) => [s.id, { exerciseCount: s.exercises.length, minutes: sessionMinutes(s.exercises) }]));
+  const next = upcoming.days.find((d) => d.session);
+  const streak = weekStreak(today, recent.map((w) => w.performed_on));
+  const calendar = recent.filter((w) => w.performed_on >= addDays(today, -35));
 
   return (
     <>
-      {open && <OpenWorkoutBanner workout={open} />}
+      {/* Up next */}
+      <section className="grid gap-3 rounded-2xl border bg-card p-4">
+        {open ? (
+          <>
+            <p className="text-sm text-muted-foreground">In progress</p>
+            <p className="text-xl font-semibold">{open.name}</p>
+            <StartWorkoutForm sessionId={open.session_id ?? ""} openWorkout={{ id: open.id, name: open.name }} />
+          </>
+        ) : next?.session ? (
+          <>
+            <p className="text-sm text-muted-foreground">{next.isToday ? "Today" : `Next · ${shortDay(next.date, next.dayOfWeek)}`}</p>
+            <p className="text-xl font-semibold">{next.session.name}</p>
+            <p className="text-sm text-muted-foreground">
+              {sessionInfo.get(next.session.id)?.exerciseCount} exercises · ~{sessionInfo.get(next.session.id)?.minutes} min · every set has a target
+            </p>
+            {next.isToday ? (
+              <StartWorkoutForm sessionId={next.session.id} openWorkout={null} />
+            ) : (
+              <StartWorkoutForm sessionId={next.session.id} openWorkout={null} label="Train today instead" variant="outline" />
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">No gym sessions in the next week.</p>
+        )}
+        {!open && (
+          <form action={startEmptyWorkout}>
+            <Button type="submit" variant="ghost" className="h-10 w-full">
+              <Plus aria-hidden /> Start an empty workout
+            </Button>
+          </form>
+        )}
+      </section>
+
+      {upcoming.behind > 0 && (
+        <p className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 px-3 py-2.5 text-sm">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+          <span>
+            {upcoming.behind} {upcoming.behind === 1 ? "session was" : "sessions were"} missed, so your next sessions moved forward. Nothing is skipped. Your goal date
+            takes this into account.
+          </span>
+        </p>
+      )}
+
       <section className="grid gap-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">This week</h2>
-          <p className="text-sm text-muted-foreground">
-            {SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}
-          </p>
+          <h2 className="text-lg font-semibold">Next 7 days</h2>
+          <Link href="/more/schedule" className="flex items-center gap-1 text-sm text-primary hover:underline">
+            <CalendarDays className="size-4" aria-hidden /> Change days
+          </Link>
         </div>
-        <WeekList days={week} />
+        <UpcomingWeek days={upcoming.days} sessionInfo={sessionInfo} cardio={loaded.program.cardio_plan.sessions} />
         <p className="text-sm text-muted-foreground">
-          Tap a session to see its exercises. Every {loaded.program.deload_every_weeks}th week is a lighter deload week.
+          {SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}. Every {loaded.program.deload_every_weeks}th week is a lighter deload week.
         </p>
       </section>
 
@@ -78,10 +123,18 @@ async function WorkoutContent() {
       </section>
 
       <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">History</h2>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">History</h2>
+          {streak > 0 && (
+            <p className="flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400">
+              <Flame className="size-4" aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
+            </p>
+          )}
+        </div>
+        <WorkoutCalendar today={today} workouts={calendar} />
         {recent.length ? (
           <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-            {recent.map((w) => (
+            {recent.slice(0, 8).map((w) => (
               <li key={w.id}>
                 <Link href={`/workout/history/${w.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
                   <span className="flex-1 font-medium">{w.name}</span>

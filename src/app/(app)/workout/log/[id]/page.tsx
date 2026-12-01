@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import type { PickerExercise } from "@/components/workout/ExercisePicker";
 import { WorkoutLogger } from "@/components/workout/WorkoutLogger";
 import { requireUser } from "@/lib/auth/session";
-import type { ProgressionRule } from "@/lib/training/progression";
-import { getLastTimeByExercise, getWorkoutWithSets } from "@/lib/workouts/queries";
+import { EXERCISES } from "@/lib/training/library";
+import { getCustomExercises, getExerciseHistory, getExerciseInfo, getWorkoutWithSets } from "@/lib/workouts/queries";
 import { buildLoggerExercises } from "@/lib/workouts/viewModel";
 
 export const metadata: Metadata = { title: "Workout in progress" };
@@ -28,32 +29,27 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
   const { workout, sets } = data;
   if (workout.finished_at) redirect(`/workout/history/${id}`);
 
-  let planned: { exercise_slug: string; position: number; sets: number; rep_min: number; rep_max: number; rest_seconds: number }[] = [];
-  let rule: ProgressionRule | null = null;
-  if (workout.session_id) {
-    const [{ data: ex }, { data: session }] = await Promise.all([
-      supabase.from("program_exercises").select("*").eq("session_id", workout.session_id).order("position"),
-      supabase.from("program_sessions").select("program_id").eq("id", workout.session_id).maybeSingle(),
-    ]);
-    planned = ex ?? [];
-    if (session) {
-      const { data: program } = await supabase.from("workout_programs").select("progression").eq("id", session.program_id).maybeSingle();
-      rule = (program?.progression as unknown as ProgressionRule) ?? null;
-    }
-  }
+  const [{ data: rows }, custom] = await Promise.all([
+    supabase.from("workout_exercises").select("*").eq("workout_log_id", id).order("position").order("id"),
+    getCustomExercises(supabase),
+  ]);
+  const slugs = [...new Set([...(rows ?? []).map((r) => r.exercise_slug), ...sets.map((s) => s.exercise_slug)])];
+  const [{ history, bests }, info] = await Promise.all([getExerciseHistory(supabase, slugs, id), getExerciseInfo(supabase, slugs)]);
+  const exercises = buildLoggerExercises({ rows: rows ?? [], saved: sets, history, bests, info });
 
-  const slugs = [...new Set([...planned.map((p) => p.exercise_slug), ...sets.map((s) => s.exercise_slug)])];
-  const lastTime = await getLastTimeByExercise(supabase, slugs, id);
-  const exercises = buildLoggerExercises({ planned, saved: sets, lastTime, rule, isDeload: workout.is_deload });
+  const library: PickerExercise[] = [
+    ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
+    ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
+  ];
 
   return (
-    <div className="grid gap-4">
-      <header>
-        <p className="text-sm text-muted-foreground">Workout in progress</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{workout.name}</h1>
-        <p className="text-sm text-muted-foreground">Each set saves when you tap ✓. You can leave and come back.</p>
-      </header>
-      <WorkoutLogger workoutId={id} isDeload={workout.is_deload} exercises={exercises} />
-    </div>
+    <WorkoutLogger
+      workoutId={id}
+      name={workout.name}
+      startedAt={Date.parse(workout.started_at)}
+      isDeload={workout.is_deload}
+      exercises={exercises}
+      library={library}
+    />
   );
 }

@@ -1,0 +1,71 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+
+/**
+ * Bottom sheet built on the native <dialog> (focus trap, Esc to close, top layer). Content is only
+ * rendered while open. Tapping the backdrop closes it.
+ */
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  description,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      if (typeof d.showModal === "function") d.showModal();
+      else d.setAttribute("open", "");
+    } else if (!open && d.open) {
+      if (typeof d.close === "function") d.close();
+      else d.removeAttribute("open");
+    }
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      {open && (
+        <div className="grid gap-4 px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto h-1.5 w-10 rounded-full bg-muted" aria-hidden />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 id={titleId} className="text-lg font-semibold">
+                {title}
+              </h2>
+              {description && <p className="text-sm text-muted-foreground">{description}</p>}
+            </div>
+            <button type="button" onClick={onClose} className="-mr-1 grid size-9 place-items-center rounded-full hover:bg-muted" aria-label="Close">
+              <X className="size-5" aria-hidden />
+            </button>
+          </div>
+          {children}
+        </div>
+      )}
+    </dialog>
+  );
+}

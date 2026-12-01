@@ -100,6 +100,95 @@ describe("startWorkout", () => {
   });
 });
 
+describe("startWorkout targets", () => {
+  it("stores each exercise with server-decided targets from history", async () => {
+    respond = (op) => {
+      if (op.table === "program_sessions") return { data: { id: SESSION, name: "Upper A", kind: "lifting", program_id: "p1" } };
+      if (op.table === "workout_programs") return { data: { created_at: "2027-01-20T10:00:00Z", deload_every_weeks: 8, progression: null } };
+      if (op.table === "program_exercises") return { data: [{ exercise_slug: "barbell-bench-press", position: 1, sets: 3, rep_min: 6, rep_max: 10, rest_seconds: 150 }] };
+      if (op.table === "workout_sets" && call(op, "select"))
+        return { data: [1, 2, 3].map((n) => ({ workout_log_id: "old", exercise_slug: "barbell-bench-press", set_number: n, weight_kg: 10, reps: 8, rpe: null, set_type: "normal", target_reps: null })) };
+      if (op.table === "workout_logs" && call(op, "in")) return { data: [{ id: "old", performed_on: "2027-01-23", started_at: "2027-01-23T10:00:00Z", is_deload: false }] };
+      if (op.table === "workout_logs" && call(op, "insert")) return { data: { id: WORKOUT } };
+      return {};
+    };
+    expect(await redirectOf(workout.startWorkout(form({ sessionId: SESSION })))).toBe(`/workout/log/${WORKOUT}`);
+    const [rows] = call(find("workout_exercises", "insert"), "insert") as [Record<string, unknown>[]];
+    expect(rows[0]).toMatchObject({
+      workout_log_id: WORKOUT,
+      exercise_slug: "barbell-bench-press",
+      target_reason: "add_reps",
+      targets: [1, 2, 3].map((n) => ({ setNumber: n, weightKg: 10, reps: 9 })),
+    });
+  });
+});
+
+describe("editing exercises", () => {
+  const WE = "33333333-3333-4333-8333-333333333333";
+
+  it("adds an exercise at the end with targets", async () => {
+    respond = (op) => {
+      if (op.table === "workout_exercises" && call(op, "insert")) return { data: { id: WE } };
+      if (op.table === "workout_exercises") return { data: [{ id: "a", position: 1, exercise_slug: "barbell-bench-press", superset_group: null }] };
+      return {};
+    };
+    expect(await workout.addExercise({ workoutId: WORKOUT, exerciseSlug: "pull-up" })).toEqual({ ok: true, id: WE });
+    expect(call(find("workout_exercises", "insert"), "insert")?.[0]).toMatchObject({ position: 2, exercise_slug: "pull-up", target_reason: "first_time", workout_log_id: WORKOUT });
+  });
+
+  it("won't add the same exercise twice", async () => {
+    respond = (op) => (op.table === "workout_exercises" ? { data: [{ id: "a", position: 1, exercise_slug: "pull-up", superset_group: null }] } : {});
+    expect(await workout.addExercise({ workoutId: WORKOUT, exerciseSlug: "pull-up" })).toMatchObject({ ok: false });
+    expect(find("workout_exercises", "insert")).toBeUndefined();
+  });
+
+  it("won't replace an exercise that already has sets logged", async () => {
+    respond = (op) => {
+      if (op.table === "workout_exercises") return { data: { id: WE, workout_log_id: WORKOUT, exercise_slug: "barbell-bench-press", position: 1, target_sets: 3, rep_min: 6, rep_max: 10, rest_seconds: 150 } };
+      if (op.table === "workout_sets") return { count: 2 };
+      return {};
+    };
+    expect(await workout.replaceExercise({ id: WE, exerciseSlug: "dumbbell-bench-press" })).toMatchObject({ ok: false, error: expect.stringMatching(/logged sets/) });
+    expect(find("workout_exercises", "update")).toBeUndefined();
+  });
+
+  it("removing an exercise also removes its logged sets", async () => {
+    respond = (op) => (op.table === "workout_exercises" && call(op, "select") ? { data: { workout_log_id: WORKOUT, exercise_slug: "pull-up" } } : {});
+    expect(await workout.removeExercise({ id: WE })).toEqual({ ok: true });
+    expect(call(find("workout_sets", "delete"), "eq")).toEqual(["workout_log_id", WORKOUT]);
+    expect(find("workout_exercises", "delete")).toBeDefined();
+  });
+
+  it("supersets the exercise with the next one", async () => {
+    respond = (op) =>
+      op.table === "workout_exercises" && call(op, "maybeSingle")
+        ? { data: { workout_log_id: WORKOUT } }
+        : op.table === "workout_exercises"
+          ? { data: [
+              { id: WE, position: 1, exercise_slug: "a", superset_group: null },
+              { id: "b", position: 2, exercise_slug: "b", superset_group: null },
+            ] }
+          : {};
+    expect(await workout.setSuperset({ id: WE, join: true })).toEqual({ ok: true });
+    const upd = find("workout_exercises", "update");
+    expect(call(upd, "update")).toEqual([{ superset_group: 1 }]);
+    expect(call(upd, "in")).toEqual(["id", [WE, "b"]]);
+  });
+
+  it("rest time can be remembered for future workouts", async () => {
+    respond = (op) => (op.table === "workout_exercises" ? { data: { exercise_slug: "pull-up" } } : {});
+    expect(await workout.setRestTime({ id: WE, restSeconds: 120, remember: true })).toEqual({ ok: true });
+    expect(call(find("exercise_prefs", "upsert"), "upsert")?.[0]).toEqual({ user_id: "user-1", exercise_slug: "pull-up", rest_seconds: 120 });
+  });
+
+  it("creates a custom exercise owned by you", async () => {
+    const r = await workout.createCustomExercise({ name: "Landmine Press", primaryMuscle: "shoulders", equipment: "barbell", mechanic: "compound" });
+    expect(r).toMatchObject({ ok: true, id: expect.stringMatching(/^custom-[0-9a-f]{10}$/) });
+    expect(call(find("exercises", "insert"), "insert")?.[0]).toMatchObject({ name: "Landmine Press", pattern: "vertical_push", user_id: "user-1" });
+    expect(await workout.createCustomExercise({ name: "x", primaryMuscle: "nope", equipment: "barbell", mechanic: "compound" })).toMatchObject({ ok: false });
+  });
+});
+
 describe("saveSet", () => {
   const set = {
     workoutId: WORKOUT,
@@ -109,9 +198,7 @@ describe("saveSet", () => {
     weightKg: 62.5,
     reps: 8,
     rpe: 8.5,
-    isWarmup: false,
-    targetRepMin: 6,
-    targetRepMax: 8,
+    setType: "normal",
   };
 
   it("upserts on (workout, exercise, set number)", async () => {
@@ -120,6 +207,23 @@ describe("saveSet", () => {
     const [row, opts] = call(find("workout_sets", "upsert"), "upsert") as [Record<string, unknown>, Record<string, unknown>];
     expect(row).toMatchObject({ user_id: "user-1", workout_log_id: WORKOUT, set_number: 2, weight_kg: 62.5, reps: 8, rpe: 8.5 });
     expect(opts).toEqual({ onConflict: "workout_log_id,exercise_slug,set_number" });
+  });
+
+  it("copies the set's target from the workout's stored targets (never from the client)", async () => {
+    respond = (op) => {
+      if (op.table === "workout_exercises") return { data: { rep_min: 6, rep_max: 10, targets: [{ setNumber: 2, weightKg: 62.5, reps: 9 }] } };
+      return { data: { id: "set-1" } };
+    };
+    await workout.saveSet({ ...set, targetReps: 1, targetWeightKg: 999 });
+    const [row] = call(find("workout_sets", "upsert"), "upsert") as [Record<string, unknown>];
+    expect(row).toMatchObject({ set_type: "normal", target_rep_min: 6, target_rep_max: 10, target_weight_kg: 62.5, target_reps: 9 });
+  });
+
+  it("warm-ups don't get a target", async () => {
+    respond = (op) => (op.table === "workout_exercises" ? { data: { rep_min: 6, rep_max: 10, targets: [{ setNumber: 2, weightKg: 62.5, reps: 9 }] } } : { data: { id: "s" } });
+    await workout.saveSet({ ...set, setType: "warmup" });
+    const [row] = call(find("workout_sets", "upsert"), "upsert") as [Record<string, unknown>];
+    expect(row).toMatchObject({ set_type: "warmup", target_weight_kg: null, target_reps: null });
   });
 
   it("returns a readable error and writes nothing for bad input", async () => {
@@ -137,11 +241,14 @@ describe("finishWorkout", () => {
   });
 
   it("sets finished_at and notes, then goes to the summary", async () => {
-    respond = (op) => (op.table === "workout_sets" ? { count: 5 } : {});
-    expect(await redirectOf(workout.finishWorkout({ workoutId: WORKOUT, notes: " felt strong " }))).toBe(`/workout/history/${WORKOUT}`);
-    const update = call(find("workout_logs", "update"), "update")?.[0] as { finished_at: string; notes: string };
+    const started = new Date(Date.now() - 3600_000).toISOString();
+    respond = (op) => (op.table === "workout_sets" ? { count: 5 } : op.table === "workout_logs" && call(op, "select") ? { data: { started_at: started } } : {});
+    expect(await redirectOf(workout.finishWorkout({ workoutId: WORKOUT, notes: " felt strong " }))).toBe(`/workout/history/${WORKOUT}?done=1`);
+    const update = call(find("workout_logs", "update"), "update")?.[0] as { finished_at: string; notes: string; duration_seconds: number };
     expect(update.notes).toBe("felt strong");
     expect(Date.parse(update.finished_at)).not.toBeNaN();
+    expect(update.duration_seconds).toBeGreaterThanOrEqual(3599);
+    expect(update.duration_seconds).toBeLessThan(3700);
   });
 });
 

@@ -11,9 +11,7 @@ const set = {
   weightKg: 62.5,
   reps: 8,
   rpe: 8,
-  isWarmup: false,
-  targetRepMin: 6,
-  targetRepMax: 8,
+  setType: "normal",
 };
 const paths = (r: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) => (r.success ? [] : r.error!.issues.map((i) => i.path.join(".")));
 
@@ -22,6 +20,12 @@ describe("saveSetSchema", () => {
     expect(saveSetSchema.safeParse(set).success).toBe(true);
     expect(saveSetSchema.safeParse({ ...set, weightKg: 0, rpe: null }).success).toBe(true);
     expect(saveSetSchema.safeParse({ ...set, rpe: 7.5 }).success).toBe(true);
+  });
+
+  it("accepts custom exercises and every set type; defaults to a normal set", () => {
+    expect(saveSetSchema.safeParse({ ...set, exerciseSlug: "custom-0a1b2c3d4e" }).success).toBe(true);
+    for (const t of ["warmup", "normal", "drop", "failure"]) expect(saveSetSchema.safeParse({ ...set, setType: t }).success).toBe(true);
+    expect(saveSetSchema.parse({ ...set, setType: undefined }).setType).toBe("normal");
   });
 
   it.each([
@@ -34,7 +38,8 @@ describe("saveSetSchema", () => {
     ["rpe", { rpe: 7.3 }],
     ["setNumber", { setNumber: 0 }],
     ["workoutId", { workoutId: "nope" }],
-    ["targetRepMax", { targetRepMin: 10, targetRepMax: 8 }],
+    ["setType", { setType: "giant" }],
+    ["exerciseSlug", { exerciseSlug: "custom-Bad Slug" }],
   ])("rejects bad %s", (path, patch) => expect(paths(saveSetSchema.safeParse({ ...set, ...patch }))).toContain(path));
 });
 

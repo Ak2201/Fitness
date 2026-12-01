@@ -1,17 +1,26 @@
 "use client";
 
-import { Timer, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Minus, Plus, SkipForward } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { formatRest } from "@/lib/training/format";
 
-/** Countdown shown after a set is saved. `endsAt` is a timestamp; null hides the timer. */
-export function RestTimer({ endsAt, onAdjust, onClose }: { endsAt: number | null; onAdjust: (seconds: number) => void; onClose: () => void }) {
-  // The clock is only read in the effect (never while rendering), so server rendering stays stable.
+export interface RestState {
+  endsAt: number;
+  totalSeconds: number;
+  /** e.g. "Next: Bench Press set 3 · 62.5 kg × 9" */
+  next?: string;
+}
+
+/**
+ * Rest countdown bar shown after a set is ticked: a progress ring, −15 s / +15 s, and Skip.
+ * Vibrates once when the rest is over (where supported). The clock is only read in effects.
+ */
+export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null; onAdjust: (seconds: number) => void; onClose: () => void }) {
   const [now, setNow] = useState<number | null>(null);
+  const buzzed = useRef<number | null>(null);
 
   useEffect(() => {
-    if (endsAt === null) return;
+    if (rest === null) return;
     const tick = () => setNow(Date.now());
     const first = setTimeout(tick, 0);
     const id = setInterval(tick, 250);
@@ -19,29 +28,74 @@ export function RestTimer({ endsAt, onAdjust, onClose }: { endsAt: number | null
       clearTimeout(first);
       clearInterval(id);
     };
-  }, [endsAt]);
+  }, [rest]);
 
-  if (endsAt === null || now === null) return null;
-  const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  const left = rest && now !== null ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : null;
   const done = left === 0;
 
+  useEffect(() => {
+    if (!done || !rest || buzzed.current === rest.endsAt) return;
+    buzzed.current = rest.endsAt;
+    try {
+      navigator.vibrate?.([200, 100, 200]);
+    } catch {
+      // Vibration isn't available everywhere; the colour change is the main signal.
+    }
+  }, [done, rest]);
+
+  if (rest === null || left === null) return null;
+  const progress = rest.totalSeconds > 0 ? Math.min(1, left / rest.totalSeconds) : 0;
+  const R = 18;
+  const C = 2 * Math.PI * R;
+
   return (
-    <div
-      role="timer"
-      aria-live={done ? "assertive" : "off"}
-      className="fixed inset-x-0 bottom-16 z-30 px-4 pb-[env(safe-area-inset-bottom)] md:bottom-4 md:left-60"
-    >
-      <div className={`mx-auto flex max-w-3xl items-center gap-3 rounded-2xl px-4 py-3 shadow-lg ${done ? "bg-emerald-600 text-white" : "bg-foreground text-background"}`}>
-        <Timer className="size-5 shrink-0" aria-hidden />
-        <p className="flex-1 font-medium tabular-nums">{done ? "Rest done. Next set!" : `Rest ${formatRest(left)}`}</p>
+    <div className="fixed inset-x-0 bottom-16 z-30 px-3 pb-[env(safe-area-inset-bottom)] md:bottom-4 md:left-60">
+      <div
+        role="timer"
+        aria-live={done ? "assertive" : "off"}
+        aria-label={done ? "Rest done" : `Rest ${formatRest(left)} left`}
+        className={`animate-slide-up mx-auto flex max-w-3xl items-center gap-3 rounded-2xl px-3 py-2.5 shadow-xl transition-colors duration-300 ${
+          done ? "bg-emerald-600 text-white" : "bg-foreground text-background"
+        }`}
+      >
+        <svg viewBox="0 0 44 44" className="size-11 shrink-0 -rotate-90" aria-hidden>
+          <circle cx="22" cy="22" r={R} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="4" />
+          <circle
+            cx="22"
+            cy="22"
+            r={R}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray={C}
+            strokeDashoffset={C * (1 - progress)}
+            className="transition-[stroke-dashoffset] duration-300 ease-linear"
+          />
+        </svg>
+        <div className="min-w-0 flex-1">
+          <p className="text-lg leading-tight font-semibold tabular-nums">{done ? "Rest done. Go!" : formatRest(left)}</p>
+          {rest.next && <p className="truncate text-xs opacity-75">{rest.next}</p>}
+        </div>
         {!done && (
-          <Button size="sm" variant="secondary" onClick={() => onAdjust(30)}>
-            +30s
-          </Button>
+          <>
+            <button type="button" onClick={() => onAdjust(-15)} className="grid h-10 min-w-10 place-items-center rounded-xl bg-white/10 px-2 text-sm font-medium active:scale-95" aria-label="15 seconds less">
+              <span className="flex items-center">
+                <Minus className="size-3.5" aria-hidden />
+                15
+              </span>
+            </button>
+            <button type="button" onClick={() => onAdjust(15)} className="grid h-10 min-w-10 place-items-center rounded-xl bg-white/10 px-2 text-sm font-medium active:scale-95" aria-label="15 seconds more">
+              <span className="flex items-center">
+                <Plus className="size-3.5" aria-hidden />
+                15
+              </span>
+            </button>
+          </>
         )}
-        <Button size="icon-sm" variant="ghost" className="text-inherit hover:bg-white/10" onClick={onClose} aria-label="Close rest timer">
-          <X aria-hidden />
-        </Button>
+        <button type="button" onClick={onClose} className="grid h-10 place-items-center rounded-xl bg-white/15 px-3 text-sm font-semibold active:scale-95" aria-label={done ? "Close rest timer" : "Skip rest"}>
+          {done ? "OK" : <SkipForward className="size-4" aria-hidden />}
+        </button>
       </div>
     </div>
   );

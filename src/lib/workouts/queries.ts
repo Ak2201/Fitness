@@ -1,7 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/types/database";
+import { EXERCISES_BY_SLUG } from "@/lib/training/library";
+import type { PastSession } from "@/lib/training/overload";
 import { bestE1RM } from "./e1rm";
+import { bestsFrom, type ExerciseBests, type SetType } from "./records";
+import type { ExerciseInfo } from "./start";
 
 type Client = SupabaseClient<Database>;
 
@@ -24,8 +28,15 @@ export async function getWorkoutWithSets(supabase: Client, id: string) {
 
 export type WorkoutSet = ReturnType<typeof normalizeSet>;
 function normalizeSet(s: Tables<"workout_sets">) {
-  return { ...s, weight_kg: Number(s.weight_kg), rpe: s.rpe === null ? null : Number(s.rpe) };
+  return {
+    ...s,
+    weight_kg: Number(s.weight_kg),
+    rpe: s.rpe === null ? null : Number(s.rpe),
+    set_type: (SET_TYPES.includes(s.set_type as SetType) ? s.set_type : "normal") as SetType,
+    target_weight_kg: s.target_weight_kg === null ? null : Number(s.target_weight_kg),
+  };
 }
+const SET_TYPES: readonly SetType[] = ["warmup", "normal", "drop", "failure"];
 
 export interface LastTime {
   date: string;
@@ -139,4 +150,92 @@ export async function getStrengthHistory(supabase: Client) {
       [...perDate].map(([date, e1rm]) => ({ date, e1rm })).sort((a, b) => a.date.localeCompare(b.date)),
     ]),
   );
+}
+
+/**
+ * Per exercise, from finished workouts (excluding `excludeWorkoutId`): the last few sessions' working
+ * sets (newest first, for progressive overload and the "Previous" column) and all-time bests.
+ */
+export async function getExerciseHistory(
+  supabase: Client,
+  slugs: readonly string[],
+  excludeWorkoutId: string | null,
+  sessionsPerExercise = 4,
+): Promise<{ history: Map<string, PastSession[]>; bests: Map<string, ExerciseBests> }> {
+  const history = new Map<string, PastSession[]>();
+  const bests = new Map<string, ExerciseBests>();
+  if (slugs.length === 0) return { history, bests };
+
+  let q = supabase
+    .from("workout_sets")
+    .select("workout_log_id, exercise_slug, set_number, weight_kg, reps, rpe, set_type, target_reps")
+    .in("exercise_slug", slugs as string[])
+    .order("created_at", { ascending: false })
+    .limit(3000);
+  if (excludeWorkoutId) q = q.neq("workout_log_id", excludeWorkoutId);
+  const { data: sets } = await q;
+  if (!sets?.length) return { history, bests };
+
+  const ids = [...new Set(sets.map((s) => s.workout_log_id))];
+  const { data: workouts } = await supabase
+    .from("workout_logs")
+    .select("id, performed_on, started_at, is_deload")
+    .in("id", ids)
+    .not("finished_at", "is", null);
+  const finished = new Map((workouts ?? []).map((w) => [w.id, w]));
+
+  for (const slug of slugs) {
+    const mine = sets.filter((s) => s.exercise_slug === slug && finished.has(s.workout_log_id));
+    bests.set(slug, bestsFrom(mine.map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps, setType: s.set_type as SetType }))));
+    const byWorkout = [...new Set(mine.map((s) => s.workout_log_id))]
+      .map((id) => finished.get(id)!)
+      .sort((a, b) => (a.started_at < b.started_at ? 1 : -1))
+      .slice(0, sessionsPerExercise);
+    history.set(
+      slug,
+      byWorkout
+        .map((w) => ({
+          date: w.performed_on,
+          isDeload: w.is_deload,
+          sets: mine
+            .filter((s) => s.workout_log_id === w.id && s.set_type !== "warmup")
+            .sort((a, b) => a.set_number - b.set_number)
+            .map((s) => ({ weightKg: Number(s.weight_kg), reps: s.reps, rpe: s.rpe === null ? null : Number(s.rpe), targetReps: s.target_reps })),
+        }))
+        .filter((p) => p.sets.length > 0),
+    );
+  }
+  return { history, bests };
+}
+
+/** Name/equipment for library and custom exercises (custom ones come from the database, RLS-scoped). */
+export async function getExerciseInfo(supabase: Client, slugs: readonly string[]): Promise<(slug: string) => ExerciseInfo | null> {
+  const custom = slugs.filter((s) => !EXERCISES_BY_SLUG.has(s));
+  const map = new Map<string, ExerciseInfo>();
+  if (custom.length) {
+    const { data } = await supabase.from("exercises").select("slug, name, equipment, mechanic, pattern").in("slug", custom);
+    for (const e of data ?? []) map.set(e.slug, e as unknown as ExerciseInfo);
+  }
+  return (slug) => EXERCISES_BY_SLUG.get(slug) ?? map.get(slug) ?? null;
+}
+
+/** The user's custom exercises. */
+export async function getCustomExercises(supabase: Client) {
+  const { data } = await supabase
+    .from("exercises")
+    .select("slug, name, primary_muscle, equipment, mechanic, pattern")
+    .not("user_id", "is", null)
+    .order("name");
+  return data ?? [];
+}
+
+/** Per-exercise rest time and weight step the user set. */
+export async function getExercisePrefs(supabase: Client, slugs: readonly string[]) {
+  const out = new Map<string, { restSeconds: number | null; incrementKg: number | null; note: string | null }>();
+  if (slugs.length === 0) return out;
+  const { data } = await supabase.from("exercise_prefs").select("exercise_slug, rest_seconds, increment_kg, note").in("exercise_slug", slugs as string[]);
+  for (const p of data ?? []) {
+    out.set(p.exercise_slug, { restSeconds: p.rest_seconds, incrementKg: p.increment_kg === null ? null : Number(p.increment_kg), note: p.note });
+  }
+  return out;
 }

@@ -259,14 +259,14 @@ isOneToOne: false
                   ]
                 },"workout_exercises": {
                   Row: {
-                    "exercise_slug": string,"id": string,"notes": string | null,"position": number,"rep_max": number | null,"rep_min": number | null,"rest_seconds": number,"superset_group": number | null,"target_sets": number,"user_id": string,"workout_log_id": string
+                    "exercise_slug": string,"id": string,"notes": string | null,"position": number,"rep_max": number | null,"rep_min": number | null,"rest_seconds": number,"superset_group": number | null,"target_note": string | null,"target_reason": string | null,"target_sets": number,"targets": NonNullable<Json>,"user_id": string,"workout_log_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "exercise_slug": string,"id"?: string,"notes"?: string | null,"position": number,"rep_max"?: number | null,"rep_min"?: number | null,"rest_seconds"?: number,"superset_group"?: number | null,"target_sets": number,"user_id"?: string,"workout_log_id": string
+                    "exercise_slug": string,"id"?: string,"notes"?: string | null,"position": number,"rep_max"?: number | null,"rep_min"?: number | null,"rest_seconds"?: number,"superset_group"?: number | null,"target_note"?: string | null,"target_reason"?: string | null,"target_sets": number,"targets"?: NonNullable<Json>,"user_id"?: string,"workout_log_id": string
                   }
                   Update: {
-                    "exercise_slug"?: string,"id"?: string,"notes"?: string | null,"position"?: number,"rep_max"?: number | null,"rep_min"?: number | null,"rest_seconds"?: number,"superset_group"?: number | null,"target_sets"?: number,"user_id"?: string,"workout_log_id"?: string
+                    "exercise_slug"?: string,"id"?: string,"notes"?: string | null,"position"?: number,"rep_max"?: number | null,"rep_min"?: number | null,"rest_seconds"?: number,"superset_group"?: number | null,"target_note"?: string | null,"target_reason"?: string | null,"target_sets"?: number,"targets"?: NonNullable<Json>,"user_id"?: string,"workout_log_id"?: string
                   }
                   Relationships: [
                     {

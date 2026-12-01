@@ -203,4 +203,43 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       expect((await b.from("workout_exercises").insert({ user_id: userB, workout_log_id: workoutA, position: 2, exercise_slug: "pull-up", target_sets: 3 })).error).not.toBeNull();
     });
   });
+
+  describe("Phase 8 tables", () => {
+    const KEY = "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM";
+    const endpointA = `https://push.example/${randomUUID()}`;
+
+    beforeAll(async () => {
+      const rows = await Promise.all([
+        a.from("saved_meals").insert({ user_id: userA, name: "My breakfast", items: [{ name: "Oats", quantity: 50, unit: "g" }] }),
+        a.from("reminder_settings").insert({ user_id: userA, timezone: "Asia/Kolkata", lunch_at: "13:00" }),
+        a.rpc("claim_push_subscription", { p_endpoint: endpointA, p_p256dh: KEY, p_auth: "authsecret123456" }),
+      ]);
+      for (const r of rows) expect(r.error).toBeNull();
+      expect((await admin.from("reminder_log").insert({ user_id: userA, kind: "lunch", local_date: "2026-12-01" })).error).toBeNull();
+    });
+
+    const TABLES = ["saved_meals", "reminder_settings", "push_subscriptions", "reminder_log"] as const;
+
+    it("A reads their own rows; B and anon read none", async () => {
+      for (const t of TABLES) {
+        expect((await a.from(t).select("user_id")).data, t).toHaveLength(1);
+        expect((await b.from(t).select("user_id")).data, t).toEqual([]);
+        expect((await anon.from(t).select("user_id")).data ?? [], t).toEqual([]);
+      }
+    });
+
+    it("B can't change or delete A's rows, and nobody can write the reminder log", async () => {
+      expect((await b.from("saved_meals").update({ name: "hacked" }).eq("user_id", userA).select()).data).toEqual([]);
+      for (const t of TABLES) await b.from(t).delete().eq("user_id", userA);
+      for (const t of TABLES) expect((await admin.from(t).select("user_id").eq("user_id", userA)).data, t).toHaveLength(1);
+      expect((await a.from("reminder_log").insert({ user_id: userA, kind: "gym", local_date: "2026-12-01" })).error).not.toBeNull();
+    });
+
+    it("B can't insert rows for A, and the job functions aren't callable from the API", async () => {
+      expect((await b.from("saved_meals").insert({ user_id: userA, name: "x", items: [{ name: "x" }] })).error).not.toBeNull();
+      expect((await b.from("reminder_settings").insert({ user_id: userA, timezone: "UTC" })).error).not.toBeNull();
+      expect((await anon.rpc("forget_push_subscriptions", { p_secret: "guess", p_endpoints: [endpointA] })).error).not.toBeNull();
+      expect((await admin.from("push_subscriptions").select("id").eq("endpoint", endpointA)).data).toHaveLength(1);
+    });
+  });
 });

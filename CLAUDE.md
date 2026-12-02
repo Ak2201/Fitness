@@ -43,7 +43,9 @@ Single user first, but always multi-user safe (auth + RLS).
   Gym/cardio days live in `training_schedule`; changing them creates a new plan version.
 - Workouts work like Hevy (Phase 9) in our own design and wording; never copy its branding, names or visuals.
   - Units: `profiles.weight_unit` (kg/lb) and `distance_unit` (km/mi), set in More → Units. Storage is always kg and
-    metres; convert only at display/input with `src/lib/units` (no hard-coded "kg" in workout UI).
+    metres; convert only at display/input with `src/lib/units` (no hard-coded "kg" in workout UI). Body weight too:
+    `formatBodyWeight`/`bodyWeightInputToKg` (lb to 1 dp, no plate grid); weigh-ins send `{ weight, unit }` and
+    `makeWeighInSchema` converts on the server.
   - Tracking types: `exercises.tracking_type` (weight_reps, bodyweight_reps, weighted/assisted_bodyweight, duration,
     distance_duration, weight_distance) decides inputs, previous, targets, volume and records
     (`src/lib/workouts/tracking.ts`); `workout_sets` per-type checks live in `private.check_workout_set_values`.

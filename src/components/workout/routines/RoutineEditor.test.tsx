@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyRoutineSet } from "@/lib/workouts/routines";
@@ -70,6 +70,23 @@ describe("RoutineEditor", () => {
       { ...emptyRoutineSet(), weightKg: 61.23, reps: 6 },
     ]);
     expect(push).toHaveBeenCalledWith(`/workout/routines/${ROUTINE}`);
+  });
+
+  it("adds several picked exercises at once, as a superset", async () => {
+    const user = userEvent.setup();
+    const lib = [...library, { slug: "deadlift", name: "Deadlift", primaryMuscle: "hamstrings", equipment: "barbell" }];
+    render(<RoutineEditor initial={initial} folders={[]} library={lib} types={{ ...types, deadlift: "weight_reps" }} />);
+    await user.click(screen.getByRole("button", { name: /Add exercise/ }));
+    const sheet = within(screen.getByRole("dialog"));
+    await user.click(sheet.getByRole("button", { name: /Barbell Back Squat/ }));
+    await user.click(sheet.getByRole("button", { name: /Deadlift/ }));
+    await user.click(sheet.getByRole("button", { name: /Superset/ }));
+    await user.click(screen.getByRole("button", { name: "Save routine" }));
+    await waitFor(() => expect(saveRoutine).toHaveBeenCalled());
+    const ex = saveRoutine.mock.calls[0][0].exercises as { exerciseSlug: string; supersetGroup: number | null }[];
+    expect(ex.map((e) => e.exerciseSlug)).toEqual(["barbell-bench-press", "plank", "barbell-back-squat", "deadlift"]);
+    expect(ex[2].supersetGroup).not.toBeNull();
+    expect(ex[3].supersetGroup).toBe(ex[2].supersetGroup);
   });
 
   it("explains bad input instead of saving", async () => {

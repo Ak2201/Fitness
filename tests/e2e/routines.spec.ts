@@ -39,6 +39,7 @@ test("create a routine, start it, finish with changes, update the routine, save 
   await page.getByRole("button", { name: "Add exercise" }).click();
   await page.getByRole("dialog").getByLabel("Search exercises").fill("Barbell Bench Press");
   await page.getByRole("dialog").getByRole("button", { name: /^B Barbell Bench Press/ }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add 1 exercise" }).click();
   const bench = page.getByRole("region", { name: "Barbell Bench Press" });
   await expect(bench.getByLabel("Barbell Bench Press set 3 reps")).toHaveValue("8-12");
   await bench.getByLabel("Barbell Bench Press set 1 type").selectOption("warmup");

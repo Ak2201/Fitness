@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BESTS } from "@/lib/workouts/records";
@@ -8,16 +8,18 @@ import type { LoggerExercise, SavedSet } from "@/lib/workouts/viewModel";
 const saveSet = vi.fn();
 const deleteSet = vi.fn();
 const replaceExercise = vi.fn();
+const addExercise = vi.fn();
+const setSuperset = vi.fn();
 const updateWorkoutDetails = vi.fn();
 const deleteWorkout = vi.fn();
 vi.mock("@/app/(app)/workout/actions", () => ({
   saveSet: (...a: unknown[]) => saveSet(...a),
   deleteSet: (...a: unknown[]) => deleteSet(...a),
-  addExercise: vi.fn(),
+  addExercise: (...a: unknown[]) => addExercise(...a),
   replaceExercise: (...a: unknown[]) => replaceExercise(...a),
   moveExercise: vi.fn(),
   removeExercise: vi.fn(),
-  setSuperset: vi.fn(),
+  setSuperset: (...a: unknown[]) => setSuperset(...a),
   setRestTime: vi.fn(),
   updateExerciseNote: vi.fn(),
   createCustomExercise: vi.fn(),
@@ -176,5 +178,23 @@ describe("WorkoutEditor", () => {
     expect(deleteWorkout).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Yes, delete" }));
     await waitFor(() => expect(deleteWorkout).toHaveBeenCalledWith({ id: WORKOUT }));
+  });
+
+  it("adds several picked exercises at once, as a superset", async () => {
+    addExercise.mockReset().mockResolvedValueOnce({ ok: true, id: "we-8" }).mockResolvedValueOnce({ ok: true, id: "we-9" });
+    setSuperset.mockReset().mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    const library = [
+      { slug: "pull-up", name: "Pull-Up", primaryMuscle: "lats", equipment: "bodyweight" },
+      { slug: "cable-row", name: "Cable Row", primaryMuscle: "lats", equipment: "cable" },
+    ];
+    render(<WorkoutEditor workoutId={WORKOUT} details={details} exercises={[bench]} library={library} />);
+    await user.click(screen.getByRole("button", { name: /Add exercise/ }));
+    const sheet = within(screen.getByRole("dialog"));
+    await user.click(sheet.getByRole("button", { name: /Pull-Up/ }));
+    await user.click(sheet.getByRole("button", { name: /Cable Row/ }));
+    await user.click(sheet.getByRole("button", { name: /Superset/ }));
+    await waitFor(() => expect(setSuperset).toHaveBeenCalledWith({ id: "we-8", join: true }));
+    expect(addExercise.mock.calls.map((c) => (c[0] as { exerciseSlug: string }).exerciseSlug)).toEqual(["pull-up", "cable-row"]);
   });
 });

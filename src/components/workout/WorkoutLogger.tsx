@@ -4,7 +4,7 @@ import { ChevronDown, CircleAlert, CloudOff, Dumbbell, Plus } from "lucide-react
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { addExercise, discardWorkout, finishWorkout, reorderExercises, replaceExercise, setSuperset } from "@/app/(app)/workout/actions";
+import { discardWorkout, finishWorkout, reorderExercises, replaceExercise } from "@/app/(app)/workout/actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DISCLAIMER } from "@/lib/config";
@@ -12,6 +12,7 @@ import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
 import { loadRest, saveRest } from "@/lib/workouts/restStore";
 import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
 import { restNextLabel } from "@/lib/workouts/restNext";
+import { addExercisesToWorkout } from "./addExercises";
 import { ExerciseActions, type ExerciseMenuView } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet, type PendingApi } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
@@ -203,25 +204,8 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
           const r = await replaceExercise({ id: p.id, exerciseSlug: slugs[0] });
           if (!r.ok) setError(r.error);
         } else {
-          const added: string[] = [];
-          for (const slug of slugs) {
-            const r = await addExercise({ workoutId, exerciseSlug: slug });
-            if (!r.ok) {
-              setError(r.error);
-              break;
-            }
-            if (r.id) added.push(r.id);
-          }
-          // Superset: link each new exercise with the next one.
-          if (asSuperset && added.length > 1) {
-            for (const id of added.slice(0, -1)) {
-              const r = await setSuperset({ id, join: true });
-              if (!r.ok) {
-                setError(r.error);
-                break;
-              }
-            }
-          }
+          const err = await addExercisesToWorkout(workoutId, slugs, asSuperset);
+          if (err) setError(err);
         }
       } catch {
         setError("Changing exercises needs a connection. Try again when you have signal.");

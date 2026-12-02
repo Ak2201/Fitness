@@ -4,7 +4,7 @@ import { ChevronLeft, Dumbbell, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, useTransition } from "react";
-import { addExercise, reorderExercises, replaceExercise } from "@/app/(app)/workout/actions";
+import { reorderExercises, replaceExercise } from "@/app/(app)/workout/actions";
 import { updateWorkoutDetails } from "@/app/(app)/workout/history/actions";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
@@ -15,6 +15,7 @@ import { ExerciseActions, type ExerciseMenuView } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
 import { ReorderSheet } from "./ReorderSheet";
+import { addExercisesToWorkout } from "./addExercises";
 
 /** The finished workout's details as the user sees them (local date and time, whole minutes). */
 export interface EditDetails {
@@ -82,14 +83,21 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
   const menuEx = exercises.find((e) => e.id === menuFor && e.id !== null) as (LoggerExercise & { id: string }) | undefined;
   const menuIndex = menuEx ? exercises.indexOf(menuEx) : -1;
 
-  const pick = (slug: string) => {
+  const pick = (slugs: readonly string[], asSuperset = false) => {
     const p = picker;
     setPicker(null);
-    if (!p) return;
+    if (!p || slugs.length === 0) return;
     start(async () => {
       setError(null);
-      const r = p.mode === "add" ? await addExercise({ workoutId, exerciseSlug: slug }) : await replaceExercise({ id: p.id, exerciseSlug: slug });
-      if (!r.ok) setError(r.error);
+      try {
+        const err =
+          p.mode === "add"
+            ? await addExercisesToWorkout(workoutId, slugs, asSuperset)
+            : await replaceExercise({ id: p.id, exerciseSlug: slugs[0] }).then((r) => (r.ok ? null : r.error));
+        if (err) setError(err);
+      } catch {
+        setError("Changing exercises needs a connection. Try again when you have signal.");
+      }
       router.refresh();
     });
   };
@@ -333,7 +341,8 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
         title={picker?.mode === "replace" ? "Replace exercise" : "Add exercise"}
         exercises={library}
         exclude={inWorkout}
-        onPick={pick}
+        onPick={(slug) => pick([slug])}
+        onPickMany={picker?.mode === "add" ? pick : undefined}
         workoutId={picker?.mode === "add" ? workoutId : undefined}
       />
     </div>

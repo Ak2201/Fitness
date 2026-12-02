@@ -26,6 +26,7 @@ const TYPE_OPTIONS: { value: SetType; label: string }[] = [
 let seq = 0;
 /** Stable React keys for rows created on this page. */
 const nextKey = () => `k${++seq}`;
+const MAX_EXERCISES = 30;
 
 interface EditSet extends SetText {
   key: string;
@@ -123,6 +124,19 @@ export function RoutineEditor({
     if (!p) return;
     if (p.mode === "add") setExercises((list) => [...list, { key: nextKey(), slug, restSeconds: TRACKING_FIELDS[typeOf(slug)].reps ? 90 : 60, notes: "", supersetGroup: null, sets: defaultSets(slug) }]);
     else patch(p.key, (e) => ({ ...e, slug, sets: typeOf(slug) === typeOf(e.slug) ? e.sets : defaultSets(slug) }));
+  };
+  /** Several picked at once: added in the order tapped (up to 30 in the routine), optionally as one superset. */
+  const pickMany = (slugs: readonly string[], asSuperset: boolean) => {
+    setPicker(null);
+    router.refresh();
+    setExercises((list) => {
+      const room = slugs.slice(0, Math.max(0, MAX_EXERCISES - list.length));
+      const group = asSuperset && room.length > 1 ? Math.max(0, ...list.map((e) => e.supersetGroup ?? 0)) + 1 : null;
+      return [
+        ...list,
+        ...room.map((slug) => ({ key: nextKey(), slug, restSeconds: TRACKING_FIELDS[typeOf(slug)].reps ? 90 : 60, notes: "", supersetGroup: group, sets: defaultSets(slug) })),
+      ];
+    });
   };
 
   const save = () => {
@@ -354,6 +368,7 @@ export function RoutineEditor({
         exercises={library}
         exclude={inWorkout}
         onPick={pick}
+        onPickMany={picker?.mode === "add" ? pickMany : undefined}
       />
     </div>
   );

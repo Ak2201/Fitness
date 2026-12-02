@@ -431,10 +431,31 @@ enabled = true
 # Everything above is for the local stack. This block applies ONLY when the CLI talks to the
 # project whose ref matches project_id (supabase config push / diff), so the online project
 # never gets localhost addresses. Filled in during go-live (docs/deploy.md, step 4).
-# [remotes.production]
-# project_id = "your-project-ref"
-#
-# [remotes.production.auth]
-# site_url = "https://your-app.vercel.app"
-# additional_redirect_urls = ["https://your-app.vercel.app/auth/confirm"]
-# minimum_password_length = 8
+[remotes.production]
+project_id = "xujtuclgcfqncsrnxard"
+
+[remotes.production.auth]
+site_url = "https://fitness-pink-kappa.vercel.app"
+additional_redirect_urls = ["https://fitness-pink-kappa.vercel.app/auth/confirm"]
+minimum_password_length = 8
+
+# Keep the online project's safer defaults where the local stack is relaxed for development.
+[remotes.production.auth.email]
+max_frequency = "1m0s"
+
+[remotes.production.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[remotes.production.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.production.storage.vector]
+enabled = false
+
+# Free plan with Supabase's built-in sender can't change email templates: keep Supabase's default
+# confirmation email online (its link goes through /auth/confirm?code=..., which the app handles).
+[remotes.production.auth.email.template.confirmation]
+subject = "Confirm your email address"
+content_path = ""

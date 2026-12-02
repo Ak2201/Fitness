@@ -429,6 +429,40 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"watch_devices": {
+                  Row: {
+                    "created_at": string,"id": string,"last_seen_at": string | null,"name": string,"paired_at": string | null,"session_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"last_seen_at"?: string | null,"name": string,"paired_at"?: string | null,"session_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"last_seen_at"?: string | null,"name"?: string,"paired_at"?: string | null,"session_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"watch_pairings": {
+                  Row: {
+                    "code_hash": string,"created_at": string,"device_id": string,"expires_at": string,"id": string,"payload": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"created_at"?: string,"device_id": string,"expires_at": string,"id"?: string,"payload": string,"user_id"?: string
+                  }
+                  Update: {
+                    "code_hash"?: string,"created_at"?: string,"device_id"?: string,"expires_at"?: string,"id"?: string,"payload"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "watch_pairings_device_id_fkey"
+      columns: ["device_id"]
+isOneToOne: true
+      referencedRelation: "watch_devices"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"water_logs": {
                   Row: {
                     "created_at": string,"id": string,"logged_on": string,"ml": number,"user_id": string
@@ -579,6 +613,12 @@ isOneToOne: false
                            },
 "shortcut_quick_add":
 { Args: { "p_carbs": number,"p_date": string,"p_fat": number,"p_kcal": number,"p_meal": string,"p_name": string,"p_protein": number,"p_token_hash": string }; Returns: undefined
+                           },
+"watch_claim_pairing":
+{ Args: { "p_code_hash": string,"p_ip_hash": string }; Returns: Json
+                           },
+"watch_sign_out":
+{ Args: { "p_device_id": string }; Returns: boolean
                            }
           }
           Enums: {

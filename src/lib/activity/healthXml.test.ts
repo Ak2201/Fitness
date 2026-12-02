@@ -112,4 +112,12 @@ describe("HealthAggregator", () => {
     a.addWorkout({ activityType: "HKWorkoutActivityTypeRunning", sourceName: "y", duration: 3000, durationUnit: "min", startDate: "2026-11-02 07:00:00 +0000", endDate: "", energy: null });
     expect(a.summary().workouts.map((w) => [w.durationMin, w.calories])).toEqual([[40, null]]);
   });
+
+  it("skips workouts saved by the FitPlan watch app (those gym sessions are already in the app)", () => {
+    const a = new HealthAggregator("2024-01-01", "2026-12-31");
+    const w = { activityType: "HKWorkoutActivityTypeTraditionalStrengthTraining", duration: 60, durationUnit: "min", startDate: "2026-11-01 17:00:00 +0000", endDate: "", energy: null };
+    a.addWorkout({ ...w, sourceName: "FitPlan" });
+    a.addWorkout({ ...w, sourceName: "Workout", startDate: "2026-11-02 17:00:00 +0000" });
+    expect(a.summary().workouts.map((x) => x.performedOn)).toEqual(["2026-11-02"]);
+  });
 });

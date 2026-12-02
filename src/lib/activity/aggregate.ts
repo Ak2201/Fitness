@@ -2,6 +2,9 @@ import { appleWorkoutName, mapAppleWorkoutType } from "./appleTypes";
 import type { HealthRecord, HealthWorkout } from "./healthXml";
 import type { ActivityType } from "./met";
 
+/** The Apple Health source name of workouts saved by the FitPlan watch app (its display name). */
+export const WATCH_APP_SOURCE = "FitPlan";
+
 export const ACTIVE_ENERGY = "HKQuantityTypeIdentifierActiveEnergyBurned";
 export const BODY_MASS = "HKQuantityTypeIdentifierBodyMass";
 export const WANTED_RECORD_TYPES: ReadonlySet<string> = new Set([ACTIVE_ENERGY, BODY_MASS]);
@@ -112,6 +115,8 @@ export class HealthAggregator {
   }
 
   addWorkout(w: HealthWorkout): void {
+    // Saved by our own watch app: that gym session is already in the app with every set.
+    if (w.sourceName === WATCH_APP_SOURCE) return;
     const date = localDate(w.startDate);
     const startedAt = toIso(w.startDate);
     if (!this.inRange(date) || !startedAt) return;

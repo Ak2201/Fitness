@@ -96,6 +96,17 @@ describe("shortcut functions", () => {
     await expectError(null, "select public.shortcut_health_sync($1, $2::date, null, null, null, $3::jsonb)", [HASH_A, today, JSON.stringify([{ ...run, externalId: "ah-00000000000000c1", startedAt: `${today}T20:00:00Z`, durationMin: 5000 }])], /check constraint/);
   });
 
+  it("Health sync (Phase 12): a strength workout at the same time as a gym session in the app (e.g. from the watch) isn't added again", async () => {
+    await as(A, (tx) => tx.query("insert into public.workout_logs (name, performed_on, started_at, finished_at) values ('Push', $1::date, $2::timestamptz, $3::timestamptz)", [today, `${today}T17:00:00Z`, `${today}T18:00:00Z`]));
+    const strength = { externalId: "ah-00000000000000d1", performedOn: today, startedAt: `${today}T17:01:30Z`, type: "strength", name: "Traditional Strength Training", durationMin: 60, calories: 320, met: 5 };
+    const sync = async (workouts: unknown[]) =>
+      (await as(null, (tx) => tx.query<{ r: { workoutsAdded: number } }>("select public.shortcut_health_sync($1, $2::date, null, null, null, $3::jsonb) as r", [HASH_A, today, JSON.stringify(workouts)]))).rows[0].r.workoutsAdded;
+    expect(await sync([strength])).toBe(0);
+    // A strength workout at another time, or a run at the same time, is still added.
+    expect(await sync([{ ...strength, externalId: "ah-00000000000000d2", startedAt: `${today}T07:00:00Z` }])).toBe(1);
+    expect(await sync([{ ...strength, externalId: "ah-00000000000000d3", type: "running", name: "Running" }])).toBe(1);
+  });
+
   it("refuses unknown tokens, dates out of range, and bad values", async () => {
     await expectError(null, "select public.shortcut_log_weight($1, $2::date, 80)", [hash("nope"), today], /invalid token/);
     await expectError(null, "select public.shortcut_log_weight('not-a-hash', $1::date, 80)", [today], /invalid token/);

@@ -5,19 +5,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
 import { getUserToday } from "@/lib/time/server";
-import { isDeloadWeek, type ProgressionRule } from "@/lib/training/progression";
 import { customSlug, patternForMuscle } from "@/lib/workouts/custom";
 import { insertWorkout, rowsFor, saveRows } from "@/lib/workouts/begin.server";
+import { deleteSetFor, discardWorkoutFor, finishWorkoutFor, saveSetFor, startWorkoutFor } from "@/lib/workouts/service.server";
 import { getExerciseInfo, getOpenWorkout } from "@/lib/workouts/queries";
 import { adHocPlanned, type PlannedExercise } from "@/lib/workouts/start";
 import { parseTargets } from "@/lib/workouts/viewModel";
 import { isSameSet } from "@/lib/workouts/reorder";
 import { prependWarmups, warmupSets, type WarmupSet } from "@/lib/workouts/warmup";
-import { programWeekNumber } from "@/lib/workouts/week";
 import { getUnits } from "@/lib/units/queries";
 import {
   addExerciseSchema,
-  checkSetValues,
   customExerciseSchema,
   exerciseNoteSchema,
   finishWorkoutSchema,
@@ -55,35 +53,15 @@ export async function startWorkout(formData: FormData): Promise<void> {
   const parsed = startWorkoutSchema.safeParse({ sessionId: formData.get("sessionId") });
   if (!parsed.success) redirect("/workout");
   const { supabase, userId } = await requireUser();
-
-  const open = await getOpenWorkout(supabase);
-  if (open) redirect(`/workout/log/${open.id}`);
-
-  const { data: session } = await supabase.from("program_sessions").select("*").eq("id", parsed.data.sessionId).maybeSingle();
-  if (!session || session.kind !== "lifting") redirect("/workout");
-  const [{ data: program }, { data: planned }] = await Promise.all([
-    supabase.from("workout_programs").select("created_at, deload_every_weeks, progression").eq("id", session.program_id).maybeSingle(),
-    supabase.from("program_exercises").select("exercise_slug, position, sets, rep_min, rep_max, rest_seconds").eq("session_id", session.id).order("position"),
-  ]);
-
-  const today = await getUserToday();
-  const week = program ? programWeekNumber(program.created_at.slice(0, 10), today) : 1;
-  const isDeload = program ? isDeloadWeek(week, program.deload_every_weeks) : false;
-  const rule = (program?.progression as unknown as ProgressionRule | undefined) ?? null;
-
-  const rows = await rowsFor(supabase, userId, planned ?? [], rule, isDeload, null);
-  const id = await insertWorkout(supabase, { session_id: session.id, name: session.name, is_deload: isDeload });
-  await saveRows(supabase, id, rows);
-  redirect(`/workout/log/${id}`);
+  const started = await startWorkoutFor({ supabase, userId, today: await getUserToday() }, { kind: "session", id: parsed.data.sessionId });
+  redirect(started.ok ? `/workout/log/${started.id}` : "/workout");
 }
 
 /** Starts a blank workout; add exercises as you go. */
 export async function startEmptyWorkout(): Promise<void> {
-  const { supabase } = await requireUser();
-  const open = await getOpenWorkout(supabase);
-  if (open) redirect(`/workout/log/${open.id}`);
-  const id = await insertWorkout(supabase, { session_id: null, name: "Workout", is_deload: false });
-  redirect(`/workout/log/${id}`);
+  const { supabase, userId } = await requireUser();
+  const started = await startWorkoutFor({ supabase, userId, today: await getUserToday() }, { kind: "empty" });
+  redirect(started.ok ? `/workout/log/${started.id}` : "/workout");
 }
 
 /** Starts a new workout with the same exercises as a finished one (targets recalculated for today). */
@@ -131,88 +109,23 @@ export async function repeatWorkout(formData: FormData): Promise<void> {
 export async function saveSet(input: unknown): Promise<ActionResult> {
   const parsed = saveSetSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
-  const v = parsed.data;
   const { supabase, userId } = await requireUser();
-
-  const [{ data: listed }, info] = await Promise.all([
-    supabase
-      .from("workout_exercises")
-      .select("rep_min, rep_max, targets")
-      .eq("workout_log_id", v.workoutId)
-      .eq("exercise_slug", v.exerciseSlug)
-      .maybeSingle(),
-    getExerciseInfo(supabase, [v.exerciseSlug]),
-  ]);
-  const checked = checkSetValues(info(v.exerciseSlug)?.trackingType ?? "weight_reps", v);
-  if (!checked.ok) return { ok: false, error: Object.values(checked.fieldErrors)[0], fieldErrors: checked.fieldErrors };
-  const values = checked.values;
-  const target = listed ? parseTargets(listed.targets).find((t) => t.setNumber === v.setNumber) : undefined;
-  const t = v.setType !== "warmup" ? target : undefined;
-
-  const { data, error } = await supabase
-    .from("workout_sets")
-    .upsert(
-      {
-        user_id: userId,
-        workout_log_id: v.workoutId,
-        exercise_slug: v.exerciseSlug,
-        position: v.position,
-        set_number: v.setNumber,
-        weight_kg: values.weightKg,
-        reps: values.reps,
-        duration_seconds: values.durationSeconds,
-        distance_m: values.distanceM,
-        rpe: v.rpe,
-        set_type: v.setType,
-        target_rep_min: listed?.rep_min ?? null,
-        target_rep_max: listed?.rep_max ?? null,
-        target_weight_kg: t?.weightKg ?? null,
-        target_reps: t?.reps ?? null,
-        target_duration_seconds: t?.durationSeconds ?? null,
-        target_distance_m: t?.distanceM ?? null,
-      },
-      { onConflict: "workout_log_id,exercise_slug,set_number" },
-    )
-    .select("id")
-    .single();
-  if (error || !data) return failed("saveSet", error?.code);
-  return { ok: true, id: data.id };
+  return saveSetFor({ supabase, userId }, parsed.data);
 }
 
 export async function deleteSet(input: unknown): Promise<ActionResult> {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   const { supabase } = await requireUser();
-  const { error } = await supabase.from("workout_sets").delete().eq("id", parsed.data.id);
-  return error ? failed("deleteSet", error.code) : { ok: true };
+  return deleteSetFor(supabase, parsed.data.id);
 }
 
 export async function finishWorkout(input: unknown): Promise<ActionResult> {
   const parsed = finishWorkoutSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   const { supabase } = await requireUser();
-
-  const { count } = await supabase
-    .from("workout_sets")
-    .select("id", { count: "exact", head: true })
-    .eq("workout_log_id", parsed.data.workoutId);
-  if (!count) return { ok: false, error: "Log at least one set, or discard this workout." };
-
-  const { data: workout } = await supabase.from("workout_logs").select("started_at").eq("id", parsed.data.workoutId).maybeSingle();
-  const finishedAt = new Date();
-  const duration = workout ? Math.round((finishedAt.getTime() - Date.parse(workout.started_at)) / 1000) : null;
-
-  const { error } = await supabase
-    .from("workout_logs")
-    .update({
-      finished_at: finishedAt.toISOString(),
-      notes: parsed.data.notes || null,
-      ...(parsed.data.name ? { name: parsed.data.name } : {}),
-      duration_seconds: duration !== null && duration >= 0 && duration <= 86400 ? duration : null,
-    })
-    .eq("id", parsed.data.workoutId)
-    .is("finished_at", null);
-  if (error) return failed("finishWorkout", error.code);
+  const done = await finishWorkoutFor(supabase, parsed.data);
+  if (!done.ok) return done;
   redirect(`/workout/history/${parsed.data.workoutId}?done=1`);
 }
 
@@ -220,8 +133,8 @@ export async function discardWorkout(input: unknown): Promise<ActionResult> {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   const { supabase } = await requireUser();
-  const { error } = await supabase.from("workout_logs").delete().eq("id", parsed.data.id);
-  if (error) return failed("discardWorkout", error.code);
+  const done = await discardWorkoutFor(supabase, parsed.data.id);
+  if (!done.ok) return done;
   redirect("/workout");
 }
 

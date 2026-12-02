@@ -51,6 +51,7 @@ describe.skipIf(!canRun)("RLS isolation", () => {
   let planA = "";
   let metricA = "";
 
+  const passwords = new Map<string, { email: string; password: string }>();
   async function makeUser(): Promise<{ id: string; client: Client }> {
     const email = `rls-${randomUUID()}@example.test`;
     const password = randomUUID();
@@ -59,6 +60,7 @@ describe.skipIf(!canRun)("RLS isolation", () => {
     const client = createClient<Database>(url!, anonKey!, opts);
     const { error: signInError } = await client.auth.signInWithPassword({ email, password });
     if (signInError) throw signInError;
+    passwords.set(data.user.id, { email, password });
     return { id: data.user.id, client };
   }
 
@@ -264,6 +266,56 @@ describe.skipIf(!canRun)("RLS isolation", () => {
       expect((await b.from("water_logs").insert({ user_id: userA, logged_on: "2026-12-02", ml: 250 })).error).not.toBeNull();
       await b.from("water_logs").delete().eq("user_id", userA);
       expect((await a.from("water_logs").select("user_id")).data).toHaveLength(1);
+    });
+  });
+
+  describe("Apple Watch pairing (Phase 12)", () => {
+    it("hands a separate session to a watch with a one-time code; only the owner sees or signs out the watch", async () => {
+      // The phone opens a second session for the watch (as More → Apple Watch does after the password).
+      const login = passwords.get(userA)!;
+      const phone = createClient<Database>(url!, anonKey!, opts);
+      const { data: signIn, error: signInError } = await phone.auth.signInWithPassword(login);
+      expect(signInError).toBeNull();
+      const claims = (await anon.auth.getClaims(signIn.session!.access_token)).data?.claims as { session_id?: string } | undefined;
+      expect(claims?.session_id).toBeTruthy();
+
+      const { encryptPayload, decryptPayload, hashPairingCode, generatePairingCode } = await import("@/lib/watch/pairing");
+      const device = await a.from("watch_devices").insert({ user_id: userA, name: "Test watch", session_id: claims!.session_id! }).select("id").single();
+      expect(device.error).toBeNull();
+      const code = generatePairingCode();
+      const pairing = await a.from("watch_pairings").insert({
+        user_id: userA,
+        device_id: device.data!.id,
+        code_hash: hashPairingCode(code),
+        payload: await encryptPayload(signIn.session!.refresh_token, code),
+        expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      });
+      expect(pairing.error).toBeNull();
+
+      // Nobody else sees the watch or the code row; B can't sign A's watch out.
+      expect((await b.from("watch_devices").select("id")).data).toEqual([]);
+      expect((await b.from("watch_pairings").select("id")).data).toEqual([]);
+      expect((await anon.from("watch_pairings").select("id")).data ?? []).toEqual([]);
+      expect((await b.rpc("watch_sign_out", { p_device_id: device.data!.id })).data).toBe(false);
+
+      // The watch claims the code once, decrypts the token and gets its own session.
+      const ip = "0".repeat(63) + "1";
+      const claimed = (await anon.rpc("watch_claim_pairing", { p_code_hash: hashPairingCode(code), p_ip_hash: ip })).data as { payload: string } | null;
+      expect(claimed).not.toBeNull();
+      expect((await anon.rpc("watch_claim_pairing", { p_code_hash: hashPairingCode(code), p_ip_hash: ip })).data).toBeNull();
+      const refresh = await decryptPayload(claimed!.payload, code);
+      const watch = createClient<Database>(url!, anonKey!, opts);
+      const { data: watchSession, error: refreshError } = await watch.auth.refreshSession({ refresh_token: refresh! });
+      expect(refreshError).toBeNull();
+      const asWatch = createClient<Database>(url!, anonKey!, { ...opts, global: { headers: { Authorization: `Bearer ${watchSession.session!.access_token}` } } });
+      expect((await asWatch.from("watch_devices").select("name")).data).toEqual([{ name: "Test watch" }]);
+
+      // Signing the watch out ends its session: its refresh token stops working.
+      expect((await a.rpc("watch_sign_out", { p_device_id: device.data!.id })).data).toBe(true);
+      const after = await createClient<Database>(url!, anonKey!, opts).auth.refreshSession({ refresh_token: watchSession.session!.refresh_token });
+      expect(after.error).not.toBeNull();
+      // A's own session is untouched.
+      expect((await a.from("profiles").select("id")).data).toHaveLength(1);
     });
   });
 

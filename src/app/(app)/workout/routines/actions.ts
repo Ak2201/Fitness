@@ -4,15 +4,15 @@ import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
-import { insertWorkout, plannerInputs, saveRows } from "@/lib/workouts/begin.server";
-import { getExerciseInfo, getOpenWorkout } from "@/lib/workouts/queries";
+import { getUserToday } from "@/lib/time/server";
+import { startWorkoutFor } from "@/lib/workouts/service.server";
+import { getExerciseInfo } from "@/lib/workouts/queries";
 import { getPerformed, getRoutine } from "@/lib/workouts/routineQueries";
 import {
   applyWorkoutToRoutine,
   cleanRoutineSets,
   diffRoutine,
   planSessionToRoutine,
-  routineToWorkout,
   toSaveRoutinePayload,
   workoutToRoutine,
   type RoutineExercise,
@@ -213,16 +213,8 @@ export async function startRoutine(formData: FormData): Promise<void> {
   const parsed = routineIdSchema.safeParse({ id: formData.get("routineId") });
   if (!parsed.success) redirect("/workout");
   const { supabase, userId } = await requireUser();
-  const open = await getOpenWorkout(supabase);
-  if (open) redirect(`/workout/log/${open.id}`);
-
-  const routine = await getRoutine(supabase, parsed.data.id);
-  if (!routine || routine.exercises.length === 0) redirect("/workout");
-  const inputs = await plannerInputs(supabase, userId, routine.exercises.map((e) => e.exerciseSlug), null);
-  const rows = routineToWorkout({ exercises: routine.exercises, ...inputs });
-  const id = await insertWorkout(supabase, { session_id: null, routine_id: routine.id, name: routine.name.slice(0, 40), is_deload: false });
-  await saveRows(supabase, id, rows);
-  redirect(`/workout/log/${id}`);
+  const started = await startWorkoutFor({ supabase, userId, today: await getUserToday() }, { kind: "routine", id: parsed.data.id });
+  redirect(started.ok ? `/workout/log/${started.id}` : "/workout");
 }
 
 /** After a routine-based workout: makes the routine match what was done (only if it changed). */

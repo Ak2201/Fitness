@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Ruler,
   User,
+  Watch,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -50,6 +51,7 @@ async function MoreContent() {
         <Row href="/more/appearance" icon={Palette} label="Appearance" />
         <Row href="/more/reminders" icon={Bell} label="Reminders" />
         <Row href="/more/shortcuts" icon={Zap} label="iPhone Shortcuts" />
+        <Row href="/more/watch" icon={Watch} label="Apple Watch" />
         <Row href="/more/data" icon={Database} label="Your data" />
         <Row href="/onboarding" icon={RefreshCw} label={plan ? "Update my plan" : "Set up my plan"} />
         <Row href="/activity" icon={HeartPulse} label="Activity & Apple Health" />

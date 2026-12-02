@@ -1,0 +1,87 @@
+"use server";
+
+import { requireUser } from "@/lib/auth/session";
+import { logFailure } from "@/lib/log";
+import { createPairingSchema, watchDeviceIdSchema } from "@/lib/validation/watch";
+import { encryptPayload, generatePairingCode, hashPairingCode, PAIRING_MINUTES } from "@/lib/watch/pairing";
+import { verifyAccessToken } from "@/lib/watch/route.server";
+
+const MAX_WATCHES = 5;
+export type PairingResult = { ok: true; code: string; deviceId: string; expiresAt: string } | { ok: false; error: string };
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+type Supa = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
+/** Ends an auth session we were handed but won't use (via a throwaway device row, so the session is deleted). */
+async function endSession(supabase: Supa, userId: string, sessionId: string) {
+  const { data } = await supabase.from("watch_devices").insert({ user_id: userId, name: "Unused", session_id: sessionId }).select("id").single();
+  if (data) await supabase.rpc("watch_sign_out", { p_device_id: data.id });
+}
+
+/** Watches that never typed their code: sign them out (their sessions end too). */
+async function clearStale(supabase: Supa) {
+  const cutoff = new Date(Date.now() - (PAIRING_MINUTES + 5) * 60_000).toISOString();
+  const { data } = await supabase.from("watch_devices").select("id").is("paired_at", null).lt("created_at", cutoff);
+  for (const d of data ?? []) await supabase.rpc("watch_sign_out", { p_device_id: d.id });
+}
+
+/**
+ * Hands the separate session the phone just opened (after you confirmed your password) to a watch: stores
+ * its refresh token for 10 minutes, encrypted with a new pairing code, and returns the code to show.
+ */
+export async function createWatchPairing(input: unknown): Promise<PairingResult> {
+  const parsed = createPairingSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Something went wrong. Please try again." };
+  const { supabase, userId } = await requireUser();
+  const { data: mine } = await supabase.auth.getClaims();
+  const who = await verifyAccessToken(parsed.data.accessToken);
+  // It must be a new session of the signed-in user, never this browser's own.
+  if (!who || who.userId !== userId || who.sessionId === (mine?.claims as { session_id?: string } | undefined)?.session_id) {
+    return { ok: false, error: "Couldn't confirm it's you. Please try again." };
+  }
+
+  await clearStale(supabase);
+  const { count } = await supabase.from("watch_devices").select("id", { count: "exact", head: true });
+  if ((count ?? 0) >= MAX_WATCHES) {
+    await endSession(supabase, userId, who.sessionId);
+    return { ok: false, error: `You can pair up to ${MAX_WATCHES} watches. Sign one out first.` };
+  }
+
+  const { data: device, error } = await supabase
+    .from("watch_devices")
+    .insert({ user_id: userId, name: parsed.data.name, session_id: who.sessionId })
+    .select("id")
+    .single();
+  if (error || !device) {
+    logFailure("watch", "device insert", error);
+    return { ok: false, error: "Couldn't start pairing. Please try again." };
+  }
+  const code = generatePairingCode();
+  const expiresAt = new Date(Date.now() + PAIRING_MINUTES * 60_000).toISOString();
+  const { error: pairError } = await supabase.from("watch_pairings").insert({
+    user_id: userId,
+    device_id: device.id,
+    code_hash: hashPairingCode(code),
+    payload: await encryptPayload(parsed.data.refreshToken, code),
+    expires_at: expiresAt,
+  });
+  if (pairError) {
+    logFailure("watch", "pairing insert", pairError);
+    await supabase.rpc("watch_sign_out", { p_device_id: device.id });
+    return { ok: false, error: "Couldn't start pairing. Please try again." };
+  }
+  return { ok: true, code, deviceId: device.id, expiresAt };
+}
+
+/** Signs a watch out (or cancels a pairing that hasn't been typed in yet). Its session ends at once. */
+export async function signOutWatch(input: unknown): Promise<ActionResult> {
+  const parsed = watchDeviceIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Unknown watch." };
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("watch_sign_out", { p_device_id: parsed.data.id });
+  if (error) {
+    logFailure("watch", "sign out", error);
+    return { ok: false, error: "Couldn't sign it out. Please try again." };
+  }
+  return { ok: true };
+}

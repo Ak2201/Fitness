@@ -139,14 +139,14 @@ isOneToOne: false
                   ]
                 },"food_logs": {
                   Row: {
-                    "brand": string | null,"calories": number,"carbs_g": number,"created_at": string,"fat_g": number,"grams_per_unit": number | null,"id": string,"logged_on": string,"meal": string,"name": string,"note": string | null,"protein_g": number,"quantity": number,"source": string,"source_id": string | null,"source_url": string | null,"unit": string,"unit_carbs": number,"unit_fat": number,"unit_kcal": number,"unit_protein": number,"updated_at": string,"user_id": string
+                    "brand": string | null,"calories": number,"carbs_g": number,"created_at": string,"fat_g": number,"grams_per_unit": number | null,"id": string,"logged_on": string,"meal": string,"name": string,"note": string | null,"protein_g": number,"quantity": number,"source": string,"source_id": string | null,"source_url": string | null,"unit": string,"unit_carbs": number,"unit_fat": number,"unit_fiber_g": number | null,"unit_kcal": number,"unit_protein": number,"unit_sodium_mg": number | null,"unit_sugar_g": number | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand"?: string | null,"calories": number,"carbs_g": number,"created_at"?: string,"fat_g": number,"grams_per_unit"?: number | null,"id"?: string,"logged_on": string,"meal": string,"name": string,"note"?: string | null,"protein_g": number,"quantity": number,"source": string,"source_id"?: string | null,"source_url"?: string | null,"unit": string,"unit_carbs": number,"unit_fat": number,"unit_kcal": number,"unit_protein": number,"updated_at"?: string,"user_id"?: string
+                    "brand"?: string | null,"calories": number,"carbs_g": number,"created_at"?: string,"fat_g": number,"grams_per_unit"?: number | null,"id"?: string,"logged_on": string,"meal": string,"name": string,"note"?: string | null,"protein_g": number,"quantity": number,"source": string,"source_id"?: string | null,"source_url"?: string | null,"unit": string,"unit_carbs": number,"unit_fat": number,"unit_fiber_g"?: number | null,"unit_kcal": number,"unit_protein": number,"unit_sodium_mg"?: number | null,"unit_sugar_g"?: number | null,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "brand"?: string | null,"calories"?: number,"carbs_g"?: number,"created_at"?: string,"fat_g"?: number,"grams_per_unit"?: number | null,"id"?: string,"logged_on"?: string,"meal"?: string,"name"?: string,"note"?: string | null,"protein_g"?: number,"quantity"?: number,"source"?: string,"source_id"?: string | null,"source_url"?: string | null,"unit"?: string,"unit_carbs"?: number,"unit_fat"?: number,"unit_kcal"?: number,"unit_protein"?: number,"updated_at"?: string,"user_id"?: string
+                    "brand"?: string | null,"calories"?: number,"carbs_g"?: number,"created_at"?: string,"fat_g"?: number,"grams_per_unit"?: number | null,"id"?: string,"logged_on"?: string,"meal"?: string,"name"?: string,"note"?: string | null,"protein_g"?: number,"quantity"?: number,"source"?: string,"source_id"?: string | null,"source_url"?: string | null,"unit"?: string,"unit_carbs"?: number,"unit_fat"?: number,"unit_fiber_g"?: number | null,"unit_kcal"?: number,"unit_protein"?: number,"unit_sodium_mg"?: number | null,"unit_sugar_g"?: number | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -213,14 +213,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "activity_level": string | null,"created_at": string,"date_of_birth": string | null,"display_name": string | null,"distance_unit": string,"experience_level": string | null,"height_cm": number | null,"id": string,"sex": string | null,"updated_at": string,"weight_unit": string
+                    "activity_level": string | null,"created_at": string,"date_of_birth": string | null,"display_name": string | null,"distance_unit": string,"experience_level": string | null,"height_cm": number | null,"id": string,"sex": string | null,"updated_at": string,"water_goal_ml": number,"weight_unit": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id": string,"sex"?: string | null,"updated_at"?: string,"weight_unit"?: string
+                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id": string,"sex"?: string | null,"updated_at"?: string,"water_goal_ml"?: number,"weight_unit"?: string
                   }
                   Update: {
-                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id"?: string,"sex"?: string | null,"updated_at"?: string,"weight_unit"?: string
+                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id"?: string,"sex"?: string | null,"updated_at"?: string,"water_goal_ml"?: number,"weight_unit"?: string
                   }
                   Relationships: [
                     
@@ -425,6 +425,20 @@ isOneToOne: false
                   }
                   Update: {
                     "cardio_days"?: NonNullable<Json>,"gym_days"?: (number)[],"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"water_logs": {
+                  Row: {
+                    "created_at": string,"id": string,"logged_on": string,"ml": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"logged_on": string,"ml": number,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"logged_on"?: string,"ml"?: number,"user_id"?: string
                   }
                   Relationships: [
                     

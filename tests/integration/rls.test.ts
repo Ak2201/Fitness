@@ -255,6 +255,18 @@ describe.skipIf(!canRun)("RLS isolation", () => {
     });
   });
 
+  describe("Water (Phase 11)", () => {
+    it("water logs: owner only", async () => {
+      expect((await a.from("water_logs").insert({ user_id: userA, logged_on: "2026-12-02", ml: 250 })).error).toBeNull();
+      expect((await a.from("water_logs").select("user_id")).data).toHaveLength(1);
+      expect((await b.from("water_logs").select("user_id")).data).toEqual([]);
+      expect((await anon.from("water_logs").select("user_id")).data ?? []).toEqual([]);
+      expect((await b.from("water_logs").insert({ user_id: userA, logged_on: "2026-12-02", ml: 250 })).error).not.toBeNull();
+      await b.from("water_logs").delete().eq("user_id", userA);
+      expect((await a.from("water_logs").select("user_id")).data).toHaveLength(1);
+    });
+  });
+
   describe("Body progress (measurements, photos and their files)", () => {
     const photoPath = () => `${userA}/${randomUUID()}.jpg`;
     let pathA = "";

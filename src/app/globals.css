@@ -6,6 +6,10 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-done: var(--done);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -64,6 +68,11 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  /* App accent (our own orange) and the tint of a logged set row */
+  --brand: oklch(0.63 0.2 41);
+  --brand-foreground: oklch(1 0 0);
+  --brand-text: oklch(0.54 0.19 39);
+  --done: oklch(0.95 0.05 155);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -93,11 +102,11 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
+  --background: oklch(0.13 0 0);
+  --foreground: oklch(0.975 0 0);
+  --card: oklch(0.185 0 0);
+  --card-foreground: oklch(0.975 0 0);
+  --popover: oklch(0.21 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
@@ -108,6 +117,10 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --brand: oklch(0.72 0.17 50);
+  --brand-foreground: oklch(0.17 0 0);
+  --brand-text: oklch(0.78 0.15 55);
+  --done: oklch(0.32 0.07 155);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -198,9 +211,10 @@
   40% { transform: scale(1.18); }
   100% { transform: scale(1); }
 }
+/* Drawn as an inset shadow over the row's own (opaque) colour, so nothing underneath shows through. */
 @keyframes row-flash {
-  0% { background-color: rgb(16 185 129 / 0.35); }
-  100% { background-color: rgb(16 185 129 / 0.12); }
+  0% { box-shadow: inset 0 0 0 100vmax rgb(16 185 129 / 0.35); }
+  100% { box-shadow: inset 0 0 0 100vmax rgb(16 185 129 / 0); }
 }
 @keyframes trophy-bounce {
   0% { transform: translateY(0) scale(0.4); opacity: 0; }
@@ -216,7 +230,7 @@
   to { transform: translateY(0); }
 }
 .animate-set-pop { animation: set-pop 0.32s ease-out; }
-.animate-row-flash { animation: row-flash 0.6s ease-out forwards; }
+.animate-row-flash { animation: row-flash 0.6s ease-out; }
 .animate-trophy { animation: trophy-bounce 0.5s ease-out; }
 .animate-slide-up { animation: slide-up-in 0.28s cubic-bezier(0.32, 0.72, 0, 1); }
 .confetti-piece {

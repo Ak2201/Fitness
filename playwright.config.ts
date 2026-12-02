@@ -18,6 +18,8 @@ export default defineConfig({
     baseURL: external ?? `http://localhost:${PORT}`,
     trace: "retain-on-failure",
     ...devices["Pixel 7"], // mobile-first app: test at phone size
+    // E2E_DARK=1 runs everything with the phone in dark mode (the app follows it by default).
+    colorScheme: process.env.E2E_DARK ? "dark" : "light",
   },
   projects: [{ name: "chromium-mobile", use: { browserName: "chromium" } }],
   webServer: external

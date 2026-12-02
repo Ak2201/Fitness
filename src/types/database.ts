@@ -431,14 +431,14 @@ isOneToOne: false
                   ]
                 },"watch_devices": {
                   Row: {
-                    "created_at": string,"id": string,"last_seen_at": string | null,"name": string,"paired_at": string | null,"session_id": string,"user_id": string
+                    "created_at": string,"id": string,"key_hash": string | null,"key_window_started": string | null,"key_window_uses": number,"kind": string,"last_seen_at": string | null,"name": string,"paired_at": string | null,"session_id": string,"timezone": string | null,"token_blob": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"last_seen_at"?: string | null,"name": string,"paired_at"?: string | null,"session_id": string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"key_hash"?: string | null,"key_window_started"?: string | null,"key_window_uses"?: number,"kind"?: string,"last_seen_at"?: string | null,"name": string,"paired_at"?: string | null,"session_id": string,"timezone"?: string | null,"token_blob"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"last_seen_at"?: string | null,"name"?: string,"paired_at"?: string | null,"session_id"?: string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"key_hash"?: string | null,"key_window_started"?: string | null,"key_window_uses"?: number,"kind"?: string,"last_seen_at"?: string | null,"name"?: string,"paired_at"?: string | null,"session_id"?: string,"timezone"?: string | null,"token_blob"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -616,6 +616,12 @@ isOneToOne: false
                            },
 "watch_claim_pairing":
 { Args: { "p_code_hash": string,"p_ip_hash": string }; Returns: Json
+                           },
+"watch_key_session":
+{ Args: { "p_key_hash": string }; Returns: Json
+                           },
+"watch_key_store":
+{ Args: { "p_blob": string,"p_key_hash": string }; Returns: undefined
                            },
 "watch_sign_out":
 { Args: { "p_device_id": string }; Returns: boolean

@@ -319,6 +319,37 @@ describe.skipIf(!canRun)("RLS isolation", () => {
     });
   });
 
+  describe("Apple Watch Shortcut keys", () => {
+    it("a key's sealed session is reachable only through its hash; signing it out ends the session", async () => {
+      const phone = createClient<Database>(url!, anonKey!, opts);
+      const { data: signIn } = await phone.auth.signInWithPassword(passwords.get(userA)!);
+      const sessionId = ((await anon.auth.getClaims(signIn.session!.access_token)).data?.claims as { session_id?: string }).session_id!;
+      const { generateShortcutKey, sealTokens, openTokens } = await import("@/lib/watch/shortcutKey");
+      const { randomBytes } = await import("node:crypto");
+      const secret = randomBytes(32);
+      const k = generateShortcutKey();
+      const tokens = { accessToken: signIn.session!.access_token, refreshToken: signIn.session!.refresh_token, expiresAt: null };
+      const row = await a
+        .from("watch_devices")
+        .insert({ user_id: userA, name: "Watch Shortcuts", session_id: sessionId, kind: "shortcut", key_hash: k.hash, token_blob: sealTokens(tokens, secret), paired_at: new Date().toISOString() })
+        .select("id")
+        .single();
+      expect(row.error).toBeNull();
+      expect((await b.from("watch_devices").select("id")).data).toEqual([]);
+      expect((await b.from("watch_devices").update({ name: "x" }).eq("id", row.data!.id).select()).data ?? []).toEqual([]);
+
+      const found = (await anon.rpc("watch_key_session", { p_key_hash: k.hash })).data as { blob: string } | null;
+      expect(openTokens(found!.blob, secret)?.refreshToken).toBe(tokens.refreshToken);
+      expect((await anon.rpc("watch_key_session", { p_key_hash: "0".repeat(64) })).error).not.toBeNull();
+      expect((await a.rpc("watch_key_session", { p_key_hash: k.hash })).error).not.toBeNull(); // signed-in users can't
+
+      expect((await a.rpc("watch_sign_out", { p_device_id: row.data!.id })).data).toBe(true);
+      expect((await anon.rpc("watch_key_session", { p_key_hash: k.hash })).error).not.toBeNull();
+      const after = await createClient<Database>(url!, anonKey!, opts).auth.refreshSession({ refresh_token: tokens.refreshToken });
+      expect(after.error).not.toBeNull();
+    });
+  });
+
   describe("Body progress (measurements, photos and their files)", () => {
     const photoPath = () => `${userA}/${randomUUID()}.jpg`;
     let pathA = "";

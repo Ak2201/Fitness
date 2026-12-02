@@ -157,6 +157,12 @@ Single user first, but always multi-user safe (auth + RLS).
   Units must match `tests/fixtures/units-parity.json` on both sides. Watch workouts go to Apple Health as strength training;
   the Health sync skips strength workouts within 3 min of a gym session and the export import skips source "FitPlan".
 
+- Watch Shortcuts ("Log next set", "What's next"): `/api/shortcuts/watch/{next,log-next}` via `handleWatchShortcut`
+  (`src/lib/watch/shortcutAuth.server.ts`). A `fw_` key (hash in `watch_devices.key_hash`, kind 'shortcut') maps to its own
+  Supabase session, sealed with `WATCH_KEY_SECRET` in `token_blob` (`watch_key_session()` / `watch_key_store()`, anon only;
+  store through a fresh anon client after refreshSession). Next-set rules in `src/lib/watch/next.ts`. Signed Shortcut files:
+  `node scripts/make-watch-shortcuts.mjs` → `public/shortcuts/` (served as attachments).
+
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
   Every new user table gets a cross-user isolation test in `tests/integration`.

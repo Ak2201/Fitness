@@ -1,6 +1,5 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import { Check, Trash2, Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -8,8 +7,8 @@ import { LocalTime } from "@/components/LocalTime";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabaseEnv } from "@/lib/supabase/env";
 import { createWatchPairing, signOutWatch } from "./actions";
+import { openSeparateSession } from "./separateSession";
 
 export interface DeviceRow {
   id: string;
@@ -17,6 +16,7 @@ export interface DeviceRow {
   created_at: string;
   paired_at: string | null;
   last_seen_at: string | null;
+  kind: string;
 }
 
 /**
@@ -55,13 +55,10 @@ export function WatchPairing({ email, devices }: { email: string | null; devices
     if (!email) return setError("Couldn't read your email. Log out and back in, then try again.");
     start(async () => {
       setError(null);
-      const { url, key } = supabaseEnv();
-      // A separate client that doesn't touch this browser's own session.
-      const auth = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "fitplan-watch-pairing" } });
-      const { data, error: signInError } = await auth.auth.signInWithPassword({ email, password });
+      const session = await openSeparateSession(email, password);
       setPassword("");
-      if (signInError || !data.session) return setError("That password didn't work. Try again.");
-      const r = await createWatchPairing({ accessToken: data.session.access_token, refreshToken: data.session.refresh_token, name });
+      if (!session) return setError("That password didn't work. Try again.");
+      const r = await createWatchPairing({ ...session, name });
       if (!r.ok) return setError(r.error);
       setCode({ code: r.code, deviceId: r.deviceId, expiresAt: Date.parse(r.expiresAt) });
       setNow(Date.now());
@@ -142,10 +139,10 @@ export function WatchPairing({ email, devices }: { email: string | null; devices
 
       <section className="grid gap-3 rounded-xl border bg-card p-4" aria-labelledby="watches-h">
         <h2 id="watches-h" className="font-semibold">
-          Your watches
+          Your watches and keys
         </h2>
         {paired.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No watches paired yet.</p>
+          <p className="text-sm text-muted-foreground">No watches paired or Shortcut keys yet.</p>
         ) : (
           <ul className="divide-y">
             {paired.map((d) => (
@@ -153,7 +150,7 @@ export function WatchPairing({ email, devices }: { email: string | null; devices
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{d.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    Paired <LocalTime iso={d.paired_at} /> · last used <LocalTime iso={d.last_seen_at} />
+                    {d.kind === "shortcut" ? "Key made" : "Paired"} <LocalTime iso={d.paired_at} /> · last used <LocalTime iso={d.last_seen_at} />
                   </p>
                 </div>
                 {confirming === d.id ? (
@@ -174,7 +171,7 @@ export function WatchPairing({ email, devices }: { email: string | null; devices
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">Signing a watch out stops it at once. Its logged workouts stay.</p>
+        <p className="text-xs text-muted-foreground">Signing a watch or key out stops it at once. Its logged workouts stay.</p>
       </section>
     </>
   );

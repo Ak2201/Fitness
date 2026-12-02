@@ -291,7 +291,7 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
 
   // 12b. Apple Watch: confirm the password on the phone, get a code, then use the API exactly as the watch does
   await page.goto("/more/watch");
-  await page.getByLabel("Your password").fill(password);
+  await page.locator("section[aria-labelledby='pair-h']").getByLabel("Your password").fill(password);
   await page.getByRole("button", { name: "Get pairing code" }).click();
   const codeText = page.getByLabel(/^Pairing code/);
   await expect(codeText).toBeVisible();
@@ -323,11 +323,39 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await page.reload();
   await page.getByRole("button", { name: "Sign out E2E watch" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(page.getByText("No watches paired yet.")).toBeVisible();
+  await expect(page.getByText("No watches paired or Shortcut keys yet.")).toBeVisible();
   const signedOut = await page.request.get("/api/watch/home", { headers: asWatch });
   expect(signedOut.status()).toBe(401);
   expect((await signedOut.json()).signedOut).toBe(true);
   expect((await page.request.post("/api/watch/session", { data: { refreshToken: tokens.refreshToken } })).status()).toBe(401);
+
+  // 12c. Watch Shortcuts: make a key, download a Shortcut file, then call the routes exactly as the Shortcuts do
+  await page.goto("/more/watch");
+  const shortcutsCard = page.locator("section[aria-labelledby='watch-shortcuts-h']");
+  await shortcutsCard.getByLabel("Your password").fill(password);
+  await shortcutsCard.getByRole("button", { name: "Set up Watch Shortcuts" }).click();
+  const watchKey = (await shortcutsCard.getByLabel("Watch key").textContent())!.trim();
+  expect(watchKey).toMatch(/^fw_[A-Za-z0-9_-]{43}$/);
+  if (shots) await page.screenshot({ path: `${shots}/watch-shortcuts.png`, fullPage: false });
+  const file = await page.request.get(await shortcutsCard.getByRole("link", { name: /Log next set/ }).getAttribute("href") as string);
+  expect(file.status()).toBe(200);
+  expect(file.headers()["content-disposition"]).toBe("attachment");
+  expect((await file.body()).subarray(0, 4).toString()).toBe("AEA1"); // signed Shortcut
+  const asShortcut = { Authorization: `Bearer ${watchKey}` };
+  const whatsNext = await (await page.request.get("/api/shortcuts/watch/next", { headers: asShortcut })).json();
+  expect(whatsNext.state).toMatch(/set|done/);
+  if (whatsNext.state === "set") {
+    const logged = await page.request.post("/api/shortcuts/watch/log-next", { headers: asShortcut, data: { exerciseSlug: whatsNext.exerciseSlug, setNumber: String(whatsNext.setNumber), reps: "" } });
+    expect(logged.status()).toBe(200);
+    expect((await logged.json()).message).toMatch(/^Logged /);
+    const again = await page.request.post("/api/shortcuts/watch/log-next", { headers: asShortcut, data: { exerciseSlug: whatsNext.exerciseSlug, setNumber: String(whatsNext.setNumber) } });
+    expect(again.status()).toBe(409); // never twice
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Sign out Watch Shortcuts" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign out Watch Shortcuts" })).toHaveCount(0);
+  expect((await page.request.get("/api/shortcuts/watch/next", { headers: asShortcut })).status()).toBe(401);
 
   // 13. Body: save a measurement, upload a photo (resized in the browser, private storage), weekly check-in
   await page.goto("/progress/body");

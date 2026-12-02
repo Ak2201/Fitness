@@ -9,6 +9,7 @@ const ok = {
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u",
   VAPID_PRIVATE_KEY: "private-key-value",
   CRON_SECRET: "c".repeat(40),
+  WATCH_KEY_SECRET: Buffer.alloc(32, 7).toString("base64"),
 };
 
 describe("checkServerEnv", () => {
@@ -43,14 +44,18 @@ describe("checkServerEnv", () => {
   });
 
   it("optional keys only warn", () => {
-    const r = checkServerEnv({ ...ok, ANTHROPIC_API_KEY: "", USDA_FDC_API_KEY: undefined, NEXT_PUBLIC_VAPID_PUBLIC_KEY: "", VAPID_PRIVATE_KEY: "", CRON_SECRET: "" }, true);
+    const r = checkServerEnv({ ...ok, ANTHROPIC_API_KEY: "", USDA_FDC_API_KEY: undefined, NEXT_PUBLIC_VAPID_PUBLIC_KEY: "", VAPID_PRIVATE_KEY: "", CRON_SECRET: "", WATCH_KEY_SECRET: "" }, true);
     expect(r.errors).toEqual([]);
-    expect(r.warnings).toHaveLength(3);
+    expect(r.warnings).toHaveLength(4);
   });
 
   it("reminders must be fully configured, with a long secret", () => {
     expect(checkServerEnv({ ...ok, VAPID_PRIVATE_KEY: "" }, true).errors.join()).toMatch(/half configured/);
     expect(checkServerEnv({ ...ok, CRON_SECRET: "short" }, true).errors.join()).toMatch(/at least 32/);
+  });
+
+  it("the watch key secret must be 32 bytes", () => {
+    expect(checkServerEnv({ ...ok, WATCH_KEY_SECRET: "too-short" }, true).errors.join()).toMatch(/WATCH_KEY_SECRET must be 32 bytes/);
   });
 
   it("never echoes a value", () => {

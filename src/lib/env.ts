@@ -35,6 +35,8 @@ export function checkServerEnv(env: Env, deployed: boolean): EnvReport {
   }
 
   if (!present(env.ANTHROPIC_API_KEY)) warnings.push("ANTHROPIC_API_KEY is not set: AI features are turned off.");
+  if (!present(env.WATCH_KEY_SECRET)) warnings.push("WATCH_KEY_SECRET is not set: Apple Watch Shortcuts are turned off.");
+  else if (Buffer.from(env.WATCH_KEY_SECRET!.trim(), "base64").length !== 32) errors.push("WATCH_KEY_SECRET must be 32 bytes, base64 (openssl rand -base64 32).");
   if (!present(env.USDA_FDC_API_KEY)) warnings.push("USDA_FDC_API_KEY is not set: food search uses the rate-limited DEMO_KEY.");
 
   const vapid = [env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.CRON_SECRET].filter(present).length;

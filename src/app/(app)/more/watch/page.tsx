@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
 import { WatchPairing } from "./WatchPairing";
+import { WatchShortcuts } from "./WatchShortcuts";
 
 export const metadata: Metadata = { title: "Apple Watch" };
 
@@ -17,8 +18,8 @@ export default function WatchPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Apple Watch</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Log your gym sessions from your wrist: start a routine or your plan&apos;s next session, log sets with the Digital Crown and rest
-          between them. Everything shows up here straight away.
+          Log your gym sessions from your wrist. Quickest: the Watch Shortcuts below (nothing to install). Or install the full FitPlan
+          watch app and pair it. Everything shows up here straight away.
         </p>
       </div>
       <Suspense fallback={<PageSkeleton hero={false} cards={2} />}>
@@ -32,7 +33,12 @@ async function WatchContent() {
   const { supabase, email } = await requireUser();
   const { data: devices } = await supabase
     .from("watch_devices")
-    .select("id, name, created_at, paired_at, last_seen_at")
+    .select("id, name, created_at, paired_at, last_seen_at, kind")
     .order("created_at", { ascending: false });
-  return <WatchPairing email={email} devices={devices ?? []} />;
+  return (
+    <>
+      <WatchShortcuts email={email} />
+      <WatchPairing email={email} devices={devices ?? []} />
+    </>
+  );
 }

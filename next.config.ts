@@ -16,6 +16,15 @@ const nextConfig: NextConfig = {
     return [
       // The service worker must never be served stale, or fixes to it would never reach phones.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+      // Watch Shortcuts (signed files from scripts/make-watch-shortcuts.mjs): download them so iOS opens Shortcuts.
+      {
+        source: "/shortcuts/:file*",
+        headers: [
+          { key: "Content-Type", value: "application/octet-stream" },
+          { key: "Content-Disposition", value: "attachment" },
+          { key: "Cache-Control", value: "public, max-age=300" },
+        ],
+      },
       {
         source: "/:path*",
         headers: securityHeaders({

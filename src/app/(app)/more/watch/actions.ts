@@ -2,13 +2,16 @@
 
 import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
-import { createPairingSchema, watchDeviceIdSchema } from "@/lib/validation/watch";
+import { createPairingSchema, createShortcutKeySchema, watchDeviceIdSchema } from "@/lib/validation/watch";
 import { encryptPayload, generatePairingCode, hashPairingCode, PAIRING_MINUTES } from "@/lib/watch/pairing";
 import { verifyAccessToken } from "@/lib/watch/route.server";
+import { generateShortcutKey, sealTokens, secretFrom } from "@/lib/watch/shortcutKey";
+import { isValidTimeZone } from "@/lib/time/zone";
 
 const MAX_WATCHES = 5;
 export type PairingResult = { ok: true; code: string; deviceId: string; expiresAt: string } | { ok: false; error: string };
 export type ActionResult = { ok: true } | { ok: false; error: string };
+export type ShortcutKeyResult = { ok: true; key: string } | { ok: false; error: string };
 
 type Supa = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
@@ -84,4 +87,48 @@ export async function signOutWatch(input: unknown): Promise<ActionResult> {
     return { ok: false, error: "Couldn't sign it out. Please try again." };
   }
   return { ok: true };
+}
+
+/**
+ * A key for the Apple Watch Shortcuts. The phone just opened a separate session (after you confirmed your
+ * password); the server keeps its tokens sealed with WATCH_KEY_SECRET and returns a key (shown once, only its
+ * hash is stored) that the Shortcuts send. Signing it out ends that session.
+ */
+export async function createShortcutKey(input: unknown): Promise<ShortcutKeyResult> {
+  const parsed = createShortcutKeySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Something went wrong. Please try again." };
+  const { supabase, userId } = await requireUser();
+  const { data: mine } = await supabase.auth.getClaims();
+  const who = await verifyAccessToken(parsed.data.accessToken);
+  if (!who || who.userId !== userId || who.sessionId === (mine?.claims as { session_id?: string } | undefined)?.session_id) {
+    return { ok: false, error: "Couldn't confirm it's you. Please try again." };
+  }
+  const secret = secretFrom(process.env.WATCH_KEY_SECRET);
+  if (!secret) {
+    await endSession(supabase, userId, who.sessionId);
+    return { ok: false, error: "Watch Shortcuts aren't switched on for this server yet." };
+  }
+  await clearStale(supabase);
+  const { count } = await supabase.from("watch_devices").select("id", { count: "exact", head: true });
+  if ((count ?? 0) >= MAX_WATCHES) {
+    await endSession(supabase, userId, who.sessionId);
+    return { ok: false, error: `You can have up to ${MAX_WATCHES} watches and Shortcut keys. Sign one out first.` };
+  }
+  const k = generateShortcutKey();
+  const tz = parsed.data.timezone && isValidTimeZone(parsed.data.timezone) ? parsed.data.timezone : null;
+  const { error } = await supabase.from("watch_devices").insert({
+    user_id: userId,
+    name: "Watch Shortcuts",
+    session_id: who.sessionId,
+    kind: "shortcut",
+    key_hash: k.hash,
+    token_blob: sealTokens({ accessToken: parsed.data.accessToken, refreshToken: parsed.data.refreshToken, expiresAt: null }, secret),
+    timezone: tz,
+    paired_at: new Date().toISOString(),
+  });
+  if (error) {
+    logFailure("watch", "shortcut key insert", error);
+    return { ok: false, error: "Couldn't make a key. Please try again." };
+  }
+  return { ok: true, key: k.key };
 }

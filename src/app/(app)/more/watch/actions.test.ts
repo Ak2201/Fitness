@@ -35,7 +35,9 @@ vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ supabase: fak
 let tokenOwner: { userId: string; sessionId: string } | null = { userId: "user-1", sessionId: WATCH_SESSION };
 vi.mock("@/lib/watch/route.server", () => ({ verifyAccessToken: async () => tokenOwner }));
 
-const { createWatchPairing, signOutWatch } = await import("./actions");
+const { createWatchPairing, createShortcutKey, signOutWatch } = await import("./actions");
+const { hashShortcutKey, openTokens } = await import("@/lib/watch/shortcutKey");
+const { randomBytes } = await import("node:crypto");
 const { decryptPayload, hashPairingCode } = await import("@/lib/watch/pairing");
 
 const input = { accessToken: "a".repeat(40), refreshToken: "refresh-for-watch", name: "Gym watch" };
@@ -99,5 +101,35 @@ describe("signOutWatch", () => {
     expect(await signOutWatch({ id: "nope" })).toMatchObject({ ok: false });
     expect(await signOutWatch({ id: "d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1" })).toEqual({ ok: true });
     expect(ops.at(-1)?.table).toBe("rpc:watch_sign_out");
+  });
+});
+
+describe("createShortcutKey", () => {
+  const secret = randomBytes(32);
+  const keyInput = { accessToken: "a".repeat(40), refreshToken: "refresh-for-shortcut", timezone: "Asia/Kolkata" };
+
+  it("stores a shortcut device with the key's hash and the session sealed with the server secret", async () => {
+    process.env.WATCH_KEY_SECRET = secret.toString("base64");
+    const r = await createShortcutKey(keyInput);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.key).toMatch(/^fw_[A-Za-z0-9_-]{43}$/);
+    const row = inserted("watch_devices")!;
+    expect(row).toMatchObject({ user_id: "user-1", kind: "shortcut", session_id: WATCH_SESSION, key_hash: hashShortcutKey(r.key), timezone: "Asia/Kolkata" });
+    expect(JSON.stringify(row)).not.toContain(r.key);
+    expect(JSON.stringify(row)).not.toContain("refresh-for-shortcut");
+    expect(openTokens(row.token_blob as string, secret)).toMatchObject({ refreshToken: "refresh-for-shortcut", expiresAt: null });
+    delete process.env.WATCH_KEY_SECRET;
+  });
+
+  it("refuses someone else's or this browser's session, and without a secret ends the session it was handed", async () => {
+    process.env.WATCH_KEY_SECRET = secret.toString("base64");
+    tokenOwner = { userId: "user-2", sessionId: WATCH_SESSION };
+    expect(await createShortcutKey(keyInput)).toMatchObject({ ok: false });
+    tokenOwner = { userId: "user-1", sessionId: OWN_SESSION };
+    expect(await createShortcutKey(keyInput)).toMatchObject({ ok: false });
+    delete process.env.WATCH_KEY_SECRET;
+    tokenOwner = { userId: "user-1", sessionId: WATCH_SESSION };
+    expect(await createShortcutKey(keyInput)).toMatchObject({ ok: false, error: /switched on/ });
+    expect(ops.some((o) => o.table === "rpc:watch_sign_out")).toBe(true);
   });
 });

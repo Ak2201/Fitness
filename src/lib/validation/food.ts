@@ -21,6 +21,13 @@ export function logDateSchema(today: string) {
 
 export const mealSchema = z.enum(MEALS);
 
+/** Fibre and sugar (g) and sodium (mg) in one unit; null when the source doesn't say. */
+const extraSchema = z.object({
+  fiber: z.number().min(0).max(500).nullable(),
+  sugar: z.number().min(0).max(1000).nullable(),
+  sodiumMg: z.number().min(0).max(50000).nullable(),
+});
+
 const sourceId = z.string().min(1).max(64).regex(/^[A-Za-z0-9-]+$/);
 
 /** What the add-food screen sends. Totals are never accepted; the server multiplies perUnit × quantity. */
@@ -29,7 +36,7 @@ export function makeLogFoodSchema(today: string) {
     .object({
       date: logDateSchema(today),
       meal: mealSchema,
-      source: z.enum(["usda", "off", "custom"]),
+      source: z.enum(["usda", "off", "custom", "builtin"]),
       sourceId,
       name: z.string().trim().min(1).max(120),
       brand: z.string().trim().max(120).nullable(),
@@ -38,6 +45,7 @@ export function makeLogFoodSchema(today: string) {
         label: z.string().trim().min(1).max(60),
         gramsPerUnit: z.number().positive().max(5000).nullable(),
         perUnit: macrosSchema,
+        extraPerUnit: extraSchema.nullable().optional(),
       }),
       quantity: z.number().positive("Enter an amount").max(5000),
     })

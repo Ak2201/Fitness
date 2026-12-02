@@ -3,6 +3,8 @@ import { getApiUser } from "@/lib/auth/session";
 import { foodLookupLimiter, json, tooMany, unauthorized } from "@/lib/food/api";
 import { customFoodToItem, escapeLike } from "@/lib/food/custom";
 import { cachedSearchOff, cachedSearchUsda } from "@/lib/food/providers";
+import { builtinToItem, searchBuiltin } from "@/lib/food/builtin";
+import { BUILTIN_FOODS } from "@/lib/food/builtinData";
 import { searchAllSources } from "@/lib/food/search";
 import { searchQuerySchema } from "@/lib/validation/food";
 
@@ -29,6 +31,7 @@ export async function GET(request: NextRequest) {
     usda: cachedSearchUsda,
     off: cachedSearchOff,
     custom: (mine ?? []).map(customFoodToItem),
+    builtin: searchBuiltin(q, BUILTIN_FOODS, 10).map(builtinToItem),
   });
   return json(result);
 }

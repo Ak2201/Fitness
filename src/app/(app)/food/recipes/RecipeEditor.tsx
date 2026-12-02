@@ -19,7 +19,7 @@ import { MyFoodsTab } from "../add/MyFoodsTab";
 import { SearchTab } from "../add/SearchTab";
 import { deleteRecipe, saveRecipe } from "./actions";
 
-type Ingredient = MealItem & { source: "usda" | "off" | "custom" };
+type Ingredient = MealItem & { source: "usda" | "off" | "custom" | "builtin" };
 const PICK_TABS = [
   { key: "search", label: "Search" },
   { key: "recent", label: "Recent" },

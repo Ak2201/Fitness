@@ -20,11 +20,17 @@ export const shortcutWeightSchema = z.object({
   date,
 });
 
-const MEAL_ALIASES: Record<string, (typeof MEALS)[number]> = { snacks: "snack" };
+// "snack(s)" from Shortcuts made before Phase 11 means the evening snack.
+const MEAL_ALIASES: Record<string, (typeof MEALS)[number]> = {
+  snack: "evening_snack",
+  snacks: "evening_snack",
+  "morning snack": "morning_snack",
+  "evening snack": "evening_snack",
+};
 export const shortcutFoodSchema = z.object({
   meal: z.preprocess(
     (v) => (typeof v === "string" ? (MEAL_ALIASES[v.trim().toLowerCase()] ?? v.trim().toLowerCase()) : v),
-    z.enum(MEALS, { error: "Meal must be breakfast, lunch, dinner or snack" }),
+    z.enum(MEALS, { error: "Meal must be breakfast, morning snack, lunch, evening snack or dinner" }),
   ),
   kcal: num(z.number({ error: "Send the calories" }).min(1, "Calories must be 1–5000").max(5000, "Calories must be 1–5000")),
   name: z.preprocess((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 60) : "Quick add"), z.string()),

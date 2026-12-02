@@ -82,7 +82,7 @@ describe("AmountPicker", () => {
   });
 
   it("shows the source, note and a link to it", () => {
-    render(<AmountPicker item={maggi} date="2026-12-01" meal="snack" onBack={vi.fn()} onLogged={vi.fn()} />);
+    render(<AmountPicker item={maggi} date="2026-12-01" meal="evening_snack" onBack={vi.fn()} onLogged={vi.fn()} />);
     expect(screen.getByText("Open Food Facts")).toBeTruthy();
     expect(screen.getByText("· as prepared")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Source/ }).getAttribute("href")).toBe("https://world.openfoodfacts.org/product/8901058000290");
@@ -146,19 +146,19 @@ describe("QuickAddTab", () => {
   it("sends calories and optional macros", async () => {
     const user = userEvent.setup();
     const onLogged = vi.fn();
-    render(<QuickAddTab date="2026-12-01" meal="snack" onLogged={onLogged} />);
+    render(<QuickAddTab date="2026-12-01" meal="evening_snack" onLogged={onLogged} />);
     await user.type(screen.getByLabelText(/Name/), "Chai");
     await user.type(screen.getByLabelText("Calories"), "90");
     await user.type(screen.getByLabelText("protein"), "3");
-    await user.click(screen.getByRole("button", { name: "Add to Snacks" }));
+    await user.click(screen.getByRole("button", { name: "Add to Evening snack" }));
     await waitFor(() => expect(onLogged).toHaveBeenCalled());
-    expect(quickAdd.mock.calls[0][0]).toEqual({ date: "2026-12-01", meal: "snack", name: "Chai", kcal: 90, protein: 3, carbs: undefined, fat: undefined });
+    expect(quickAdd.mock.calls[0][0]).toEqual({ date: "2026-12-01", meal: "evening_snack", name: "Chai", kcal: 90, protein: 3, carbs: undefined, fat: undefined });
   });
 
   it("shows the calories error from the server", async () => {
     quickAdd.mockResolvedValue({ ok: false, error: "Please check the highlighted fields.", fieldErrors: { kcal: "Enter calories" } });
-    render(<QuickAddTab date="2026-12-01" meal="snack" onLogged={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Add to Snacks" }));
+    render(<QuickAddTab date="2026-12-01" meal="evening_snack" onLogged={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add to Evening snack" }));
     await waitFor(() => expect(screen.getByText("Enter calories")).toBeTruthy());
   });
 });

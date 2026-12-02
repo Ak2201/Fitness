@@ -63,10 +63,10 @@ describe("log food schema", () => {
 describe("quick add", () => {
   const qa = makeQuickAddSchema(TODAY);
   it("needs calories; macros optional; default name", () => {
-    const r = qa.safeParse({ date: TODAY, meal: "snack", kcal: 250 });
+    const r = qa.safeParse({ date: TODAY, meal: "evening_snack", kcal: 250 });
     expect(r.success && r.data.name).toBe("Quick add");
-    expect(qa.safeParse({ date: TODAY, meal: "snack", kcal: 0 }).success).toBe(false);
-    expect(qa.safeParse({ date: TODAY, meal: "snack", name: "Chai", kcal: 90, protein: 3 }).success).toBe(true);
+    expect(qa.safeParse({ date: TODAY, meal: "evening_snack", kcal: 0 }).success).toBe(false);
+    expect(qa.safeParse({ date: TODAY, meal: "evening_snack", name: "Chai", kcal: 90, protein: 3 }).success).toBe(true);
   });
 });
 

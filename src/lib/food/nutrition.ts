@@ -1,10 +1,34 @@
 import { isoWeekday } from "@/lib/training/schedule";
 import { round1, roundMacros } from "./sanity";
-import type { FoodItem, Macros } from "./types";
+import type { FoodItem, Macros, Nutrients } from "./types";
 
-export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
+export const MEALS = ["breakfast", "morning_snack", "lunch", "evening_snack", "dinner"] as const;
 export type Meal = (typeof MEALS)[number];
-export const MEAL_LABELS: Record<Meal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
+export const MEAL_LABELS: Record<Meal, string> = {
+  breakfast: "Breakfast",
+  morning_snack: "Morning snack",
+  lunch: "Lunch",
+  evening_snack: "Evening snack",
+  dinner: "Dinner",
+};
+export const SNACKS: readonly Meal[] = ["morning_snack", "evening_snack"];
+export const isSnack = (m: Meal) => SNACKS.includes(m);
+
+/** Share of the day's calories suggested for each meal (sums to 1). */
+export const MEAL_SPLIT: Record<Meal, number> = { breakfast: 0.25, morning_snack: 0.1, lunch: 0.3, evening_snack: 0.1, dinner: 0.25 };
+
+/** Calorie budget per meal for a day's target, in whole kcal that add up exactly to the target. */
+export function mealBudgets(calorieTarget: number): Record<Meal, number> {
+  const total = Math.max(0, Math.round(calorieTarget));
+  const out = {} as Record<Meal, number>;
+  let used = 0;
+  for (const m of MEALS) {
+    out[m] = Math.round(total * MEAL_SPLIT[m]);
+    used += out[m];
+  }
+  out.lunch += total - used; // rounding remainder goes to the biggest meal
+  return out;
+}
 
 export const ZERO: Macros = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
 
@@ -15,7 +39,12 @@ export interface UnitOption {
   /** Grams in one unit, when known. */
   gramsPerUnit: number | null;
   perUnit: Macros;
+  /** Fibre, sugar and sodium in one unit, when the source has them (null otherwise). */
+  extraPerUnit?: Nutrients | null;
 }
+
+const scaleExtra = (e: Nutrients | null | undefined, factor: number): Nutrients | null =>
+  e ? { fiber: e.fiber === null ? null : e.fiber * factor, sugar: e.sugar === null ? null : e.sugar * factor, sodiumMg: e.sodiumMg === null ? null : e.sodiumMg * factor } : null;
 
 const scaleMacros = (m: Macros, factor: number): Macros => ({
   kcal: m.kcal * factor,
@@ -27,10 +56,10 @@ const scaleMacros = (m: Macros, factor: number): Macros => ({
 /** Grams (when the food has per-100 g data) plus every serving the source provides. */
 export function unitOptions(food: FoodItem): UnitOption[] {
   const out: UnitOption[] = [];
-  if (food.per100g) out.push({ key: "g", label: "g", gramsPerUnit: 1, perUnit: scaleMacros(food.per100g, 0.01) });
+  if (food.per100g) out.push({ key: "g", label: "g", gramsPerUnit: 1, perUnit: scaleMacros(food.per100g, 0.01), extraPerUnit: scaleExtra(food.extra100g, 0.01) });
   food.servings.forEach((s, i) => {
     if (s.grams && food.per100g) {
-      out.push({ key: `s${i}`, label: s.label, gramsPerUnit: s.grams, perUnit: scaleMacros(food.per100g, s.grams / 100) });
+      out.push({ key: `s${i}`, label: s.label, gramsPerUnit: s.grams, perUnit: scaleMacros(food.per100g, s.grams / 100), extraPerUnit: scaleExtra(food.extra100g, s.grams / 100) });
     } else if (s.nutrition) {
       out.push({ key: `s${i}`, label: s.label, gramsPerUnit: s.grams, perUnit: s.nutrition });
     }
@@ -58,7 +87,7 @@ export function sumMacros(items: readonly Macros[]): Macros {
 }
 
 export function groupByMeal<T extends { meal: string }>(entries: readonly T[]): Record<Meal, T[]> {
-  const out: Record<Meal, T[]> = { breakfast: [], lunch: [], dinner: [], snack: [] };
+  const out: Record<Meal, T[]> = { breakfast: [], morning_snack: [], lunch: [], evening_snack: [], dinner: [] };
   for (const e of entries) if ((MEALS as readonly string[]).includes(e.meal)) out[e.meal as Meal].push(e);
   return out;
 }

@@ -19,7 +19,7 @@ describe("shortcutFoodSchema", () => {
   it("needs a meal and calories; name and macros are optional", () => {
     const r = shortcutFoodSchema.parse({ meal: "Lunch", kcal: "650" });
     expect(r).toEqual({ meal: "lunch", kcal: 650, name: "Quick add", protein: 0, carbs: 0, fat: 0 });
-    expect(shortcutFoodSchema.parse({ meal: "snacks", kcal: 120, name: "Apple", carbs: 25 }).meal).toBe("snack");
+    expect(shortcutFoodSchema.parse({ meal: "snacks", kcal: 120, name: "Apple", carbs: 25 }).meal).toBe("evening_snack");
     expect(shortcutFoodSchema.safeParse({ meal: "brunch", kcal: 100 }).success).toBe(false);
     expect(shortcutFoodSchema.safeParse({ meal: "lunch", kcal: 0 }).success).toBe(false);
     expect(shortcutFoodSchema.safeParse({ meal: "lunch", kcal: 6000 }).success).toBe(false);

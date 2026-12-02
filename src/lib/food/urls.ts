@@ -13,4 +13,5 @@ export const SOURCE_LABELS: Record<FoodSource | "quick_add" | "recipe", string> 
   custom: "My foods",
   quick_add: "Quick add",
   recipe: "Recipe",
+  builtin: "Built-in",
 };

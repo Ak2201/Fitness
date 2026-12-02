@@ -10,6 +10,8 @@ import { getApiUser } from "@/lib/auth/session";
 import { json } from "@/lib/food/api";
 import { customFoodToItem, escapeLike } from "@/lib/food/custom";
 import { cachedSearchOff, cachedSearchUsda } from "@/lib/food/providers";
+import { builtinToItem, searchBuiltin } from "@/lib/food/builtin";
+import { BUILTIN_FOODS } from "@/lib/food/builtinData";
 import { searchAllSources } from "@/lib/food/search";
 
 /**
@@ -53,7 +55,12 @@ export async function POST(request: NextRequest) {
     items.map(async (item) => {
       const [{ data: mine }, result] = await Promise.all([
         user.supabase.from("custom_foods").select("*").ilike("name", `%${escapeLike(item.name)}%`).limit(3),
-        searchAllSources(item.searchQuery, { usda: cachedSearchUsda, off: cachedSearchOff, custom: [] }),
+        searchAllSources(item.searchQuery, {
+          usda: cachedSearchUsda,
+          off: cachedSearchOff,
+          custom: [],
+          builtin: searchBuiltin(item.searchQuery, BUILTIN_FOODS, 3).map(builtinToItem),
+        }),
       ]);
       return buildMatchedItem(item, [...(mine ?? []).map(customFoodToItem), ...result.items]);
     }),

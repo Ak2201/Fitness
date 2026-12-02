@@ -5,6 +5,8 @@ export interface SearchDeps {
   off: (q: string) => Promise<FoodItem[]>;
   /** The user's own foods, already filtered by the query. */
   custom: FoodItem[];
+  /** Built-in foods matching the query (shown first). */
+  builtin?: FoodItem[];
   timeoutMs?: number;
 }
 
@@ -36,7 +38,7 @@ function interleave<T>(a: readonly T[], b: readonly T[]): T[] {
 
 /**
  * Queries USDA and Open Food Facts in parallel. A source that fails or is slow is reported in
- * `unavailable` instead of failing the search. Order: your own foods, then generic foods,
+ * `unavailable` instead of failing the search. Order: built-in foods, your own foods, then generic foods,
  * then branded products from both sources mixed together.
  */
 export async function searchAllSources(query: string, deps: SearchDeps): Promise<SearchResult> {
@@ -54,7 +56,7 @@ export async function searchAllSources(query: string, deps: SearchDeps): Promise
   );
 
   const seen = new Set<string>();
-  const items = [...deps.custom, ...generic, ...branded].filter((i) => {
+  const items = [...(deps.builtin ?? []), ...deps.custom, ...generic, ...branded].filter((i) => {
     const key = `${i.source}:${i.sourceId}`;
     if (seen.has(key)) return false;
     seen.add(key);

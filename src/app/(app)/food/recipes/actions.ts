@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
+import { builtinToItem } from "@/lib/food/builtin";
+import { BUILTIN_BY_SLUG } from "@/lib/food/builtinData";
 import { customFoodToItem, type CustomFoodRow } from "@/lib/food/custom";
 import type { MealItem } from "@/lib/food/meals";
 import { unitOptions } from "@/lib/food/nutrition";
@@ -40,6 +42,12 @@ export async function saveRecipe(input: unknown): Promise<ActionResult> {
       const option = row && unitOptions(customFoodToItem(row)).find((o) => o.label === i.unit.label);
       if (!row || !option) return { ok: false, error: `"${i.name}" is no longer in My foods (or its serving changed). Remove it and add it again.` };
       items.push({ name: row.name, brand: null, note: null, source: "custom", sourceId: row.id, quantity: i.quantity, unit: option.label, gramsPerUnit: option.gramsPerUnit, perUnit: option.perUnit });
+    } else if (i.source === "builtin") {
+      // Built-in foods: numbers come from the app's own list, never from the request.
+      const food = BUILTIN_BY_SLUG.get(i.sourceId);
+      const option = food && unitOptions(builtinToItem(food)).find((o) => o.label === i.unit.label);
+      if (!food || !option) return { ok: false, error: `"${i.name}" or its serving isn't in the list any more. Remove it and add it again.` };
+      items.push({ name: food.name, brand: null, note: null, source: "builtin", sourceId: food.slug, quantity: i.quantity, unit: option.label, gramsPerUnit: option.gramsPerUnit, perUnit: option.perUnit });
     } else {
       items.push({ name: i.name, brand: i.brand, note: i.note, source: i.source, sourceId: i.sourceId, quantity: i.quantity, unit: i.unit.label, gramsPerUnit: i.unit.gramsPerUnit, perUnit: i.unit.perUnit });
     }

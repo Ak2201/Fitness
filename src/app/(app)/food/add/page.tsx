@@ -24,7 +24,7 @@ async function AddFoodContent({ searchParams }: { searchParams: PageProps<"/food
   const { supabase } = await requireUser();
   const [params, today] = await Promise.all([searchParams, getUserToday()]);
   const date = resolveDayParam(params.date, today);
-  const meal: Meal = (MEALS as readonly string[]).includes(params.meal as string) ? (params.meal as Meal) : "snack";
+  const meal: Meal = (MEALS as readonly string[]).includes(params.meal as string) ? (params.meal as Meal) : "evening_snack";
   const [recent, customFoods, savedMeals, recipes] = await Promise.all([getRecentFoods(supabase), getCustomFoods(supabase), getSavedMeals(supabase), getRecipes(supabase)]);
 
   return (

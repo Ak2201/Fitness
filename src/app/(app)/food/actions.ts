@@ -5,7 +5,9 @@ import { customFoodToItem, type CustomFoodRow } from "@/lib/food/custom";
 import { itemFromLog, mealItemsSchema, rowsFromItems } from "@/lib/food/meals";
 import { totalsFor, unitOptions } from "@/lib/food/nutrition";
 import { sourceUrl } from "@/lib/food/urls";
-import type { Macros } from "@/lib/food/types";
+import type { Macros, Nutrients } from "@/lib/food/types";
+import { builtinToItem } from "@/lib/food/builtin";
+import { BUILTIN_BY_SLUG } from "@/lib/food/builtinData";
 import type { Meal } from "@/lib/food/nutrition";
 import { getUserToday } from "@/lib/time/server";
 import {
@@ -53,8 +55,20 @@ export async function logFood(input: unknown): Promise<ActionResult> {
   const v = parsed.data;
 
   let perUnit: Macros = v.unit.perUnit;
+  let extra: Nutrients | null = v.unit.extraPerUnit ?? null;
   let gramsPerUnit = v.unit.gramsPerUnit;
   let name = v.name;
+
+  if (v.source === "builtin") {
+    // Built-in foods: every number comes from the app's own list, never from the request.
+    const food = BUILTIN_BY_SLUG.get(v.sourceId);
+    const option = food && unitOptions(builtinToItem(food)).find((o) => o.label === v.unit.label);
+    if (!food || !option) return { ok: false, error: "That food or serving isn't in the list any more." };
+    perUnit = option.perUnit;
+    extra = option.extraPerUnit ?? null;
+    gramsPerUnit = option.gramsPerUnit;
+    name = food.name;
+  }
 
   if (v.source === "custom") {
     const { data: row } = await supabase.from("custom_foods").select("*").eq("id", v.sourceId).maybeSingle();
@@ -62,6 +76,7 @@ export async function logFood(input: unknown): Promise<ActionResult> {
     const option = unitOptions(customFoodToItem(row as CustomFoodRow)).find((o) => o.label === v.unit.label);
     if (!option) return { ok: false, error: "That serving size isn't available any more." };
     perUnit = option.perUnit;
+    extra = null;
     gramsPerUnit = option.gramsPerUnit;
     name = row.name;
   }
@@ -83,6 +98,9 @@ export async function logFood(input: unknown): Promise<ActionResult> {
     unit_protein: perUnit.protein,
     unit_carbs: perUnit.carbs,
     unit_fat: perUnit.fat,
+    unit_fiber_g: extra?.fiber ?? null,
+    unit_sugar_g: extra?.sugar ?? null,
+    unit_sodium_mg: extra?.sodiumMg ?? null,
     ...totalsColumns(perUnit, v.quantity),
   };
   const { error } = await supabase.from("food_logs").insert(row);

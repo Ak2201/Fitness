@@ -1,4 +1,4 @@
-import type { Meal } from "./nutrition";
+import { isSnack, MEAL_LABELS, MEALS, SNACKS, type Meal } from "./nutrition";
 import type { Macros } from "./types";
 
 /**
@@ -59,7 +59,7 @@ function score(t: Macros, input: PlanInput, picks: Pick[]): number {
 }
 
 export function buildMealPlan(input: PlanInput): MealPlan | null {
-  const required = input.slots.filter((s) => s !== "snack");
+  const required = input.slots.filter((s) => !isSnack(s));
   const optionsFor = (slot: Meal) =>
     input.candidates.filter((c) => c.slots.includes(slot)).flatMap((c) => c.portions.map((portion) => ({ slot, candidate: c, portion, macros: scale(c.per, portion) })));
   if (required.some((s) => optionsFor(s).length === 0)) return null;
@@ -67,12 +67,12 @@ export function buildMealPlan(input: PlanInput): MealPlan | null {
 
   type Partial = { picks: Pick[]; totals: Macros };
   let beam: Partial[] = [{ picks: [], totals: ZERO }];
-  const order = [...required, ...input.slots.filter((s) => s === "snack")];
+  const order = [...required, ...input.slots.filter((s) => isSnack(s))];
   order.forEach((slot, depth) => {
     const opts = optionsFor(slot);
     const next: Partial[] = [];
     for (const b of beam) {
-      if (slot === "snack") next.push(b); // a snack is optional
+      if (isSnack(slot)) next.push(b); // a snack is optional
       for (const o of opts) {
         // Not the same meal twice (also when it shows up twice, e.g. as a recipe and as a past dinner).
         if (b.picks.some((p) => p.candidate.key === o.candidate.key || p.candidate.name.toLowerCase() === o.candidate.name.toLowerCase())) continue;
@@ -106,7 +106,7 @@ export function buildMealPlan(input: PlanInput): MealPlan | null {
   const picks = [...chosen.picks].sort((a, b) => ORDER.indexOf(a.slot) - ORDER.indexOf(b.slot));
   return { picks, totals, kcalOff, proteinShort, onTarget, note };
 }
-const ORDER: Meal[] = ["breakfast", "lunch", "dinner", "snack"];
+const ORDER: readonly Meal[] = MEALS;
 
 /** One logged food row (only what's needed to rebuild whole past meals). */
 export interface PastRow {
@@ -168,7 +168,8 @@ export function pastMealCandidates(rows: readonly PastRow[], perSlot = 8): Candi
 /** Where a saved meal fits: the meal its name mentions ("My breakfast"), otherwise any meal. */
 export function savedMealSlots(name: string): Meal[] {
   const n = name.toLowerCase();
-  const named = ORDER.filter((m) => n.includes(m) || (m === "snack" && n.includes("snacks")));
+  const named = ORDER.filter((m) => n.includes(MEAL_LABELS[m].toLowerCase()) || n.includes(m));
+  if (named.length === 0 && n.includes("snack")) return [...SNACKS];
   return named.length ? named : [...ORDER];
 }
 

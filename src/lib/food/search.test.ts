@@ -28,6 +28,16 @@ describe("searchAllSources", () => {
     expect(r.unavailable).toEqual([]);
   });
 
+  it("built-in foods come first", async () => {
+    const r = await searchAllSources("dal", {
+      builtin: [item({ source: "builtin", sourceId: "dal-tadka", name: "Dal tadka" })],
+      custom: [roti],
+      usda: async () => [item({ sourceId: "g1", name: "Dal" })],
+      off: async () => [],
+    });
+    expect(r.items.map((i) => i.name)).toEqual(["Dal tadka", "Roti", "Dal"]);
+  });
+
   it("still returns results when one source fails", async () => {
     const r = await searchAllSources("dal", {
       custom: [],

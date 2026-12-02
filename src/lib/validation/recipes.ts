@@ -4,7 +4,7 @@ import { logDateSchema, macrosSchema, mealSchema } from "./food";
 /** One ingredient as the editor sends it (same trust rules as logging a food). */
 export const ingredientSchema = z
   .object({
-    source: z.enum(["usda", "off", "custom"]),
+    source: z.enum(["usda", "off", "custom", "builtin"]),
     sourceId: z.string().min(1).max(64).regex(/^[A-Za-z0-9-]+$/),
     name: z.string().trim().min(1).max(120),
     brand: z.string().trim().max(120).nullable(),

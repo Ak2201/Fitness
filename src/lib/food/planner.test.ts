@@ -17,13 +17,13 @@ const candidates = [
   c("dal-rice", ["lunch", "dinner"], 600, 25, [0.5, 1, 1.5, 2]),
   c("chicken-curry", ["lunch", "dinner"], 550, 45, [0.5, 1, 1.5, 2]),
   c("paneer-wrap", ["lunch", "dinner"], 650, 30),
-  c("yogurt", ["snack"], 150, 15),
-  c("nuts", ["snack"], 250, 8),
+  c("yogurt", ["evening_snack"], 150, 15),
+  c("nuts", ["evening_snack"], 250, 8),
 ];
 
 describe("buildMealPlan", () => {
   it("fills each meal and lands within 5% of calories with protein met", () => {
-    const p = buildMealPlan({ targetKcal: 2100, targetProtein: 130, dayTargetKcal: 2100, slots: ["breakfast", "lunch", "dinner", "snack"], candidates })!;
+    const p = buildMealPlan({ targetKcal: 2100, targetProtein: 130, dayTargetKcal: 2100, slots: ["breakfast", "lunch", "dinner", "evening_snack"], candidates })!;
     expect(p.picks.map((x) => x.slot)).toEqual(expect.arrayContaining(["breakfast", "lunch", "dinner"]));
     expect(Math.abs(p.totals.kcal - 2100)).toBeLessThanOrEqual(105);
     expect(p.totals.protein).toBeGreaterThanOrEqual(130 * 0.95);
@@ -31,13 +31,13 @@ describe("buildMealPlan", () => {
   });
 
   it("never uses the same meal twice in a day", () => {
-    const p = buildMealPlan({ targetKcal: 2100, targetProtein: 130, dayTargetKcal: 2100, slots: ["breakfast", "lunch", "dinner", "snack"], candidates })!;
+    const p = buildMealPlan({ targetKcal: 2100, targetProtein: 130, dayTargetKcal: 2100, slots: ["breakfast", "lunch", "dinner", "evening_snack"], candidates })!;
     const keys = p.picks.map((x) => x.candidate.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
   it("shuffle gives a different plan, deterministically", () => {
-    const input = { targetKcal: 2100, targetProtein: 130, dayTargetKcal: 2100, slots: ["breakfast", "lunch", "dinner", "snack"] as const, candidates };
+    const input = { targetKcal: 2100, targetProtein: 130, dayTargetKcal: 2100, slots: ["breakfast", "lunch", "dinner", "evening_snack"] as const, candidates };
     const a = buildMealPlan({ ...input, slots: [...input.slots] })!;
     const b = buildMealPlan({ ...input, slots: [...input.slots], rank: 1 })!;
     const sig = (p: typeof a) => p.picks.map((x) => `${x.slot}:${x.candidate.key}:${x.portion}`).join(",");
@@ -46,8 +46,8 @@ describe("buildMealPlan", () => {
   });
 
   it("plans only the meals still open, for what's left of the day", () => {
-    const p = buildMealPlan({ targetKcal: 1150, targetProtein: 70, dayTargetKcal: 2100, slots: ["dinner", "snack"], candidates })!;
-    expect(p.picks.every((x) => x.slot === "dinner" || x.slot === "snack")).toBe(true);
+    const p = buildMealPlan({ targetKcal: 1150, targetProtein: 70, dayTargetKcal: 2100, slots: ["dinner", "evening_snack"], candidates })!;
+    expect(p.picks.every((x) => x.slot === "dinner" || x.slot === "evening_snack")).toBe(true);
     expect(Math.abs(p.totals.kcal - 1150)).toBeLessThanOrEqual(105);
   });
 
@@ -86,8 +86,9 @@ describe("pastMealCandidates", () => {
 describe("where saved meals and recipes fit", () => {
   it("a saved meal named after a meal goes there; otherwise anywhere", () => {
     expect(savedMealSlots("My breakfast")).toEqual(["breakfast"]);
-    expect(savedMealSlots("Evening snacks")).toEqual(["snack"]);
-    expect(savedMealSlots("Gym day plate")).toEqual(["breakfast", "lunch", "dinner", "snack"]);
+    expect(savedMealSlots("Evening snacks")).toEqual(["evening_snack"]);
+    expect(savedMealSlots("Gym day plate")).toEqual(["breakfast", "morning_snack", "lunch", "evening_snack", "dinner"]);
+    expect(savedMealSlots("Snacks")).toEqual(["morning_snack", "evening_snack"]);
   });
   it("a recipe goes where you've eaten it before, else lunch and dinner", () => {
     expect(recipeSlots(["dinner", "dinner"])).toEqual(["dinner"]);

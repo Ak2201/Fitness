@@ -69,6 +69,9 @@ describe("logFood", () => {
       unit_protein: 20.64,
       unit_carbs: 46.08,
       unit_fat: 10.32,
+      unit_fiber_g: null,
+      unit_sugar_g: null,
+      unit_sodium_mg: null,
       calories: 522,
       protein_g: 31,
       carbs_g: 69.1,
@@ -125,7 +128,7 @@ describe("logFood", () => {
 
 describe("quickAdd", () => {
   it("logs calories with optional macros", async () => {
-    expect(await actions.quickAdd({ date: "2026-12-01", meal: "snack", name: "Chai", kcal: 90, protein: 3 })).toEqual({ ok: true });
+    expect(await actions.quickAdd({ date: "2026-12-01", meal: "evening_snack", name: "Chai", kcal: 90, protein: 3 })).toEqual({ ok: true });
     expect(call(find("food_logs", "insert"), "insert")?.[0]).toMatchObject({
       name: "Chai",
       source: "quick_add",

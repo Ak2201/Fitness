@@ -1,4 +1,4 @@
-export type FoodSource = "usda" | "off" | "custom";
+export type FoodSource = "usda" | "off" | "custom" | "builtin";
 export type LogSource = FoodSource | "quick_add" | "recipe";
 
 /** Energy in kcal, macros in grams. */
@@ -7,6 +7,13 @@ export interface Macros {
   protein: number;
   carbs: number;
   fat: number;
+}
+
+/** Extra nutrients shown in the details sheet: fibre and sugar in grams, sodium in mg. Null when unknown. */
+export interface Nutrients {
+  fiber: number | null;
+  sugar: number | null;
+  sodiumMg: number | null;
 }
 
 /**
@@ -29,6 +36,8 @@ export interface FoodItem {
   /** Short qualifier shown with the name, e.g. "as prepared". */
   note: string | null;
   per100g: Macros | null;
+  /** Fibre, sugar and sodium per 100 g, when the source has them. */
+  extra100g?: Nutrients | null;
   servings: Serving[];
 }
 

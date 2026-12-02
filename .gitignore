@@ -52,3 +52,10 @@ src/types/database.ts.tmp
 
 # copied from node_modules by scripts/copy-vendor.mjs
 /public/vendor/
+
+# Apple Watch app: generated Xcode project, local signing settings, SwiftPM build output
+/watch/*.xcodeproj/
+/watch/Config/Local.xcconfig
+/watch/FitPlanCore/.build/
+/watch/FitPlanCore/.swiftpm/
+/watch/build/

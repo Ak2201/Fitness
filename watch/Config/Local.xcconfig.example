@@ -1,0 +1,8 @@
+// Copy to Local.xcconfig (git-ignored). Find your Team ID in Xcode → Settings → Accounts → (your Apple ID) → Team.
+DEVELOPMENT_TEAM = ABCDE12345
+// Any reverse-domain prefix that's yours, e.g. com.yourname
+BUNDLE_ID_PREFIX = com.yourname
+
+// To try the watch against the app running on this Mac (npm run dev) in the simulator:
+// API_SCHEME = http
+// API_HOST = localhost:3000

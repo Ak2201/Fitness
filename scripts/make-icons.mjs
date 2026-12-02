@@ -29,6 +29,8 @@ const out = [
   ["public/icons/icon-512.png", 512, 0],
   ["public/icons/maskable-512.png", 512, 0.2],
   ["src/app/apple-icon.png", 180, 0.12],
+  // Apple Watch (watchOS masks it to a circle, so no corners and extra padding).
+  ["watch/FitPlanWatch/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 1024, 0.22],
 ];
 for (const [file, size, pad] of out) {
   await writeFile(file, await sharp(Buffer.from(svg(size, pad))).png().toBuffer());

@@ -1,0 +1,502 @@
+{
+ "displayWeight": [
+  {
+   "kg": 0,
+   "unit": "kg",
+   "value": 0
+  },
+  {
+   "kg": 0,
+   "unit": "lb",
+   "value": 0
+  },
+  {
+   "kg": 1.25,
+   "unit": "kg",
+   "value": 1.25
+  },
+  {
+   "kg": 1.25,
+   "unit": "lb",
+   "value": 2.75
+  },
+  {
+   "kg": 20,
+   "unit": "kg",
+   "value": 20
+  },
+  {
+   "kg": 20,
+   "unit": "lb",
+   "value": 44
+  },
+  {
+   "kg": 60,
+   "unit": "kg",
+   "value": 60
+  },
+  {
+   "kg": 60,
+   "unit": "lb",
+   "value": 132.25
+  },
+  {
+   "kg": 61.23,
+   "unit": "kg",
+   "value": 61.23
+  },
+  {
+   "kg": 61.23,
+   "unit": "lb",
+   "value": 135
+  },
+  {
+   "kg": 100,
+   "unit": "kg",
+   "value": 100
+  },
+  {
+   "kg": 100,
+   "unit": "lb",
+   "value": 220.5
+  },
+  {
+   "kg": 102.06,
+   "unit": "kg",
+   "value": 102.06
+  },
+  {
+   "kg": 102.06,
+   "unit": "lb",
+   "value": 225
+  },
+  {
+   "kg": 142.88,
+   "unit": "kg",
+   "value": 142.88
+  },
+  {
+   "kg": 142.88,
+   "unit": "lb",
+   "value": 315
+  },
+  {
+   "kg": 0.11,
+   "unit": "kg",
+   "value": 0.11
+  },
+  {
+   "kg": 0.11,
+   "unit": "lb",
+   "value": 0.25
+  }
+ ],
+ "weightInputToKg": [
+  {
+   "value": 0,
+   "unit": "kg",
+   "kg": 0
+  },
+  {
+   "value": 0,
+   "unit": "lb",
+   "kg": 0
+  },
+  {
+   "value": 2.5,
+   "unit": "kg",
+   "kg": 2.5
+  },
+  {
+   "value": 2.5,
+   "unit": "lb",
+   "kg": 1.13
+  },
+  {
+   "value": 45,
+   "unit": "kg",
+   "kg": 45
+  },
+  {
+   "value": 45,
+   "unit": "lb",
+   "kg": 20.41
+  },
+  {
+   "value": 135,
+   "unit": "kg",
+   "kg": 135
+  },
+  {
+   "value": 135,
+   "unit": "lb",
+   "kg": 61.23
+  },
+  {
+   "value": 135.1,
+   "unit": "kg",
+   "kg": 135.1
+  },
+  {
+   "value": 135.1,
+   "unit": "lb",
+   "kg": 61.23
+  },
+  {
+   "value": 225.4,
+   "unit": "kg",
+   "kg": 225.4
+  },
+  {
+   "value": 225.4,
+   "unit": "lb",
+   "kg": 102.29
+  },
+  {
+   "value": 62.5,
+   "unit": "kg",
+   "kg": 62.5
+  },
+  {
+   "value": 62.5,
+   "unit": "lb",
+   "kg": 28.35
+  },
+  {
+   "value": 61.234,
+   "unit": "kg",
+   "kg": 61.23
+  },
+  {
+   "value": 61.234,
+   "unit": "lb",
+   "kg": 27.78
+  }
+ ],
+ "displayDistance": [
+  {
+   "m": 0,
+   "unit": "km",
+   "scale": "long",
+   "value": 0
+  },
+  {
+   "m": 0,
+   "unit": "km",
+   "scale": "short",
+   "value": 0
+  },
+  {
+   "m": 0,
+   "unit": "mi",
+   "scale": "long",
+   "value": 0
+  },
+  {
+   "m": 0,
+   "unit": "mi",
+   "scale": "short",
+   "value": 0
+  },
+  {
+   "m": 400,
+   "unit": "km",
+   "scale": "long",
+   "value": 0.4
+  },
+  {
+   "m": 400,
+   "unit": "km",
+   "scale": "short",
+   "value": 400
+  },
+  {
+   "m": 400,
+   "unit": "mi",
+   "scale": "long",
+   "value": 0.25
+  },
+  {
+   "m": 400,
+   "unit": "mi",
+   "scale": "short",
+   "value": 437.4
+  },
+  {
+   "m": 1609.344,
+   "unit": "km",
+   "scale": "long",
+   "value": 1.61
+  },
+  {
+   "m": 1609.344,
+   "unit": "km",
+   "scale": "short",
+   "value": 1609.3
+  },
+  {
+   "m": 1609.344,
+   "unit": "mi",
+   "scale": "long",
+   "value": 1
+  },
+  {
+   "m": 1609.344,
+   "unit": "mi",
+   "scale": "short",
+   "value": 1760
+  },
+  {
+   "m": 5000,
+   "unit": "km",
+   "scale": "long",
+   "value": 5
+  },
+  {
+   "m": 5000,
+   "unit": "km",
+   "scale": "short",
+   "value": 5000
+  },
+  {
+   "m": 5000,
+   "unit": "mi",
+   "scale": "long",
+   "value": 3.11
+  },
+  {
+   "m": 5000,
+   "unit": "mi",
+   "scale": "short",
+   "value": 5468.1
+  },
+  {
+   "m": 21097.5,
+   "unit": "km",
+   "scale": "long",
+   "value": 21.1
+  },
+  {
+   "m": 21097.5,
+   "unit": "km",
+   "scale": "short",
+   "value": 21097.5
+  },
+  {
+   "m": 21097.5,
+   "unit": "mi",
+   "scale": "long",
+   "value": 13.11
+  },
+  {
+   "m": 21097.5,
+   "unit": "mi",
+   "scale": "short",
+   "value": 23072.5
+  },
+  {
+   "m": 25,
+   "unit": "km",
+   "scale": "long",
+   "value": 0.03
+  },
+  {
+   "m": 25,
+   "unit": "km",
+   "scale": "short",
+   "value": 25
+  },
+  {
+   "m": 25,
+   "unit": "mi",
+   "scale": "long",
+   "value": 0.02
+  },
+  {
+   "m": 25,
+   "unit": "mi",
+   "scale": "short",
+   "value": 27.3
+  }
+ ],
+ "distanceInputToM": [
+  {
+   "value": 0,
+   "unit": "km",
+   "scale": "long",
+   "m": 0
+  },
+  {
+   "value": 0,
+   "unit": "km",
+   "scale": "short",
+   "m": 0
+  },
+  {
+   "value": 0,
+   "unit": "mi",
+   "scale": "long",
+   "m": 0
+  },
+  {
+   "value": 0,
+   "unit": "mi",
+   "scale": "short",
+   "m": 0
+  },
+  {
+   "value": 1,
+   "unit": "km",
+   "scale": "long",
+   "m": 1000
+  },
+  {
+   "value": 1,
+   "unit": "km",
+   "scale": "short",
+   "m": 1
+  },
+  {
+   "value": 1,
+   "unit": "mi",
+   "scale": "long",
+   "m": 1609.34
+  },
+  {
+   "value": 1,
+   "unit": "mi",
+   "scale": "short",
+   "m": 0.91
+  },
+  {
+   "value": 3.1,
+   "unit": "km",
+   "scale": "long",
+   "m": 3100
+  },
+  {
+   "value": 3.1,
+   "unit": "km",
+   "scale": "short",
+   "m": 3.1
+  },
+  {
+   "value": 3.1,
+   "unit": "mi",
+   "scale": "long",
+   "m": 4988.97
+  },
+  {
+   "value": 3.1,
+   "unit": "mi",
+   "scale": "short",
+   "m": 2.83
+  },
+  {
+   "value": 5,
+   "unit": "km",
+   "scale": "long",
+   "m": 5000
+  },
+  {
+   "value": 5,
+   "unit": "km",
+   "scale": "short",
+   "m": 5
+  },
+  {
+   "value": 5,
+   "unit": "mi",
+   "scale": "long",
+   "m": 8046.72
+  },
+  {
+   "value": 5,
+   "unit": "mi",
+   "scale": "short",
+   "m": 4.57
+  },
+  {
+   "value": 0.25,
+   "unit": "km",
+   "scale": "long",
+   "m": 250
+  },
+  {
+   "value": 0.25,
+   "unit": "km",
+   "scale": "short",
+   "m": 0.25
+  },
+  {
+   "value": 0.25,
+   "unit": "mi",
+   "scale": "long",
+   "m": 402.34
+  },
+  {
+   "value": 0.25,
+   "unit": "mi",
+   "scale": "short",
+   "m": 0.23
+  },
+  {
+   "value": 40,
+   "unit": "km",
+   "scale": "long",
+   "m": 40000
+  },
+  {
+   "value": 40,
+   "unit": "km",
+   "scale": "short",
+   "m": 40
+  },
+  {
+   "value": 40,
+   "unit": "mi",
+   "scale": "long",
+   "m": 64373.76
+  },
+  {
+   "value": 40,
+   "unit": "mi",
+   "scale": "short",
+   "m": 36.58
+  }
+ ],
+ "formatDuration": [
+  {
+   "seconds": 0,
+   "text": "0:00"
+  },
+  {
+   "seconds": 5,
+   "text": "0:05"
+  },
+  {
+   "seconds": 59,
+   "text": "0:59"
+  },
+  {
+   "seconds": 60,
+   "text": "1:00"
+  },
+  {
+   "seconds": 90,
+   "text": "1:30"
+  },
+  {
+   "seconds": 3599,
+   "text": "59:59"
+  },
+  {
+   "seconds": 3600,
+   "text": "1:00:00"
+  },
+  {
+   "seconds": 3723,
+   "text": "1:02:03"
+  }
+ ]
+}

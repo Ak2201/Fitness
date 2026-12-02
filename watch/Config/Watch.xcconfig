@@ -1,0 +1,11 @@
+// Settings for the FitPlan watch app. Put your own values in Local.xcconfig (not committed):
+// copy Local.xcconfig.example to Local.xcconfig and fill in your team and a bundle prefix.
+
+// Which FitPlan server the watch talks to (no "//" here: xcconfig treats it as a comment).
+API_SCHEME = https
+API_HOST = fitness-pink-kappa.vercel.app
+
+BUNDLE_ID_PREFIX = com.example.change-me
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

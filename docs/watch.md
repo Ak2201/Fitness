@@ -1,15 +1,16 @@
 # FitPlan on Apple Watch
 
 There are two ways to log from your wrist:
-- **Watch Shortcuts** (nothing to install): "Log next set" and "What's next" in the Shortcuts app on the watch.
+- **The FitPlan Watch Shortcut** (nothing to install): "Log next set" and "What's next" from the Shortcuts app on the watch.
 - **The FitPlan watch app** (installed with Xcode): the full experience, described further down.
 
-## Watch Shortcuts (quickest)
-1. **Make a key.** On your iPhone, open FitPlan → **More → Apple Watch → Watch Shortcuts**, confirm your password and tap **Copy key**.
-2. **Add the Shortcuts.** Tap **Add "Log next set"** and **Add "What's next"**. Each opens the Shortcuts app; paste the key when it asks, then tap **Add Shortcut**.
-3. **Use them.** Open **Shortcuts** on your Apple Watch, or add the Shortcuts complication to a watch face.
+## Watch Shortcut (quickest)
+1. On your iPhone, open FitPlan → **More → Apple Watch**, enter your password and tap **Set up Watch Shortcuts**.
+2. Tap **Add FitPlan to my watch**. Your key is copied and the Shortcuts app opens.
+3. Tap the key field, choose **Paste**, then tap **Add Shortcut**. (iOS always asks you to confirm adding a Shortcut; no app can skip that.)
+4. On your Apple Watch, open **Shortcuts** and tap **FitPlan**, or add it to a watch face.
 
-What they do:
+Tapping **FitPlan** on the watch gives you two choices:
 - **Log next set**
   - Shows the next set of your workout with its target, e.g. "Bench Press · set 2 of 3, 60 kg × 8".
   - **Done** logs it at the target. **Change reps** asks for the reps, then logs. **Cancel** logs nothing.
@@ -21,7 +22,7 @@ What they do:
 Signing a key out (Your watches and keys → bin icon) stops it at once.
 
 For development:
-- **Shortcut files:** made and signed by `node scripts/make-watch-shortcuts.mjs [site address]` (macOS only, uses Apple's `shortcuts sign`). The output goes to `public/shortcuts/`; re-run it if the site address or the steps change.
+- **Shortcut file:** `public/shortcuts/FitPlan.shortcut`, made and signed by `node scripts/make-watch-shortcuts.mjs [site address]` (macOS only, uses Apple's `shortcuts sign`). The output goes to `public/shortcuts/`; re-run it if the site address or the steps change.
 - **Server secret:** needs `WATCH_KEY_SECRET` (32 random bytes, base64) on the server. Without it the feature is off; changing it signs every key out.
 
 A standalone watch app (no iPhone app needed) for logging gym sessions from your wrist. It talks to the same

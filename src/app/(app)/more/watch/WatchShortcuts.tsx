@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Download, Zap } from "lucide-react";
+import { Check, Download, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -10,15 +10,12 @@ import { cn } from "@/lib/utils";
 import { createShortcutKey } from "./actions";
 import { openSeparateSession } from "./separateSession";
 
-/** The signed Shortcut files (scripts/make-watch-shortcuts.mjs). They ask for the key when you add them. */
-const WATCH_SHORTCUTS = [
-  { file: "/shortcuts/FitPlan-Log-next-set.shortcut", name: "Log next set", what: "Shows the next set and its target. Tap Done (or change the reps) to log it; a rest timer starts." },
-  { file: "/shortcuts/FitPlan-Whats-next.shortcut", name: "What's next", what: "Shows the next set without logging anything." },
-] as const;
+/** The signed "FitPlan" Shortcut (scripts/make-watch-shortcuts.mjs). It asks for the key once, when it's added. */
+const SHORTCUT_FILE = "/shortcuts/FitPlan.shortcut";
 
 /**
- * Watch Shortcuts set-up: confirm your password (here, on the phone), copy the key, add the two Shortcuts with one
- * tap each and paste the key when Shortcuts asks. They appear on the Apple Watch by themselves.
+ * Watch Shortcut set-up: confirm your password (here, on the phone), then one tap copies the key and opens the
+ * Shortcut in the Shortcuts app; paste and tap Add Shortcut. It appears on the Apple Watch by itself.
  */
 export function WatchShortcuts({ email }: { email: string | null }) {
   const router = useRouter();
@@ -45,14 +42,20 @@ export function WatchShortcuts({ email }: { email: string | null }) {
     });
   };
 
-  const copy = async () => {
+  /** Copies the key, then opens the Shortcut file (iOS hands it to the Shortcuts app). */
+  const add = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!key) return;
+    e.preventDefault();
     try {
       await navigator.clipboard.writeText(key);
       setCopied(true);
     } catch {
-      setError("Couldn't copy automatically. Press and hold the key to select it.");
+      setCopied(false);
+      setError("Couldn't copy the key automatically: press and hold it below to copy it, then tap the button again.");
+      return;
     }
+    // A file download, not a page: a full URL hands it to iOS (which opens Shortcuts).
+    window.location.assign(new URL(SHORTCUT_FILE, window.location.origin).href);
   };
 
   return (
@@ -62,39 +65,43 @@ export function WatchShortcuts({ email }: { email: string | null }) {
           <Zap className="size-4" aria-hidden /> Watch Shortcuts
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Two Shortcuts for your Apple Watch, nothing to install: <strong>Log next set</strong> logs the next set of your workout at its target and
-          starts a rest timer; <strong>What&apos;s next</strong> just shows it. If no workout is open, Log next set starts your plan&apos;s next session.
+          One Shortcut for your Apple Watch, nothing to install. Tap <strong>FitPlan</strong> on the watch: <strong>Log next set</strong> logs the
+          next set of your workout at its target and starts a rest timer; <strong>What&apos;s next</strong> just shows it. If no workout is open, Log
+          next set starts your plan&apos;s next session.
         </p>
       </div>
 
       {key ? (
-        <ol className="grid gap-3 text-sm">
-          <li className="grid gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/5 p-3">
-            <p className="font-medium">1. Copy your watch key (shown only once)</p>
-            <code className="block select-all break-all rounded-md bg-background p-2 font-mono text-xs" aria-label="Watch key">
+        <div className="grid gap-3 text-sm">
+          <a
+            href={SHORTCUT_FILE}
+            onClick={add}
+            className={cn(buttonVariants(), "h-12 gap-2 bg-brand text-base text-brand-foreground hover:bg-brand/90")}
+          >
+            <Download className="size-5" aria-hidden /> Add FitPlan to my watch
+          </a>
+          <ol className="grid list-decimal gap-1 pl-5 text-muted-foreground">
+            <li>Tap the button: your key is copied and the Shortcuts app opens.</li>
+            <li>
+              Tap the key field and choose <strong>Paste</strong>, then tap <strong>Add Shortcut</strong>.
+            </li>
+            <li>
+              Done: open <strong>Shortcuts</strong> on your watch and tap <strong>FitPlan</strong> (or add it to a watch face).
+            </li>
+          </ol>
+          {copied && (
+            <p role="status" className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+              <Check className="size-4" aria-hidden /> Key copied
+            </p>
+          )}
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer">Show the key</summary>
+            <code className="mt-2 block select-all break-all rounded-md bg-background p-2 font-mono" aria-label="Watch key">
               {key}
             </code>
-            <Button type="button" className="h-10" onClick={copy}>
-              {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? "Copied" : "Copy key"}
-            </Button>
-          </li>
-          <li className="grid gap-2">
-            <p className="font-medium">2. Add each Shortcut on this iPhone, and paste the key when it asks</p>
-            {WATCH_SHORTCUTS.map((s) => (
-              <a key={s.file} href={s.file} className={cn(buttonVariants({ variant: "outline" }), "h-auto justify-start gap-3 py-2.5 text-left whitespace-normal")}>
-                <Download className="size-4 shrink-0" aria-hidden />
-                <span>
-                  <span className="block font-medium">Add &quot;{s.name}&quot;</span>
-                  <span className="block text-xs text-muted-foreground">{s.what}</span>
-                </span>
-              </a>
-            ))}
-          </li>
-          <li className="text-muted-foreground">
-            3. That&apos;s it: open <strong>Shortcuts</strong> on your Apple Watch. To start one with a tap, add the Shortcuts complication to your
-            watch face.
-          </li>
-        </ol>
+            <span className="mt-1 block">It&apos;s shown only now. If you lose it, set up again for a new one.</span>
+          </details>
+        </div>
       ) : (
         <form onSubmit={make} className="grid gap-3">
           <div className="grid gap-1.5">

@@ -334,10 +334,13 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   const shortcutsCard = page.locator("section[aria-labelledby='watch-shortcuts-h']");
   await shortcutsCard.getByLabel("Your password").fill(password);
   await shortcutsCard.getByRole("button", { name: "Set up Watch Shortcuts" }).click();
+  const addButton = shortcutsCard.getByRole("link", { name: "Add FitPlan to my watch" });
+  await expect(addButton).toBeVisible();
+  await shortcutsCard.getByText("Show the key").click();
   const watchKey = (await shortcutsCard.getByLabel("Watch key").textContent())!.trim();
   expect(watchKey).toMatch(/^fw_[A-Za-z0-9_-]{43}$/);
   if (shots) await page.screenshot({ path: `${shots}/watch-shortcuts.png`, fullPage: false });
-  const file = await page.request.get(await shortcutsCard.getByRole("link", { name: /Log next set/ }).getAttribute("href") as string);
+  const file = await page.request.get((await addButton.getAttribute("href"))!);
   expect(file.status()).toBe(200);
   expect(file.headers()["content-disposition"]).toBe("attachment");
   expect((await file.body()).subarray(0, 4).toString()).toBe("AEA1"); // signed Shortcut

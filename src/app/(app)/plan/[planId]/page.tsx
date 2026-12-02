@@ -13,6 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
+import { bodyWeightDelta, formatBodyWeight } from "@/lib/units";
+import { getUnits } from "@/lib/units/queries";
 import { DISCLAIMER } from "@/lib/config";
 import { ACTIVITY_LABELS, CARDIO_LABELS, GOAL_LABELS } from "@/lib/labels";
 import {
@@ -72,6 +74,9 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
   const activity = (profile?.activity_level ?? null) as ActivityLevel | null;
   const delta = plan.calorie_target - plan.tdee;
   const flags = plan.safety_flags as SafetyFlag[];
+  const units = await getUnits(supabase, userId);
+  const w = (kg: number) => formatBodyWeight(kg, units.weight);
+  const rate = `${bodyWeightDelta(Number(plan.weekly_rate_kg), units.weight)} ${units.weight}/week`;
   const startW = Number(plan.start_weight_kg);
   const targetW = plan.target_weight_kg !== null ? Number(plan.target_weight_kg) : null;
 
@@ -150,7 +155,7 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
               note={
                 goal === "maintain"
                   ? "Maintain: eat at your daily burn"
-                  : `${Number(plan.weekly_rate_kg)} kg/week × 7,700 kcal/kg ÷ 7`
+                  : `${Number(plan.weekly_rate_kg)} kg/week × 7,700 kcal/kg ÷ 7${units.weight === "lb" ? ` (${rate})` : ""}`
               }
             />
             <Step label="Your target" value={`${fmt(plan.calorie_target)} kcal`} strong />
@@ -170,13 +175,13 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
             <div className="flex items-center justify-between text-sm">
               <div>
                 <p className="text-muted-foreground">Start</p>
-                <p className="text-lg font-semibold tabular-nums">{startW} kg</p>
+                <p className="text-lg font-semibold tabular-nums">{w(startW)}</p>
               </div>
               <ArrowRight className="size-5 text-muted-foreground" aria-hidden />
               <div className="text-right">
                 <p className="text-muted-foreground">Target</p>
                 <p className="text-lg font-semibold tabular-nums">
-                  {targetW} kg
+                  {w(targetW)}
                   {plan.target_body_fat_pct !== null && (
                     <span className="ml-1 text-sm font-normal text-muted-foreground">
                       ({Number(plan.target_body_fat_pct)}% BF)
@@ -186,7 +191,7 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              At {Number(plan.weekly_rate_kg)} kg/week you&apos;d reach it around{" "}
+              At {rate} you&apos;d reach it around{" "}
               <span className="font-medium text-foreground">{plan.target_date ? fmtDate(plan.target_date) : "—"}</span>.
               Real progress isn&apos;t linear; weekly check-ins will adjust this.
             </p>

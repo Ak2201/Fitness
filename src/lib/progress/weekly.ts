@@ -1,3 +1,4 @@
+import { formatBodyWeight, type WeightUnit } from "@/lib/units";
 import { addDays } from "@/lib/nutrition";
 
 /**
@@ -20,6 +21,8 @@ export interface WeekInput {
   workoutsDone: { date: string; name: string }[];
   activeKcal: Record<string, number>;
   waist: { latest: { date: string; cm: number }; previous: { date: string; cm: number } | null } | null;
+  /** Unit for the weight wording (numbers stay kg). */
+  weightUnit?: WeightUnit;
 }
 
 export interface WeekSummary {
@@ -125,7 +128,7 @@ export function weeklySummary(input: WeekInput): WeekSummary {
   }
   if (weight.changeKg !== null && weight.changeKg !== 0) {
     const dir = weight.changeKg < 0 ? "down" : "up";
-    const text = `Weekly average weight ${dir} ${Math.abs(weight.changeKg)} kg.`;
+    const text = `Weekly average weight ${dir} ${formatBodyWeight(Math.abs(weight.changeKg), input.weightUnit ?? "kg")}.`;
     const wanted = (input.goal === "lose" && weight.changeKg < 0) || (input.goal === "gain" && weight.changeKg > 0);
     if (wanted) wins.push(text);
     else if (input.goal !== "maintain" && Math.abs(weight.changeKg) > 0.3) watch.push(`${text.slice(0, -1)}. One week can be water; watch the trend.`);

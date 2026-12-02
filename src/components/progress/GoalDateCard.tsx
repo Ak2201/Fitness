@@ -2,10 +2,11 @@ import { CalendarClock, TrendingDown, TrendingUp } from "lucide-react";
 import { DISCLAIMER } from "@/lib/config";
 import { describeGoalChange, formatGoalDate } from "@/lib/progress/goalDate";
 import type { GoalView } from "@/lib/progress/goalProjection.server";
+import { bodyWeightDelta, formatBodyWeight, type WeightUnit } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 /** The goal date as it stands today, why it moved, and (optionally) how it has changed. */
-export function GoalDateCard({ view, showHistory = false }: { view: GoalView; showHistory?: boolean }) {
+export function GoalDateCard({ view, showHistory = false, unit = "kg" }: { view: GoalView; showHistory?: boolean; unit?: WeightUnit }) {
   const p = view.projection;
   const later = p.deltaDays !== null && p.deltaDays >= 3;
   const sooner = p.deltaDays !== null && p.deltaDays <= -3;
@@ -28,9 +29,9 @@ export function GoalDateCard({ view, showHistory = false }: { view: GoalView; sh
         )}
       </p>
       {/* The big date is already shown, so drop it from the "on pace" sentence. */}
-      <p className="text-sm">{describeGoalChange(p, view.originalTargetDate).replace(/^Goal date: [^.→]+\. /, "")}</p>
+      <p className="text-sm">{describeGoalChange(p, view.originalTargetDate, unit).replace(/^Goal date: [^.→]+\. /, "")}</p>
       <p className="text-xs text-muted-foreground">
-        Pace {p.rateKgPerWeek.toFixed(2)} kg/week toward {p.targetWeightKg} kg ·{" "}
+        Pace {bodyWeightDelta(p.rateKgPerWeek, unit)} {unit}/week toward {formatBodyWeight(p.targetWeightKg, unit)} ·{" "}
         {p.basis === "plan" ? "from your plan (log food to personalise)" : p.basis === "energy" ? "from food and activity you logged" : "from your logs and weigh-ins"}
         {sooner && " · ahead of plan"}
       </p>

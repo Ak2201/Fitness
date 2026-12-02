@@ -7,9 +7,10 @@ import { deleteWeighIn, saveWeighIn } from "@/app/(app)/progress/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatBodyWeight, type WeightUnit } from "@/lib/units";
 import { shortDate } from "./ChartTooltip";
 
-export function WeighInForm({ today }: { today: string }) {
+export function WeighInForm({ today, unit = "kg" }: { today: string; unit?: WeightUnit }) {
   const router = useRouter();
   const [f, setF] = useState({ date: today, weight: "", bodyFat: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -21,7 +22,9 @@ export function WeighInForm({ today }: { today: string }) {
     start(async () => {
       const r = await saveWeighIn({
         date: f.date,
-        weightKg: f.weight.trim() === "" ? undefined : Number(f.weight),
+        // Sent as typed; the server converts lb to kg.
+        weight: f.weight.trim() === "" ? undefined : Number(f.weight),
+        unit,
         bodyFatPct: f.bodyFat.trim() === "" ? null : Number(f.bodyFat),
       });
       if (r.ok) {
@@ -44,7 +47,7 @@ export function WeighInForm({ today }: { today: string }) {
           <Input id="wi-date" type="date" max={today} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} aria-invalid={Boolean(errors.date)} className="h-11 text-base" />
         </div>
         <div className="grid gap-1">
-          <Label htmlFor="wi-weight" className="text-xs text-muted-foreground">Weight (kg)</Label>
+          <Label htmlFor="wi-weight" className="text-xs text-muted-foreground">Weight ({unit})</Label>
           <Input id="wi-weight" type="number" inputMode="decimal" step="any" value={f.weight} onChange={(e) => setF({ ...f, weight: e.target.value })} aria-invalid={Boolean(errors.weightKg)} className="h-11 text-base" />
         </div>
         <div className="grid gap-1">
@@ -66,7 +69,7 @@ export function WeighInForm({ today }: { today: string }) {
   );
 }
 
-export function WeighInList({ entries }: { entries: { id: string; date: string; weightKg: number; bodyFatPct: number | null }[] }) {
+export function WeighInList({ entries, unit = "kg" }: { entries: { id: string; date: string; weightKg: number; bodyFatPct: number | null }[]; unit?: WeightUnit }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   if (entries.length === 0) return null;
@@ -78,7 +81,7 @@ export function WeighInList({ entries }: { entries: { id: string; date: string; 
           <li key={e.id} className="flex items-center gap-3 px-4 py-2 tabular-nums">
             <span className="w-20 text-muted-foreground">{shortDate(e.date)}</span>
             <span className="flex-1 font-medium">
-              {e.weightKg} kg{e.bodyFatPct !== null && <span className="font-normal text-muted-foreground"> · {e.bodyFatPct}%</span>}
+              {formatBodyWeight(e.weightKg, unit)}{e.bodyFatPct !== null && <span className="font-normal text-muted-foreground"> · {e.bodyFatPct}%</span>}
             </span>
             <Button
               variant="ghost"

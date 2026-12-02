@@ -18,7 +18,7 @@ import { linearTrend, rollingAverage } from "@/lib/progress/weight";
 import { getUserToday } from "@/lib/time/server";
 import { EXERCISES_BY_SLUG } from "@/lib/training/library";
 import { getStrengthHistory } from "@/lib/workouts/queries";
-import { kgToUnit } from "@/lib/units";
+import { bodyWeightDelta, formatBodyWeight, kgToUnit, type WeightUnit } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
 
 export const metadata: Metadata = { title: "Progress" };
@@ -34,9 +34,9 @@ export default function ProgressPage() {
   );
 }
 
-function trendText(kgPerWeek: number): string {
+function trendText(kgPerWeek: number, unit: WeightUnit): string {
   if (Math.abs(kgPerWeek) < 0.05) return "holding steady";
-  return `${kgPerWeek > 0 ? "+" : "−"}${Math.abs(kgPerWeek).toFixed(2)} kg/week`;
+  return `${kgPerWeek > 0 ? "+" : "−"}${bodyWeightDelta(Math.abs(kgPerWeek), unit)} ${unit}/week`;
 }
 
 async function ProgressContent() {
@@ -87,8 +87,8 @@ async function ProgressContent() {
           <Ruler className="size-4 text-muted-foreground" aria-hidden /> Measurements &amp; photos
         </Link>
       </nav>
-      {goal && <GoalDateCard view={goal} showHistory />}
-      <AdjustmentCard />
+      {goal && <GoalDateCard view={goal} showHistory unit={units.weight} />}
+      <AdjustmentCard unit={units.weight} />
       <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="weight-h">
         <div className="flex items-start justify-between gap-3">
           <h2 id="weight-h" className="flex items-center gap-2 text-lg font-semibold">
@@ -96,15 +96,15 @@ async function ProgressContent() {
           </h2>
           {avg && (
             <p className="text-right text-sm text-muted-foreground">
-              7-day avg <span className="font-semibold text-foreground tabular-nums">{avg.avgKg} kg</span>
+              7-day avg <span className="font-semibold text-foreground tabular-nums">{formatBodyWeight(avg.avgKg, units.weight)}</span>
               <br />
-              Trend <span className="font-medium text-foreground">{trend ? trendText(trend.kgPerWeek) : "not enough data yet"}</span>
+              Trend <span className="font-medium text-foreground">{trend ? trendText(trend.kgPerWeek, units.weight) : "not enough data yet"}</span>
             </p>
           )}
         </div>
-        <WeightChart entries={weighIns} today={today} targetKg={target} />
-        <WeighInForm today={today} />
-        <WeighInList entries={rows.slice(0, 30)} />
+        <WeightChart entries={weighIns} today={today} targetKg={target} unit={units.weight} />
+        <WeighInForm today={today} unit={units.weight} />
+        <WeighInList entries={rows.slice(0, 30)} unit={units.weight} />
       </section>
 
       <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="strength-h">

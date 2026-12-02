@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { buildWeightSeries, dateFromDay, weightDomain, type Range, type WeightRow } from "@/lib/progress/chartData";
 import type { WeighIn } from "@/lib/progress/weight";
+import { displayBodyWeight, type WeightUnit } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import { shortDate, TooltipBox } from "./ChartTooltip";
 
@@ -16,9 +17,12 @@ const RANGES: { key: Range; label: string }[] = [
   { key: "all", label: "All" },
 ];
 
-export function WeightChart({ entries, today, targetKg }: { entries: WeighIn[]; today: string; targetKg: number | null }) {
+export function WeightChart({ entries, today, targetKg: targetStoredKg, unit = "kg" }: { entries: WeighIn[]; today: string; targetKg: number | null; unit?: WeightUnit }) {
   const [range, setRange] = useState<Range>("90");
-  const { rows, trend } = useMemo(() => buildWeightSeries(entries, range, today), [entries, range, today]);
+  // The series maths is linear, so it runs on values already in the user's unit (storage stays kg).
+  const shown = useMemo(() => entries.map((e) => ({ date: e.date, weightKg: displayBodyWeight(e.weightKg, unit) })), [entries, unit]);
+  const targetKg = targetStoredKg === null ? null : displayBodyWeight(targetStoredKg, unit);
+  const { rows, trend } = useMemo(() => buildWeightSeries(shown, range, today), [shown, range, today]);
   const domain = weightDomain(rows, targetKg);
   const last = rows.at(-1);
 
@@ -55,7 +59,7 @@ export function WeightChart({ entries, today, targetKg }: { entries: WeighIn[]; 
       {rows.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">No weigh-ins in this range yet.</p>
       ) : (
-        <div className="h-64 w-full" role="img" aria-label={`Body weight chart: ${rows.length} weigh-ins, latest ${last?.weight} kg, 7-day average ${last?.avg} kg.`}>
+        <div className="h-64 w-full" role="img" aria-label={`Body weight chart: ${rows.length} weigh-ins, latest ${last?.weight} ${unit}, 7-day average ${last?.avg} ${unit}.`}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={rows} margin={{ top: 8, right: 56, bottom: 0, left: -12 }}>
               <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
@@ -75,7 +79,7 @@ export function WeightChart({ entries, today, targetKg }: { entries: WeighIn[]; 
                   y={targetKg}
                   stroke="var(--viz-axis)"
                   strokeDasharray="2 4"
-                  label={{ value: `Target ${targetKg} kg`, position: "insideBottomRight", fill: "var(--viz-axis)", fontSize: 12 }}
+                  label={{ value: `Target ${targetKg} ${unit}`, position: "insideBottomRight", fill: "var(--viz-axis)", fontSize: 12 }}
                 />
               )}
               <Tooltip
@@ -87,9 +91,9 @@ export function WeightChart({ entries, today, targetKg }: { entries: WeighIn[]; 
                     <TooltipBox
                       title={shortDate(row.date)}
                       rows={[
-                        { label: "Weigh-in", value: `${row.weight} kg`, color: S1 },
-                        { label: "7-day avg", value: `${row.avg} kg`, color: S2 },
-                        ...(row.trend !== null ? [{ label: "Trend", value: `${row.trend} kg`, color: S3, dashed: true }] : []),
+                        { label: "Weigh-in", value: `${row.weight} ${unit}`, color: S1 },
+                        { label: "7-day avg", value: `${row.avg} ${unit}`, color: S2 },
+                        ...(row.trend !== null ? [{ label: "Trend", value: `${row.trend} ${unit}`, color: S3, dashed: true }] : []),
                       ]}
                     />
                   );
@@ -129,8 +133,8 @@ export function WeightChart({ entries, today, targetKg }: { entries: WeighIn[]; 
               {[...rows].reverse().map((r) => (
                 <tr key={r.date} className="border-t">
                   <td className="py-1">{shortDate(r.date)}</td>
-                  <td className="py-1">{r.weight} kg</td>
-                  <td className="py-1">{r.avg} kg</td>
+                  <td className="py-1">{r.weight} {unit}</td>
+                  <td className="py-1">{r.avg} {unit}</td>
                 </tr>
               ))}
             </tbody>

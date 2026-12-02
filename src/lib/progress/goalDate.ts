@@ -1,3 +1,4 @@
+import { bodyWeightDelta, formatBodyWeight, type WeightUnit } from "@/lib/units";
 import { addDays, parseISODate, type Goal } from "@/lib/nutrition";
 import { linearTrend, type WeighIn } from "./weight";
 
@@ -121,13 +122,13 @@ export function formatGoalDate(iso: string): string {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
-function reasonText(reasons: readonly GoalReason[], loggedDays: number): string[] {
+function reasonText(reasons: readonly GoalReason[], loggedDays: number, unit: WeightUnit): string[] {
   const out: string[] = [];
   for (const r of reasons) {
     if (r.code === "ate_more") out.push(`you averaged ${r.kcal} kcal above target over the last ${loggedDays} logged days`);
     if (r.code === "ate_less") out.push(`you averaged ${r.kcal} kcal below target over the last ${loggedDays} logged days`);
     if (r.code === "missed_sessions") out.push(`${r.count} ${r.count === 1 ? "session was" : "sessions were"} missed`);
-    if (r.code === "weight_trend") out.push(`your weight trend is ${r.kgPerWeek > 0 ? "+" : ""}${r.kgPerWeek.toFixed(2)} kg/week`);
+    if (r.code === "weight_trend") out.push(`your weight trend is ${r.kgPerWeek > 0 ? "+" : ""}${bodyWeightDelta(r.kgPerWeek, unit)} ${unit}/week`);
   }
   return out;
 }
@@ -136,12 +137,12 @@ const joinReasons = (parts: string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
 
 /** One plain line for Today / Progress, e.g. "Goal date: 23 Mar 2027 → 6 Apr 2027 (+14 days) — you averaged…". */
-export function describeGoalChange(p: GoalProjection, original: string | null): string {
-  const why = joinReasons(reasonText(p.reasons, p.loggedDays));
+export function describeGoalChange(p: GoalProjection, original: string | null, unit: WeightUnit = "kg"): string {
+  const why = joinReasons(reasonText(p.reasons, p.loggedDays, unit));
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  if (p.reached) return `You've reached ${p.targetWeightKg} kg. Time to set a new goal.`;
+  if (p.reached) return `You've reached ${formatBodyWeight(p.targetWeightKg, unit)}. Time to set a new goal.`;
   if (!p.reachable || !p.targetDate) {
-    return `At this pace you won't reach ${p.targetWeightKg} kg.${why ? ` ${cap(why)}.` : ""}`;
+    return `At this pace you won't reach ${formatBodyWeight(p.targetWeightKg, unit)}.${why ? ` ${cap(why)}.` : ""}`;
   }
   if (!original || p.deltaDays === null || Math.abs(p.deltaDays) < 3) {
     return `Goal date: ${formatGoalDate(p.targetDate)}. On pace with your plan.`;

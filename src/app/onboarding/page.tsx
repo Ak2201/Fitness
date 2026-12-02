@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getUnits } from "@/lib/units/queries";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Dumbbell, X } from "lucide-react";
@@ -32,12 +33,13 @@ export default function OnboardingPage() {
 
 async function OnboardingContent() {
   const { supabase, userId } = await requireUser();
-  const [profile, plan, weight, today, schedule] = await Promise.all([
+  const [profile, plan, weight, today, schedule, units] = await Promise.all([
     getProfile(supabase, userId),
     getLatestPlan(supabase, userId),
     getLatestWeight(supabase, userId),
     getUserToday(),
     getTrainingSchedule(supabase),
+    getUnits(supabase, userId),
   ]);
 
   // Prefill from what we already know (regenerating a plan shouldn't mean retyping everything).
@@ -78,7 +80,7 @@ async function OnboardingContent() {
         )}
       </header>
       <TimeZoneCookie />
-      <OnboardingWizard initial={initial} today={today} />
+      <OnboardingWizard initial={initial} today={today} unit={units.weight} />
     </>
   );
 }

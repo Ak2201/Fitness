@@ -1,5 +1,6 @@
 "use client";
 
+import { bodyWeightDelta, type WeightUnit } from "@/lib/units";
 import { Scale, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -7,13 +8,21 @@ import { applyAdjustment, dismissAdjustment, getWeeklyCheck, type WeeklyCheck } 
 import { Button } from "@/components/ui/button";
 import { DISCLAIMER } from "@/lib/config";
 
-const fmt = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)}`;
+const fmt = (n: number, unit: WeightUnit) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${bodyWeightDelta(Math.abs(n), unit)}`;
 
 /**
  * This week's calorie check. `actionableOnly` (for Today) hides it unless there's a suggestion to act on.
  * `load` is injectable for tests.
  */
-export function AdjustmentCard({ actionableOnly = false, load = getWeeklyCheck }: { actionableOnly?: boolean; load?: () => Promise<WeeklyCheck | null> }) {
+export function AdjustmentCard({
+  actionableOnly = false,
+  load = getWeeklyCheck,
+  unit = "kg",
+}: {
+  actionableOnly?: boolean;
+  load?: () => Promise<WeeklyCheck | null>;
+  unit?: WeightUnit;
+}) {
   const [check, setCheck] = useState<WeeklyCheck | null | undefined>(undefined);
   const [result, setResult] = useState<{ planId?: string; dismissed?: boolean; error?: string } | null>(null);
   const [pending, start] = useTransition();
@@ -40,7 +49,7 @@ export function AdjustmentCard({ actionableOnly = false, load = getWeeklyCheck }
       </h2>
       {check.reason !== "not_enough_data" && (
         <p className="text-sm tabular-nums text-muted-foreground">
-          Trend {fmt(check.observedKgPerWeek)} kg/week · plan {fmt(check.plannedKgPerWeek)} kg/week
+          Trend {fmt(check.observedKgPerWeek, unit)} {unit}/week · plan {fmt(check.plannedKgPerWeek, unit)} {unit}/week
         </p>
       )}
       <p className="text-sm">{check.explanation}</p>

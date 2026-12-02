@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBodyWeight, type WeightUnit } from "@/lib/units";
 import { Camera, Columns2, Lock, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
@@ -38,7 +39,19 @@ async function prepare(file: File): Promise<{ blob: Blob; width: number; height:
   return { blob, ...size };
 }
 
-export function Photos({ photos, userId, today, weights }: { photos: PhotoView[]; userId: string; today: string; weights: { date: string; weightKg: number }[] }) {
+export function Photos({
+  photos,
+  userId,
+  today,
+  weights,
+  unit = "kg",
+}: {
+  photos: PhotoView[];
+  userId: string;
+  today: string;
+  weights: { date: string; weightKg: number }[];
+  unit?: WeightUnit;
+}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pose, setPose] = useState<(typeof POSES)[number]>("front");
@@ -170,7 +183,7 @@ export function Photos({ photos, userId, today, weights }: { photos: PhotoView[]
                   )}
                   <figcaption className="text-center text-xs text-muted-foreground tabular-nums">
                     {i === 0 ? "Before" : "After"} · {day ? shortDate(day) : "–"}
-                    {kg !== undefined && ` · ${kg} kg`}
+                    {kg !== undefined && ` · ${formatBodyWeight(kg, unit)}`}
                   </figcaption>
                 </figure>
               );

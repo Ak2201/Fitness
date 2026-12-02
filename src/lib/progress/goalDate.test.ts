@@ -106,4 +106,8 @@ describe("describeGoalChange", () => {
     const p = projectGoalDate({ ...base, recentDays: days(10, 2800) })!;
     expect(describeGoalChange(p, "2027-03-23")).toMatch(/At this pace you won't reach 72 kg/);
   });
+  it("in pounds when that's the user's unit", () => {
+    const p = projectGoalDate({ ...base, recentDays: days(10, 2800) })!;
+    expect(describeGoalChange(p, "2027-03-23", "lb")).toMatch(/At this pace you won't reach 158.7 lb/);
+  });
 });

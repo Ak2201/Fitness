@@ -19,7 +19,7 @@ afterEach(cleanup);
 
 const { WeightChart } = await import("./WeightChart");
 const { StrengthChart } = await import("./StrengthChart");
-const { WeighInForm } = await import("./WeighInForm");
+const { WeighInForm, WeighInList } = await import("./WeighInForm");
 
 const entries = Array.from({ length: 40 }, (_, i) => {
   const d = new Date(Date.UTC(2026, 9, 22 + i));
@@ -75,7 +75,22 @@ describe("WeighInForm", () => {
     await user.type(screen.getByLabelText("Weight (kg)"), "78.6");
     await user.click(screen.getByRole("button", { name: "Save weigh-in" }));
     await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
-    expect(saveWeighIn).toHaveBeenCalledWith({ date: "2026-11-30", weightKg: 78.6, bodyFatPct: null });
+    expect(saveWeighIn).toHaveBeenCalledWith({ date: "2026-11-30", weight: 78.6, unit: "kg", bodyFatPct: null });
+  });
+
+  it("takes pounds when the unit is lb (the server converts) and lists weigh-ins in lb", async () => {
+    saveWeighIn.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(
+      <>
+        <WeighInForm today="2026-11-30" unit="lb" />
+        <WeighInList entries={[{ id: "a", date: "2026-11-29", weightKg: 80, bodyFatPct: null }]} unit="lb" />
+      </>,
+    );
+    await user.type(screen.getByLabelText("Weight (lb)"), "176.4");
+    await user.click(screen.getByRole("button", { name: "Save weigh-in" }));
+    await waitFor(() => expect(saveWeighIn).toHaveBeenCalledWith({ date: "2026-11-30", weight: 176.4, unit: "lb", bodyFatPct: null }));
+    expect(screen.getByText("176.4 lb")).toBeTruthy();
   });
 
   it("shows a validation error", async () => {

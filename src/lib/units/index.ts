@@ -49,6 +49,25 @@ export function unitToKgIncrement(value: number, unit: WeightUnit): number {
   return unit === "kg" ? round(value, 2) : round(value * KG_PER_LB, 2);
 }
 
+/**
+ * Body weight (weigh-ins, plan targets, trends): no plate grid. kg shows up to 2 dp as stored,
+ * lb to 1 dp. Typed lb converts exactly, so 165 lb → 74.84 kg → 165 lb again.
+ */
+export function displayBodyWeight(kg: number, unit: WeightUnit): number {
+  return unit === "kg" ? round(kg, 2) : round(kg / KG_PER_LB, 1);
+}
+export function bodyWeightInputToKg(value: number, unit: WeightUnit): number {
+  return unit === "kg" ? round(value, 2) : round(value * KG_PER_LB, 2);
+}
+/** "79.4 kg", "175.1 lb". */
+export function formatBodyWeight(kg: number, unit: WeightUnit): string {
+  return `${formatNumber(displayBodyWeight(kg, unit))} ${unit}`;
+}
+/** A change or rate in kg (e.g. per week) in the user's unit, to `dp` decimals: "0.50", "1.10". */
+export function bodyWeightDelta(kg: number, unit: WeightUnit, dp = 2): string {
+  return kgToUnit(kg, unit).toFixed(dp);
+}
+
 /** "135", "62.5", "1.25": at most 2 decimals, no trailing zeros. */
 export function formatNumber(n: number, maxDp = 2): string {
   return String(round(n, maxDp));

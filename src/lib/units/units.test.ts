@@ -103,3 +103,18 @@ describe("durations", () => {
     expect(parseDuration("-5")).toBeNull();
   });
 });
+
+describe("body weight", () => {
+  it("shows kg as stored and lb to 1 dp, without the plate grid", async () => {
+    const { displayBodyWeight, formatBodyWeight, bodyWeightInputToKg, bodyWeightDelta } = await import("./index");
+    expect(displayBodyWeight(79.35, "kg")).toBe(79.35);
+    expect(displayBodyWeight(79.35, "lb")).toBe(174.9);
+    expect(formatBodyWeight(80, "lb")).toBe("176.4 lb");
+    expect(formatBodyWeight(80, "kg")).toBe("80 kg");
+    expect(bodyWeightInputToKg(165, "lb")).toBe(74.84);
+    expect(displayBodyWeight(bodyWeightInputToKg(165, "lb"), "lb")).toBe(165);
+    expect(bodyWeightInputToKg(79.456, "kg")).toBe(79.46);
+    expect(bodyWeightDelta(0.5, "lb")).toBe("1.10");
+    expect(bodyWeightDelta(-0.25, "kg")).toBe("-0.25");
+  });
+});

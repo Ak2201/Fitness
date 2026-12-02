@@ -4,6 +4,7 @@ import { targetForDate } from "@/lib/food/nutrition";
 import { addDays } from "@/lib/nutrition";
 import { getLatestPlan, getTrainingSchedule } from "@/lib/plans/queries";
 import { getLiftingDays } from "@/lib/training/queries";
+import { getUnits } from "@/lib/units/queries";
 import type { Database } from "@/types/database";
 import { weekRange, weeklySummary, type Goal, type WeekSummary } from "./weekly";
 
@@ -15,7 +16,7 @@ export async function getWeekSummary(supabase: Client, userId: string, weekStart
   if (!plan) return null;
   const { start, end } = weekRange(weekStart, today);
 
-  const [liftingDays, schedule, food, weights, workouts, energy, waistRows] = await Promise.all([
+  const [liftingDays, schedule, food, weights, workouts, energy, waistRows, units] = await Promise.all([
     getLiftingDays(supabase, plan.id),
     getTrainingSchedule(supabase),
     supabase.from("food_logs").select("logged_on, calories, protein_g").gte("logged_on", start).lte("logged_on", end),
@@ -23,6 +24,7 @@ export async function getWeekSummary(supabase: Client, userId: string, weekStart
     supabase.from("workout_logs").select("performed_on, name").not("finished_at", "is", null).gte("performed_on", start).lte("performed_on", end).order("performed_on"),
     supabase.from("daily_energy").select("logged_on, active_kcal").gte("logged_on", start).lte("logged_on", end),
     supabase.from("body_measurements").select("measured_on, waist_cm").not("waist_cm", "is", null).lte("measured_on", end).order("measured_on", { ascending: false }).limit(2),
+    getUnits(supabase, userId),
   ]);
 
   const foodByDay: Record<string, { kcal: number; protein: number }> = {};
@@ -49,6 +51,7 @@ export async function getWeekSummary(supabase: Client, userId: string, weekStart
     workoutsDone: (workouts.data ?? []).map((w) => ({ date: w.performed_on, name: w.name })),
     activeKcal,
     waist: latest && latest.date >= addDays(start, -28) ? { latest, previous: previous ?? null } : null,
+    weightUnit: units.weight,
   });
   return { summary, goal: plan.goal as Goal };
 }

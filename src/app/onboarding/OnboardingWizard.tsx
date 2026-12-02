@@ -3,13 +3,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, CircleAlert, CircleCheck, Pencil } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Controller, useForm, useWatch, type FieldPath } from "react-hook-form";
+import { Controller, useController, useForm, useWatch, type Control, type FieldPath } from "react-hook-form";
 import type { z } from "zod";
 import { CheckboxChips } from "@/components/forms/CheckboxChips";
 import { ChoiceCards } from "@/components/forms/ChoiceCards";
 import { DayPicker } from "@/components/forms/DayPicker";
 import { FieldError } from "@/components/forms/FieldError";
 import { NumberField } from "@/components/forms/NumberField";
+import { bodyWeightDelta, bodyWeightInputToKg, displayBodyWeight, formatBodyWeight, formatNumber, type WeightUnit } from "@/lib/units";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,7 +58,7 @@ const stepOfField = (field: string): number => {
 };
 
 /** `today` (YYYY-MM-DD, the user's local date) comes from the server so nothing reads the clock while rendering. */
-export function OnboardingWizard({ initial, today }: { initial: Partial<FormInput>; today: string }) {
+export function OnboardingWizard({ initial, today, unit = "kg" }: { initial: Partial<FormInput>; today: string; unit?: WeightUnit }) {
   const schema = useMemo(() => makeOnboardingSchema(today), [today]);
   const [step, setStep] = useState(0);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -243,7 +244,11 @@ export function OnboardingWizard({ initial, today }: { initial: Partial<FormInpu
 
         {stepKey === "body" && (
           <>
-            <NumberField id="weightKg" label="Current weight" unit="kg" error={errors.weightKg?.message} {...register("weightKg", numberOpts)} />
+            {unit === "lb" ? (
+              <BodyWeightField control={form.control} name="weightKg" label="Current weight" unit={unit} error={errors.weightKg?.message} />
+            ) : (
+              <NumberField id="weightKg" label="Current weight" unit="kg" error={errors.weightKg?.message} {...register("weightKg", numberOpts)} />
+            )}
             <NumberField
               id="bodyFatPct"
               label="Body fat (optional)"
@@ -298,6 +303,8 @@ export function OnboardingWizard({ initial, today }: { initial: Partial<FormInpu
                     <NumberField id="bodyFatPct-goal" label="Current body fat" unit="%" error={errors.bodyFatPct?.message} className="grid gap-1.5" {...register("bodyFatPct", numberOpts)} />
                     <NumberField id="targetBodyFatPct" label="Target body fat" unit="%" error={errors.targetBodyFatPct?.message} className="grid gap-1.5" {...register("targetBodyFatPct", numberOpts)} />
                   </div>
+                ) : unit === "lb" ? (
+                  <BodyWeightField control={form.control} name="targetWeightKg" label="Target weight" unit={unit} error={errors.targetWeightKg?.message} />
                 ) : (
                   <NumberField id="targetWeightKg" label="Target weight" unit="kg" error={errors.targetWeightKg?.message} {...register("targetWeightKg", numberOpts)} />
                 )}
@@ -312,7 +319,7 @@ export function OnboardingWizard({ initial, today }: { initial: Partial<FormInpu
                   {...register("timelineWeeks", numberOpts)}
                 />
 
-                <RatePreview values={values} />
+                <RatePreview values={values} unit={unit} />
               </>
             )}
           </>
@@ -413,7 +420,7 @@ export function OnboardingWizard({ initial, today }: { initial: Partial<FormInpu
           </>
         )}
 
-        {stepKey === "confirm" && <ConfirmStep values={values} today={today} onEdit={goTo} />}
+        {stepKey === "confirm" && <ConfirmStep values={values} today={today} onEdit={goTo} unit={unit} />}
 
         {serverError && (
           <Alert variant="destructive" role="alert">
@@ -466,7 +473,7 @@ function impliedTarget(v: Watched): number | undefined {
 }
 
 /** Live "≈ 0.5 kg/week" preview with a sustainability hint. */
-function RatePreview({ values }: { values: Watched }) {
+function RatePreview({ values, unit }: { values: Watched; unit: WeightUnit }) {
   const w = toNumber(values.weightKg);
   const target = impliedTarget(values);
   const weeks = toNumber(values.timelineWeeks);
@@ -491,12 +498,12 @@ function RatePreview({ values }: { values: Watched }) {
       )}
       <div>
         <p className="font-medium">
-          ≈ {rate.toFixed(2)} kg per week
-          {values.targetType === "bodyFat" && <span className="font-normal text-muted-foreground"> · target ≈ {target} kg</span>}
+          ≈ {bodyWeightDelta(rate, unit)} {unit} per week
+          {values.targetType === "bodyFat" && <span className="font-normal text-muted-foreground"> · target ≈ {formatBodyWeight(target, unit)}</span>}
         </p>
         <p className="text-muted-foreground">
           {tooFast
-            ? `More than ${MAX_WEEKLY_RATE_KG} kg/week isn't realistic. Choose a longer timeline.`
+            ? `More than ${MAX_WEEKLY_RATE_KG} kg (${bodyWeightDelta(MAX_WEEKLY_RATE_KG, "lb", 1)} lb) a week isn't realistic. Choose a longer timeline.`
             : aggressive
               ? "Fast: more than 1% of body weight per week is hard to sustain."
               : "Sustainable pace."}
@@ -506,7 +513,7 @@ function RatePreview({ values }: { values: Watched }) {
   );
 }
 
-function ConfirmStep({ values, today, onEdit }: { values: Watched; today: string; onEdit: (step: number) => void }) {
+function ConfirmStep({ values, today, onEdit, unit }: { values: Watched; today: string; onEdit: (step: number) => void; unit: WeightUnit }) {
   const preview = useMemo(() => {
     try {
       return buildPlan(toPlanInput(values as OnboardingValues), today);
@@ -521,7 +528,7 @@ function ConfirmStep({ values, today, onEdit }: { values: Watched; today: string
       ? "Maintain current weight"
       : values.targetType === "bodyFat"
         ? `${values.targetBodyFatPct}% body fat in ${values.timelineWeeks} weeks`
-        : `${values.targetWeightKg} kg in ${values.timelineWeeks} weeks`;
+        : `${values.targetWeightKg === undefined ? "—" : formatBodyWeight(Number(values.targetWeightKg), unit)} in ${values.timelineWeeks} weeks`;
 
   const sections = [
     {
@@ -538,7 +545,7 @@ function ConfirmStep({ values, today, onEdit }: { values: Watched; today: string
       step: 1,
       title: "Body",
       rows: [
-        ["Weight", `${values.weightKg} kg`],
+        ["Weight", values.weightKg === undefined ? "—" : formatBodyWeight(Number(values.weightKg), unit)],
         ["Body fat", values.bodyFatPct !== undefined ? `${values.bodyFatPct}%` : "—"],
       ],
     },
@@ -604,5 +611,47 @@ function ConfirmStep({ values, today, onEdit }: { values: Watched; today: string
       ))}
       <p className="text-center text-sm text-muted-foreground">{DISCLAIMER}</p>
     </div>
+  );
+}
+
+/**
+ * Body weight typed in lb: the form keeps kg (so validation and the plan maths stay in kg); the box
+ * shows and takes lb. Used only when the user's unit is lb.
+ */
+function BodyWeightField({
+  control,
+  name,
+  label,
+  unit,
+  error,
+}: {
+  control: Control<FormInput, unknown, OnboardingValues>;
+  name: "weightKg" | "targetWeightKg";
+  label: string;
+  unit: WeightUnit;
+  error?: string;
+}) {
+  const {
+    field: { value, onChange, onBlur },
+  } = useController({ control, name });
+  const [text, setText] = useState(() => {
+    const kg = toNumber(value);
+    return kg === undefined || Number.isNaN(kg) ? "" : formatNumber(displayBodyWeight(kg, unit));
+  });
+  return (
+    <NumberField
+      id={name}
+      name={name}
+      label={label}
+      unit={unit}
+      error={error}
+      value={text}
+      onBlur={onBlur}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = toNumber(e.target.value);
+        onChange(n === undefined || Number.isNaN(n) ? n : bodyWeightInputToKg(n, unit));
+      }}
+    />
   );
 }

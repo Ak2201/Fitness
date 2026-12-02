@@ -8,6 +8,8 @@ import { InstallTip } from "@/components/pwa/InstallTip";
 import { TodayOverview } from "@/components/today/TodayOverview";
 import { TodayDate } from "@/components/today/TodayDate";
 import { requireUser } from "@/lib/auth/session";
+import { formatBodyWeight } from "@/lib/units";
+import { getUnits } from "@/lib/units/queries";
 import { getLogsForDate } from "@/lib/food/queries";
 import { MEAL_LABELS, MEALS, sumMacros } from "@/lib/food/nutrition";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
@@ -60,9 +62,10 @@ async function TodayContent() {
         }
       : null;
 
-  const [todayLogs, { data: recentWeights }] = await Promise.all([
+  const [todayLogs, { data: recentWeights }, units] = await Promise.all([
     getLogsForDate(supabase, await getUserToday()),
     supabase.from("body_metrics").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(14),
+    getUnits(supabase, userId),
   ]);
   const todayIso = await getUserToday();
   const goal = await getGoalView(supabase, plan, todayIso);
@@ -92,8 +95,8 @@ async function TodayContent() {
         </h1>
       </header>
 
-      <AdjustmentCard actionableOnly />
-      {goal && <GoalDateCard view={goal} />}
+      <AdjustmentCard actionableOnly unit={units.weight} />
+      {goal && <GoalDateCard view={goal} unit={units.weight} />}
       <Link href="/progress/week" className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
         Your week so far <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </Link>
@@ -141,12 +144,12 @@ async function TodayContent() {
             <span className="ml-auto text-xs font-medium text-primary">+ Weight</span>
           </p>
           <p className="mt-0.5 font-medium tabular-nums">
-            {weight ? `${Number(weight.weight_kg)} kg` : "—"}
+            {weight ? formatBodyWeight(Number(weight.weight_kg), units.weight) : "—"}
             {plan.target_weight_kg !== null && plan.goal !== "maintain" && (
-              <span className="font-normal text-muted-foreground"> → {Number(plan.target_weight_kg)} kg</span>
+              <span className="font-normal text-muted-foreground"> → {formatBodyWeight(Number(plan.target_weight_kg), units.weight)}</span>
             )}
           </p>
-          {weekAvg && <p className="text-xs text-muted-foreground tabular-nums">7-day avg {weekAvg.avgKg} kg</p>}
+          {weekAvg && <p className="text-xs text-muted-foreground tabular-nums">7-day avg {formatBodyWeight(weekAvg.avgKg, units.weight)}</p>}
         </Link>
       </div>
       <Link href="/activity" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">

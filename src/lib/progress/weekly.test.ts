@@ -98,5 +98,6 @@ describe("weeklySummary", () => {
     expect(weeklySummary(base({ weighIns: up(80.2) })).watch).not.toContainEqual(expect.stringMatching(/weight/i));
     expect(weeklySummary(base({ weighIns: up(80.6) })).watch).toContain("Weekly average weight up 0.6 kg. One week can be water; watch the trend.");
     expect(weeklySummary(base({ goal: "gain", weighIns: up(80.6) })).wins).toContain("Weekly average weight up 0.6 kg.");
+    expect(weeklySummary(base({ goal: "gain", weighIns: up(80.6), weightUnit: "lb" })).wins).toContain("Weekly average weight up 1.3 lb.");
   });
 });

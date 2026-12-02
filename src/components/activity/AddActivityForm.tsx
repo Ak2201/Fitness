@@ -8,6 +8,7 @@ import { ChoiceCards } from "@/components/forms/ChoiceCards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatBodyWeight, type WeightUnit } from "@/lib/units";
 import { ACTIVITY_LABELS, ACTIVITY_TYPES, estimateActivityKcal, INTENSITIES, INTENSITY_HINTS, metFor, type ActivityType, type Intensity } from "@/lib/activity/met";
 
 interface Props {
@@ -15,9 +16,10 @@ interface Props {
   weightKg: number | null;
   /** Imported Apple workouts by date, to warn about logging the same session twice. */
   imported: { date: string; type: string }[];
+  unit?: WeightUnit;
 }
 
-export function AddActivityForm({ today, weightKg, imported }: Props) {
+export function AddActivityForm({ today, weightKg, imported, unit = "kg" }: Props) {
   const router = useRouter();
   const [date, setDate] = useState(today);
   const [type, setType] = useState<ActivityType>("badminton");
@@ -108,7 +110,7 @@ export function AddActivityForm({ today, weightKg, imported }: Props) {
           {useOwn
             ? "We'll use your number instead of an estimate."
             : weightKg
-              ? `From MET values (Compendium of Physical Activities) at ${weightKg} kg, counting only calories above resting.`
+              ? `From MET values (Compendium of Physical Activities) at ${formatBodyWeight(weightKg, unit)}, counting only calories above resting.`
               : "Log your weight on Progress to get an estimate."}
         </p>
         <button type="button" onClick={() => setUseOwn((v) => !v)} className="mt-2 text-sm font-medium text-primary underline underline-offset-4">

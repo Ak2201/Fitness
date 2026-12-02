@@ -8,6 +8,7 @@ import { AddActivityForm } from "@/components/activity/AddActivityForm";
 import { HealthSyncCard } from "@/components/health/HealthSyncCard";
 import { getHealthSyncStatus, getLatestWeightKg, getRecentActivities } from "@/lib/activity/queries";
 import { requireUser } from "@/lib/auth/session";
+import { getUnits } from "@/lib/units/queries";
 import { addDays } from "@/lib/nutrition";
 import { getUserToday } from "@/lib/time/server";
 
@@ -33,12 +34,13 @@ export default function ActivityPage() {
 }
 
 async function ActivityContent() {
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const today = await getUserToday();
-  const [rows, weightKg, sync] = await Promise.all([
+  const [rows, weightKg, sync, units] = await Promise.all([
     getRecentActivities(supabase, addDays(today, -30)),
     getLatestWeightKg(supabase),
     getHealthSyncStatus(supabase, today),
+    getUnits(supabase, userId),
   ]);
   const imported = rows.filter((r) => r.source !== "manual").map((r) => ({ date: r.performed_on, type: r.type }));
 
@@ -47,7 +49,7 @@ async function ActivityContent() {
       <HealthSyncCard status={sync} />
       <section className="rounded-xl border bg-card p-4">
         <h2 className="mb-4 text-lg font-semibold">Add activity</h2>
-        <AddActivityForm today={today} weightKg={weightKg} imported={imported} />
+        <AddActivityForm today={today} weightKg={weightKg} imported={imported} unit={units.weight} />
       </section>
       <section className="grid gap-3">
         <h2 className="text-lg font-semibold">Last 30 days</h2>

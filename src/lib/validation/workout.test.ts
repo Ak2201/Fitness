@@ -114,4 +114,10 @@ describe("weigh-in", () => {
     ["weightKg", { weightKg: 20 }],
     ["bodyFatPct", { bodyFatPct: 80 }],
   ])("rejects bad %s", (path, patch) => expect(paths(s.safeParse({ date: "2026-12-01", weightKg: 79, bodyFatPct: null, ...patch }))).toContain(path));
+  it("converts a weight typed in lb to kg", () => {
+    const r = s.safeParse({ date: "2026-12-01", weight: 165, unit: "lb", bodyFatPct: null });
+    expect(r.success && r.data.weightKg).toBe(74.84);
+    expect(paths(s.safeParse({ date: "2026-12-01", weight: 40, unit: "lb", bodyFatPct: null }))).toContain("weightKg"); // 18 kg
+    expect(paths(s.safeParse({ date: "2026-12-01", weight: 80, unit: "stone", bodyFatPct: null }))).toContain("weightKg");
+  });
 });

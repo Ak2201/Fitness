@@ -39,6 +39,24 @@ async function completeAboutAndBody(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("OnboardingWizard", () => {
+  it("in lb: shows and takes pounds, but the plan uses kg", async () => {
+    const user = userEvent.setup();
+    render(<OnboardingWizard initial={{ weightKg: 80 }} today="2026-12-01" unit="lb" />);
+    fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "1996-06-15" } });
+    await user.click(screen.getByRole("radio", { name: "Male" }));
+    await user.type(screen.getByLabelText("Height"), "180");
+    await user.click(screen.getByRole("radio", { name: /Moderately active/ }));
+    await next(user);
+    await waitFor(() => expect(heading()).toBe("Your body now"));
+    expect((screen.getByLabelText("Current weight") as HTMLInputElement).value).toBe("176.4"); // 80 kg
+    await next(user);
+    await waitFor(() => expect(heading()).toBe("Your goal"));
+    await user.click(screen.getByRole("radio", { name: /Lose fat/ }));
+    await user.type(screen.getByLabelText("Target weight"), "158.7"); // ≈ 72 kg
+    await user.type(screen.getByLabelText("Timeline"), "16");
+    expect(screen.getByText(/1\.10 lb per week/)).toBeTruthy();
+  });
+
   it("walks all five steps and submits the answers", async () => {
     const user = userEvent.setup();
     render(<OnboardingWizard initial={{}} today="2026-12-01" />);

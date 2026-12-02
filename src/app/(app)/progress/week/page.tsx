@@ -5,6 +5,8 @@ import { Activity, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Dumbbel
 import { AdjustmentCard } from "@/components/ai/AdjustmentCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
+import { bodyWeightDelta, formatBodyWeight } from "@/lib/units";
+import { getUnits } from "@/lib/units/queries";
 import { aiConfigured } from "@/lib/ai/config";
 import { DISCLAIMER } from "@/lib/config";
 import { addDays } from "@/lib/nutrition";
@@ -35,7 +37,7 @@ async function WeekContent({ searchParams }: { searchParams: PageProps<"/progres
   const thisWeek = mondayOf(today);
   const asked = typeof params.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.week) ? mondayOf(params.week) : thisWeek;
   const weekStart = asked > thisWeek || asked < addDays(thisWeek, -364) ? thisWeek : asked;
-  const data = await getWeekSummary(supabase, userId, weekStart, today);
+  const [data, units] = await Promise.all([getWeekSummary(supabase, userId, weekStart, today), getUnits(supabase, userId)]);
 
   if (!data) {
     return (
@@ -68,8 +70,8 @@ async function WeekContent({ searchParams }: { searchParams: PageProps<"/progres
     {
       icon: Scale,
       label: "Weight (avg)",
-      value: s.weight.avgKg === null ? "–" : `${s.weight.avgKg} kg`,
-      detail: s.weight.changeKg === null ? `${s.weight.weighIns} ${s.weight.weighIns === 1 ? "weigh-in" : "weigh-ins"}` : `${signed(s.weight.changeKg, "kg")} vs last week`,
+      value: s.weight.avgKg === null ? "–" : formatBodyWeight(s.weight.avgKg, units.weight),
+      detail: s.weight.changeKg === null ? `${s.weight.weighIns} ${s.weight.weighIns === 1 ? "weigh-in" : "weigh-ins"}` : `${signed(Number(bodyWeightDelta(s.weight.changeKg, units.weight, 1)), units.weight)} vs last week`,
     },
     {
       icon: Activity,
@@ -137,7 +139,7 @@ async function WeekContent({ searchParams }: { searchParams: PageProps<"/progres
         </section>
       )}
 
-      {weekStart >= addDays(thisWeek, -7) && <AdjustmentCard />}
+      {weekStart >= addDays(thisWeek, -7) && <AdjustmentCard unit={units.weight} />}
       <ExplainWeek weekStart={weekStart} available={aiConfigured()} />
       <p className="text-center text-xs text-muted-foreground">{DISCLAIMER}</p>
     </>

@@ -442,6 +442,8 @@ minimum_password_length = 8
 # Keep the online project's safer defaults where the local stack is relaxed for development.
 [remotes.production.auth.email]
 max_frequency = "1m0s"
+# Single user: sign-up goes straight to onboarding online (user chose this 2026-12-02).
+enable_confirmations = false
 
 [remotes.production.auth.mfa.totp]
 enroll_enabled = true

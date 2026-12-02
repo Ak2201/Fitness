@@ -86,6 +86,12 @@ Single user first, but always multi-user safe (auth + RLS).
   (React dev re-runs effects), so a sheet mounted already open stays open. Client modules export no constants used by
   server code (put shared constants in src/lib).
 
+- Look (Phase 10): light/dark per device via `src/lib/theme.ts` (inline head script, More → Appearance; never health
+  data). Accent is our own orange: `bg-brand`/`text-brand-foreground` for primary actions, `text-brand-text` for accent
+  text (contrast-safe), `bg-done` for logged set rows. Workout screens follow Hevy's layout (flat exercise sections,
+  SET/PREVIOUS/KG/REPS/✓, RPE hidden unless switched on: `rpePref.ts`) with our colours, icons and wording. Prettier
+  has no config here: if you format, use `--print-width 160` and only on files you changed.
+
 - Charts: Recharts client components using the validated `--viz-series-*` tokens in globals.css; always a legend
   for 2+ series, a tooltip, and a "Show as table" view.
 

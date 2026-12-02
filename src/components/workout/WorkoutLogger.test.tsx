@@ -246,6 +246,8 @@ describe("WorkoutLogger", () => {
     expect(screen.queryByRole("timer")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Save Dumbbell Curl set 1" }));
     await waitFor(() => expect(screen.getByRole("timer")).toBeTruthy());
+    // The next round starts again from the first exercise of the superset, named.
+    expect(screen.getByRole("timer").textContent).toMatch(/Next: Barbell Bench Press set 2 · 10 kg × 9/);
   });
 
   it("adds an extra set", async () => {

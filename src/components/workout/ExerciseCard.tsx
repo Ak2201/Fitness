@@ -227,7 +227,7 @@ export function ExerciseCard({
   registerFlush?: (slug: string, flush: (() => Promise<boolean>) | null) => void;
   /** Lets the screen ask, when finishing, how many sets aren't ticked yet and tick them all. */
   registerPending?: (slug: string, api: PendingApi | null) => void;
-  /** Called after a set is saved; `next` describes the following set for the rest timer. */
+  /** Called after a set is saved; `next` describes this exercise's following set ("set 3 · 60 kg × 8") for the rest timer. */
   onSetSaved: (restSeconds: number, next: string | undefined) => void;
   onSetsChange: (slug: string, sets: LoggedSet[]) => void;
   /** Opens the exercise's options; `view` jumps straight to the rest-time or note panel. */
@@ -375,7 +375,7 @@ export function ExerciseCard({
     );
     if (opts.quiet) return true;
     const nextRow = rows.slice(i + 1).find((x) => !isDone(x));
-    onSetSaved(ex.restSeconds, nextRow ? `Next: set ${labels[rows.indexOf(nextRow)]}${nextHint(nextRow)}` : undefined);
+    onSetSaved(ex.restSeconds, nextRow ? `set ${labels[rows.indexOf(nextRow)]}${nextHint(nextRow)}` : undefined);
     return true;
   };
 
@@ -398,9 +398,14 @@ export function ExerciseCard({
   const pendingRef = useRef<PendingApi>({
     count: () => 0,
     completeAll: async () => true,
+    nextSet: () => undefined,
   });
   useEffect(() => {
     pendingRef.current = {
+      nextSet: () => {
+        const r = rows.find((x) => !isDone(x) && !x.saving);
+        return r ? `set ${labels[rows.indexOf(r)]}${nextHint(r)}` : undefined;
+      },
       count: () => rows.filter((r) => !isDone(r) && !r.saving && rowValues(r, type, units).ok).length,
       completeAll: async () => {
         let ok = true;
@@ -417,6 +422,7 @@ export function ExerciseCard({
     registerPending(ex.slug, {
       count: () => pendingRef.current.count(),
       completeAll: () => pendingRef.current.completeAll(),
+      nextSet: () => pendingRef.current.nextSet(),
     });
     return () => registerPending(ex.slug, null);
   }, [registerPending, ex.slug]);
@@ -807,6 +813,8 @@ type InputKind = "weight" | "reps" | "distance" | "duration";
 export interface PendingApi {
   count: () => number;
   completeAll: () => Promise<boolean>;
+  /** This exercise's first unticked set for the rest timer ("set 2 · 60 kg × 8"), if any. */
+  nextSet: () => string | undefined;
 }
 // Fixed columns so "Previous" stays readable on a 375 px phone; RPE only when it's switched on.
 const GRIDS = {

@@ -11,6 +11,7 @@ import { DISCLAIMER } from "@/lib/config";
 import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
 import { loadRest, saveRest } from "@/lib/workouts/restStore";
 import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
+import { restNextLabel } from "@/lib/workouts/restNext";
 import { ExerciseActions, type ExerciseMenuView } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet, type PendingApi } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
@@ -177,10 +178,17 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
       return;
     }
     if (restSeconds <= 0) return setRest(null);
+    // A superset rests after its last exercise; the next round starts from the group's first exercise with sets left.
+    const g = exercises[i].supersetGroup;
+    const members = g === null ? [i] : exercises.flatMap((e, j) => (e.supersetGroup === g ? [j] : []));
+    const group = members.map((j) => ({
+      name: exercises[j].name,
+      next: j === i ? next : pendingApis.current.get(exercises[j].slug)?.nextSet(),
+    }));
     setRest({
       endsAt: Date.now() + restSeconds * 1000,
       totalSeconds: restSeconds,
-      next,
+      next: restNextLabel(group, members.indexOf(i)),
     });
   };
 

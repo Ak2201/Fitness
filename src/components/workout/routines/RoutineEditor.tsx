@@ -204,7 +204,7 @@ export function RoutineEditor({
               </p>
             )}
             <div className="flex items-start justify-between gap-2">
-              <h2 className="font-semibold text-primary">{nameOf(e.slug)}</h2>
+              <h2 className="font-semibold text-brand-text">{nameOf(e.slug)}</h2>
               <div className="flex shrink-0">
                 <IconButton label={`Move ${nameOf(e.slug)} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                   <ArrowUp />
@@ -316,7 +316,7 @@ export function RoutineEditor({
         );
       })}
 
-      <Button variant="outline" className="h-12 border-primary/40 text-primary" onClick={() => setPicker({ mode: "add" })} disabled={exercises.length >= 30}>
+      <Button className="h-12 bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90" onClick={() => setPicker({ mode: "add" })} disabled={exercises.length >= 30}>
         <Plus aria-hidden /> Add exercise
       </Button>
 
@@ -329,7 +329,7 @@ export function RoutineEditor({
         <Button variant="ghost" className="h-11 flex-1" onClick={() => router.back()} disabled={pending}>
           Cancel
         </Button>
-        <Button className="h-11 flex-1" onClick={save} disabled={pending || exercises.length === 0}>
+        <Button className="h-11 flex-1 bg-brand font-semibold text-brand-foreground hover:bg-brand/90" onClick={save} disabled={pending || exercises.length === 0}>
           {pending ? "Saving…" : "Save routine"}
         </Button>
       </div>

@@ -32,11 +32,11 @@ export default function WorkoutPage() {
     <div className="grid gap-5">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Workout</h1>
-        <div className="flex gap-2">
-          <Link href="/workout/stats" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-9")}>
+        <div className="flex gap-1">
+          <Link href="/workout/stats" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-9 text-muted-foreground")}>
             <BarChart3 aria-hidden /> Statistics
           </Link>
-          <Link href="/workout/exercises" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-9")}>
+          <Link href="/workout/exercises" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-9 text-muted-foreground")}>
             <BookOpen aria-hidden /> Exercises
           </Link>
         </div>
@@ -64,15 +64,7 @@ async function WorkoutContent() {
         <Link href="/onboarding" className="flex items-center justify-between rounded-xl border bg-card px-4 py-4 font-medium">
           Set up your plan to get a workout schedule <ChevronRight className="size-4" aria-hidden />
         </Link>
-        {open ? (
-          <StartWorkoutForm sessionId="" openWorkout={{ id: open.id, name: open.name }} />
-        ) : (
-          <form action={startEmptyWorkout}>
-            <Button type="submit" variant="outline" className="h-11 w-full">
-              <Plus aria-hidden /> Start an empty workout
-            </Button>
-          </form>
-        )}
+        {open ? <StartWorkoutForm sessionId="" openWorkout={{ id: open.id, name: open.name }} /> : <QuickStart />}
         <Routines open={open} sessions={[]} />
         <RecentHistory today={today} recent={recent} streak={0} />
       </>
@@ -83,44 +75,48 @@ async function WorkoutContent() {
   if (!loaded) return <GenerateScheduleForm planId={plan.id} />;
 
   const upcoming = await getUpcoming(supabase, loaded, today, 7);
-  const sessionInfo = new Map(loaded.sessions.map((s) => [s.id, { exerciseCount: s.exercises.length, minutes: sessionMinutes(s.exercises) }]));
+  const sessionInfo = new Map(
+    loaded.sessions.map((s) => [
+      s.id,
+      {
+        exerciseCount: s.exercises.length,
+        minutes: sessionMinutes(s.exercises),
+      },
+    ]),
+  );
   const next = upcoming.days.find((d) => d.session);
   const streak = weekStreak(today, recent.map((w) => w.performed_on));
 
   return (
     <>
-      {/* Up next */}
-      <section className="grid gap-3 rounded-2xl border bg-card p-4">
-        {open ? (
-          <>
-            <p className="text-sm text-muted-foreground">In progress</p>
-            <p className="text-xl font-semibold">{open.name}</p>
-            <StartWorkoutForm sessionId={open.session_id ?? ""} openWorkout={{ id: open.id, name: open.name }} />
-          </>
-        ) : next?.session ? (
-          <>
-            <p className="text-sm text-muted-foreground">{next.isToday ? "Today" : `Next · ${shortDay(next.date, next.dayOfWeek)}`}</p>
-            <p className="text-xl font-semibold">{next.session.name}</p>
+      {open ? (
+        <section className="grid gap-2 rounded-2xl border border-brand/40 bg-brand/5 p-4">
+          <p className="text-sm font-medium text-brand-text">In progress</p>
+          <p className="text-xl font-semibold">{open.name}</p>
+          <StartWorkoutForm sessionId={open.session_id ?? ""} openWorkout={{ id: open.id, name: open.name }} />
+        </section>
+      ) : (
+        <QuickStart />
+      )}
+
+      {!open && next?.session && (
+        <section className="grid gap-3 rounded-2xl border bg-card p-4" aria-labelledby="up-next">
+          <div>
+            <p className="text-sm text-muted-foreground">{next.isToday ? "Today" : `Up next · ${shortDay(next.date, next.dayOfWeek)}`}</p>
+            <p id="up-next" className="text-xl font-semibold">
+              {next.session.name}
+            </p>
             <p className="text-sm text-muted-foreground">
               {sessionInfo.get(next.session.id)?.exerciseCount} exercises · ~{sessionInfo.get(next.session.id)?.minutes} min · every set has a target
             </p>
-            {next.isToday ? (
-              <StartWorkoutForm sessionId={next.session.id} openWorkout={null} />
-            ) : (
-              <StartWorkoutForm sessionId={next.session.id} openWorkout={null} label="Train today instead" variant="outline" />
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">No gym sessions in the next week.</p>
-        )}
-        {!open && (
-          <form action={startEmptyWorkout}>
-            <Button type="submit" variant="ghost" className="h-10 w-full">
-              <Plus aria-hidden /> Start an empty workout
-            </Button>
-          </form>
-        )}
-      </section>
+          </div>
+          {next.isToday ? (
+            <StartWorkoutForm sessionId={next.session.id} openWorkout={null} />
+          ) : (
+            <StartWorkoutForm sessionId={next.session.id} openWorkout={null} label="Train today instead" variant="outline" />
+          )}
+        </section>
+      )}
 
       <Routines open={open} sessions={loaded.sessions.filter((x) => x.kind === "lifting" && x.exercises.length > 0)} />
 
@@ -134,25 +130,27 @@ async function WorkoutContent() {
         </p>
       )}
 
-      <section className="grid gap-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Next 7 days</h2>
-          <Link href="/more/schedule" className="flex items-center gap-1 text-sm text-primary hover:underline">
-            <CalendarDays className="size-4" aria-hidden /> Change days
-          </Link>
-        </div>
-        <UpcomingWeek days={upcoming.days} sessionInfo={sessionInfo} cardio={loaded.program.cardio_plan.sessions} />
-        <p className="text-sm text-muted-foreground">
-          {SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}. Every {loaded.program.deload_every_weeks}th week is a lighter deload week.
-        </p>
-      </section>
+      <ScheduleAndHistory>
+        <section className="grid gap-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">Next 7 days</h2>
+            <Link href="/more/schedule" className="flex items-center gap-1 text-sm text-primary hover:underline">
+              <CalendarDays className="size-4" aria-hidden /> Change days
+            </Link>
+          </div>
+          <UpcomingWeek days={upcoming.days} sessionInfo={sessionInfo} cardio={loaded.program.cardio_plan.sessions} />
+          <p className="text-sm text-muted-foreground">
+            {SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}. Every {loaded.program.deload_every_weeks}th week is a lighter deload week.
+          </p>
+        </section>
 
-      <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Cardio</h2>
-        <CardioPlanCard plan={loaded.program.cardio_plan} />
-      </section>
+        <section className="grid gap-3">
+          <h2 className="text-lg font-semibold">Cardio</h2>
+          <CardioPlanCard plan={loaded.program.cardio_plan} />
+        </section>
 
-      <RecentHistory today={today} recent={recent} streak={streak} />
+        <RecentHistory today={today} recent={recent} streak={streak} />
+      </ScheduleAndHistory>
     </>
   );
 }
@@ -190,7 +188,11 @@ async function Routines({
   sessions,
 }: {
   open: { id: string; name: string } | null;
-  sessions: { id: string; name: string; exercises: { exercise_slug: string; sets: number }[] }[];
+  sessions: {
+    id: string;
+    name: string;
+    exercises: { exercise_slug: string; sets: number }[];
+  }[];
 }) {
   const { supabase } = await requireUser();
   const { folders, routines } = await getRoutineLibrary(supabase);
@@ -218,5 +220,36 @@ async function Routines({
       planSessions={planSessions}
       openWorkout={open ? { id: open.id, name: open.name } : null}
     />
+  );
+}
+
+/** One big "start from scratch" button, like a gym app's quick start. */
+function QuickStart() {
+  return (
+    <section className="grid gap-2" aria-labelledby="quick-start">
+      <h2 id="quick-start" className="text-sm font-semibold text-muted-foreground">
+        Quick start
+      </h2>
+      <form action={startEmptyWorkout}>
+        <Button type="submit" variant="secondary" className="h-12 w-full justify-start gap-3 rounded-xl px-4 text-base font-semibold">
+          <Plus className="text-brand-text" aria-hidden /> Start an empty workout
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+/** The week ahead, cardio and history, folded under the routines so starting a workout comes first. */
+function ScheduleAndHistory({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="group rounded-2xl border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3.5 font-semibold [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2">
+          <CalendarDays className="size-5 text-brand-text" aria-hidden /> Schedule &amp; history
+        </span>
+        <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+      </summary>
+      <div className="grid gap-5 px-4 pb-4">{children}</div>
+    </details>
   );
 }

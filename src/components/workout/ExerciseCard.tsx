@@ -1,36 +1,21 @@
 "use client";
 
-import { Check, CloudOff, Disc3, Flame, Link2, MoreHorizontal, Plus, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
+import { Check, CloudOff, Disc3, Flame, Link2, MoreHorizontal, Plus, Timer, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addWarmupSets, deleteSet } from "@/app/(app)/workout/actions";
 import { setKey, type QueuedSet } from "@/lib/offline/outbox";
 import { primeBeep } from "@/lib/workouts/beep";
 import { formatRest } from "@/lib/training/format";
-import {
-  DEFAULT_UNITS,
-  displayWeight,
-  distanceInputToM,
-  formatDuration,
-  formatNumber,
-  parseDuration,
-  weightInputToKg,
-  type Units,
-} from "@/lib/units";
+import { DEFAULT_UNITS, displayWeight, distanceInputToM, formatDuration, formatNumber, parseDuration, weightInputToKg, type Units } from "@/lib/units";
 import { markRecords, RECORD_LABELS, type SetType } from "@/lib/workouts/records";
-import {
-  distanceColumn,
-  distanceInputText,
-  formatSet,
-  TRACKING_FIELDS,
-  weightColumn,
-  type SetValues,
-  type TrackingType,
-} from "@/lib/workouts/tracking";
+import { distanceColumn, distanceInputText, formatSet, TRACKING_FIELDS, weightColumn, type SetValues, type TrackingType } from "@/lib/workouts/tracking";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 import { warmupSets, type WarmupSet } from "@/lib/workouts/warmup";
 import { cn } from "@/lib/utils";
+import type { ExerciseMenuView } from "./ExerciseActions";
 import { useOutbox } from "./Outbox";
+import { useShowRpe } from "./rpePref";
 import { PlatesSheet } from "./PlatesSheet";
 import { Sheet } from "./Sheet";
 
@@ -64,8 +49,18 @@ export interface LoggedSet extends SetValues {
 }
 
 const BARBELL = new Set(["barbell", "smith_machine", "trap_bar"]);
-const TYPE_LABEL: Record<SetType, string> = { warmup: "W", normal: "", drop: "D", failure: "F" };
-const TYPE_NAME: Record<SetType, string> = { warmup: "Warm-up", normal: "Normal", drop: "Drop set", failure: "Failure" };
+const TYPE_LABEL: Record<SetType, string> = {
+  warmup: "W",
+  normal: "",
+  drop: "D",
+  failure: "F",
+};
+const TYPE_NAME: Record<SetType, string> = {
+  warmup: "Warm-up",
+  normal: "Normal",
+  drop: "Drop set",
+  failure: "Failure",
+};
 const TYPE_COLOR: Record<SetType, string> = {
   warmup: "text-amber-600 dark:text-amber-400",
   normal: "",
@@ -73,7 +68,12 @@ const TYPE_COLOR: Record<SetType, string> = {
   failure: "text-red-600 dark:text-red-400",
 };
 
-const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const fmtDate = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 const num = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s)) ? null : Number(s));
 
 /** Converts between stored values (kg, m, s) and the text shown in a row (user's units). */
@@ -230,7 +230,8 @@ export function ExerciseCard({
   /** Called after a set is saved; `next` describes the following set for the rest timer. */
   onSetSaved: (restSeconds: number, next: string | undefined) => void;
   onSetsChange: (slug: string, sets: LoggedSet[]) => void;
-  onOpenMenu?: () => void;
+  /** Opens the exercise's options; `view` jumps straight to the rest-time or note panel. */
+  onOpenMenu?: (view?: ExerciseMenuView) => void;
   supersetLabel?: string | null;
 }) {
   const outbox = useOutbox();
@@ -258,7 +259,18 @@ export function ExerciseCard({
     () =>
       rows.filter(isDone).flatMap((r) => {
         const v = rowValues(r, type, units);
-        return v.ok ? [{ key: r.key, set: { ...v.values, setType: r.setType, trackingType: type } as LoggedSet }] : [];
+        return v.ok
+          ? [
+              {
+                key: r.key,
+                set: {
+                  ...v.values,
+                  setType: r.setType,
+                  trackingType: type,
+                } as LoggedSet,
+              },
+            ]
+          : [];
       }),
     [rows, type, units],
   );
@@ -299,7 +311,12 @@ export function ExerciseCard({
       const w = row.weight || c.weightText(row.targetWeight);
       return `${w ? ` · ${w} ${units.weight}` : ""}${row.targetReps ? ` × ${row.targetReps}` : ""}`;
     }
-    const target = { weightKg: row.targetWeight, reps: row.targetReps, durationSeconds: row.targetDuration, distanceM: row.targetDistance };
+    const target = {
+      weightKg: row.targetWeight,
+      reps: row.targetReps,
+      durationSeconds: row.targetDuration,
+      distanceM: row.targetDistance,
+    };
     const has = (fields.reps && row.targetReps) || (fields.duration && row.targetDuration) || (fields.distance && row.targetDistance);
     return has ? ` · ${formatSet(type, target, units)}` : "";
   };
@@ -340,7 +357,15 @@ export function ExerciseCard({
     };
     setRows((all) =>
       all.map((x, j) => {
-        if (j === i) return { ...x, ...shown, saving: false, savedId: savedId(x), dirty: false, justSaved: true };
+        if (j === i)
+          return {
+            ...x,
+            ...shown,
+            saving: false,
+            savedId: savedId(x),
+            dirty: false,
+            justSaved: true,
+          };
         // Carry the weight forward to later untouched sets that have no target of their own (a warm-up's
         // weight only carries to other warm-ups, never to working sets).
         const sameKind = (row.setType === "warmup") === (x.setType === "warmup");
@@ -370,7 +395,10 @@ export function ExerciseCard({
   }, [registerFlush, ex.slug]);
 
   // Finishing with sets not ticked: the screen asks how many there are and can log them all.
-  const pendingRef = useRef<PendingApi>({ count: () => 0, completeAll: async () => true });
+  const pendingRef = useRef<PendingApi>({
+    count: () => 0,
+    completeAll: async () => true,
+  });
   useEffect(() => {
     pendingRef.current = {
       count: () => rows.filter((r) => !isDone(r) && !r.saving && rowValues(r, type, units).ok).length,
@@ -386,7 +414,10 @@ export function ExerciseCard({
   });
   useEffect(() => {
     if (!registerPending) return;
-    registerPending(ex.slug, { count: () => pendingRef.current.count(), completeAll: () => pendingRef.current.completeAll() });
+    registerPending(ex.slug, {
+      count: () => pendingRef.current.count(),
+      completeAll: () => pendingRef.current.completeAll(),
+    });
     return () => registerPending(ex.slug, null);
   }, [registerPending, ex.slug]);
 
@@ -400,7 +431,9 @@ export function ExerciseCard({
         const r = await deleteSet({ id: serverId });
         if (!r.ok) return update(i, { error: r.error });
       } catch {
-        return update(i, { error: "Unticking a set that's already uploaded needs a connection. Try again when you have signal." });
+        return update(i, {
+          error: "Unticking a set that's already uploaded needs a connection. Try again when you have signal.",
+        });
       }
     }
     update(i, { savedId: null, dirty: false, error: null, justSaved: false });
@@ -429,7 +462,9 @@ export function ExerciseCard({
         const r = await deleteSet({ id: serverId });
         if (!r.ok) return update(i, { error: r.error });
       } catch {
-        return update(i, { error: "Removing a set that's already uploaded needs a connection. Try again when you have signal." });
+        return update(i, {
+          error: "Removing a set that's already uploaded needs a connection. Try again when you have signal.",
+        });
       }
     }
     setRows((all) => all.filter((_, j) => j !== i));
@@ -468,7 +503,12 @@ export function ExerciseCard({
     return r ? (c.weightKg(r.weight) ?? r.targetWeight) : null;
   })();
   const canWarmUp =
-    !editing && type === "weight_reps" && ex.id !== null && rows.every((r) => !r.savedId && r.setType !== "warmup") && workingWeight !== null && workingWeight > 0;
+    !editing &&
+    type === "weight_reps" &&
+    ex.id !== null &&
+    rows.every((r) => !r.savedId && r.setType !== "warmup") &&
+    workingWeight !== null &&
+    workingWeight > 0;
   const addWarmups = async () => {
     if (warmupFor === null || !ex.id) return;
     setWarmupPending(true);
@@ -477,7 +517,10 @@ export function ExerciseCard({
     try {
       r = await addWarmupSets({ id: ex.id, workingKg: warmupFor });
     } catch {
-      r = { ok: false, error: "Adding warm-ups needs a connection. Try again when you have signal." };
+      r = {
+        ok: false,
+        error: "Adding warm-ups needs a connection. Try again when you have signal.",
+      };
     }
     setWarmupPending(false);
     if (!r.ok) return setWarmupError(r.error);
@@ -491,7 +534,11 @@ export function ExerciseCard({
         targetWeight: w.weightKg,
         targetReps: w.reps,
       })),
-      ...all.map((x) => ({ ...x, setNumber: x.setNumber + n, key: `s${x.setNumber + n}` })),
+      ...all.map((x) => ({
+        ...x,
+        setNumber: x.setNumber + n,
+        key: `s${x.setNumber + n}`,
+      })),
     ]);
     setWarmupFor(null);
   };
@@ -508,7 +555,8 @@ export function ExerciseCard({
     ...(fields.distance ? (["distance"] as const) : []),
     ...(fields.duration ? (["duration"] as const) : []),
   ];
-  const grid = inputs.length === 1 ? GRID_ONE : GRID_TWO;
+  const showRpe = useShowRpe() || rows.some((r) => r.rpe !== "");
+  const grid = gridFor(inputs.length, showRpe);
   const header: Record<InputKind, string> = {
     weight: weightColumn(type, units),
     reps: "Reps",
@@ -518,25 +566,34 @@ export function ExerciseCard({
   const complete = rows.length > 0 && done.length === rows.length;
   const plannedWorking = Math.max(0, ex.targetSets - ex.targets.filter((t) => t.setType === "warmup").length);
   const Trend = ex.reason === "reset_after_stall" || ex.reason === "deload" ? TrendingDown : TrendingUp;
+  const target =
+    fields.reps && ex.repMin !== null ? `${plannedWorking} × ${ex.repMin}–${ex.repMax}` : `${plannedWorking} ${plannedWorking === 1 ? "set" : "sets"}`;
+  const iconButton = "grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted";
 
   return (
-    <section
-      aria-labelledby={`ex-${ex.slug}`}
-      className={cn("rounded-2xl border bg-card transition-colors duration-300", complete && "border-emerald-500/50", supersetLabel && "border-l-4 border-l-violet-500")}
-    >
-      <header className="px-4 pt-3 pb-2">
+    <section aria-labelledby={`ex-${ex.slug}`} className={cn("border-b bg-background pt-4 pb-3", supersetLabel && "border-l-4 border-l-violet-500")}>
+      <header className="px-4 pb-2">
         {supersetLabel && (
-          <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-400">
+          <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-400">
             <Link2 className="size-3.5" aria-hidden /> {supersetLabel}
           </p>
         )}
-        <div className="flex items-start justify-between gap-2">
-          <h2 id={`ex-${ex.slug}`} className="text-base font-semibold text-primary">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className={cn(
+              "grid size-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-muted-foreground transition-colors",
+              complete && "bg-emerald-500 text-white",
+            )}
+          >
+            {complete ? <Check className="size-5" strokeWidth={3} /> : initials(ex.name)}
+          </span>
+          <h2 id={`ex-${ex.slug}`} className="min-w-0 flex-1 text-base leading-tight font-semibold text-brand-text">
             <Link href={`/workout/exercises/${ex.slug}`} className="hover:underline">
               {ex.name}
             </Link>
           </h2>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center">
             {canWarmUp && (
               <button
                 type="button"
@@ -544,7 +601,7 @@ export function ExerciseCard({
                   setWarmupError(null);
                   setWarmupFor(workingWeight);
                 }}
-                className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                className={iconButton}
                 aria-label={`Add warm-up sets for ${ex.name}`}
               >
                 <Flame className="size-5" aria-hidden />
@@ -554,46 +611,70 @@ export function ExerciseCard({
               <button
                 type="button"
                 onClick={() => setPlatesFor(plateWeight)}
-                className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                className={iconButton}
                 aria-label={`Plate calculator for ${c.weightText(plateWeight)} ${units.weight}`}
               >
                 <Disc3 className="size-5" aria-hidden />
               </button>
             )}
             {onOpenMenu && (
-              <button type="button" onClick={onOpenMenu} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label={`${ex.name} options`}>
+              <button type="button" onClick={() => onOpenMenu()} className={iconButton} aria-label={`${ex.name} options`}>
                 <MoreHorizontal className="size-5" aria-hidden />
               </button>
             )}
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          {fields.reps && ex.repMin !== null ? `${plannedWorking} × ${ex.repMin}–${ex.repMax} · ` : `${plannedWorking} ${plannedWorking === 1 ? "set" : "sets"} · `}rest{" "}
-          {formatRest(ex.restSeconds)}
-          {ex.lastDate && ` · last ${fmtDate(ex.lastDate)}`}
-          <span className="float-right tabular-nums">
+
+        {onOpenMenu ? (
+          <button
+            type="button"
+            onClick={() => onOpenMenu("note")}
+            className={cn("mt-2 block w-full truncate text-left text-sm", ex.notes ? "text-foreground" : "text-muted-foreground")}
+          >
+            {ex.notes ?? "Add notes here…"}
+          </button>
+        ) : (
+          ex.notes && <p className="mt-2 text-sm">{ex.notes}</p>
+        )}
+
+        <div className="mt-1.5 flex items-center gap-3 text-sm">
+          {onOpenMenu ? (
+            <button type="button" onClick={() => onOpenMenu("rest")} className="flex items-center gap-1.5 font-medium text-brand-text">
+              <Timer className="size-4" aria-hidden /> Rest: {ex.restSeconds === 0 ? "Off" : formatRest(ex.restSeconds)}
+            </button>
+          ) : (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Timer className="size-4" aria-hidden /> Rest: {ex.restSeconds === 0 ? "Off" : formatRest(ex.restSeconds)}
+            </span>
+          )}
+          <span className="text-muted-foreground">
+            {target}
+            {ex.lastDate && ` · last ${fmtDate(ex.lastDate)}`}
+          </span>
+          <span className="ml-auto text-muted-foreground tabular-nums">
             {done.length}/{rows.length}
           </span>
-        </p>
+        </div>
         {ex.explanation && !editing && (
-          <p className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-primary/5 px-2 py-1.5 text-sm">
-            <Trend className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> <span>{ex.explanation}</span>
+          <p className="mt-1.5 flex items-start gap-1.5 text-sm text-muted-foreground">
+            <Trend className="mt-0.5 size-4 shrink-0 text-brand-text" aria-hidden /> <span>{ex.explanation}</span>
           </p>
         )}
-        {ex.notes && <p className="mt-1.5 text-sm text-muted-foreground italic">“{ex.notes}”</p>}
       </header>
 
-      <div className="px-2 pb-2">
-        <div className={cn(grid, "items-center gap-1 px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase")}>
+      <div className="px-1">
+        <div className={cn(grid, "items-center gap-1 px-3 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase")}>
           <span className="text-center">Set</span>
           <span className="truncate">Previous</span>
           {inputs.map((k) => (
-            <span key={k} className={cn("text-center", k === "weight" && "normal-case")}>
+            <span key={k} className="text-center">
               {header[k]}
             </span>
           ))}
-          <span className="text-center">RPE</span>
-          <span className="sr-only">Done</span>
+          {showRpe && <span className="text-center">RPE</span>}
+          <span className="flex justify-center" aria-label="Done">
+            <Check className="size-4" strokeWidth={3} aria-hidden />
+          </span>
         </div>
         {rows.map((row, i) => (
           <SetRow
@@ -606,6 +687,8 @@ export function ExerciseCard({
             units={units}
             inputs={inputs}
             grid={grid}
+            showRpe={showRpe}
+            striped={i % 2 === 1}
             records={records.get(row.key) ?? []}
             waiting={row.savedId === QUEUED && !row.dirty && outbox.isQueued(keyFor(row))}
             onChange={(patch) => update(i, { ...patch, dirty: true, error: null })}
@@ -616,13 +699,15 @@ export function ExerciseCard({
             onAnimationEnd={() => update(i, { justSaved: false })}
           />
         ))}
-        <button
-          type="button"
-          onClick={addSet}
-          className="mt-1 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-muted/60 text-sm font-medium transition-colors hover:bg-muted active:scale-[0.99]"
-        >
-          <Plus className="size-4" aria-hidden /> Add set
-        </button>
+        <div className="px-3 pt-2">
+          <button
+            type="button"
+            onClick={addSet}
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-muted text-sm font-semibold transition-colors hover:bg-muted/70 active:scale-[0.99]"
+          >
+            <Plus className="size-4" aria-hidden /> Add set
+          </button>
+        </div>
       </div>
 
       <Sheet open={typeFor !== null} onClose={() => setTypeFor(null)} title={`Set ${typeFor !== null ? labels[typeFor] : ""}`} description={ex.name}>
@@ -656,7 +741,14 @@ export function ExerciseCard({
       </Sheet>
       <Sheet open={warmupFor !== null} onClose={() => setWarmupFor(null)} title="Warm-up sets" description={ex.name}>
         {warmupFor !== null && (
-          <WarmupPreview workingKg={warmupFor} sets={warmupSets(warmupFor, { unit: units.weight, equipment: ex.equipment })} units={units} />
+          <WarmupPreview
+            workingKg={warmupFor}
+            sets={warmupSets(warmupFor, {
+              unit: units.weight,
+              equipment: ex.equipment,
+            })}
+            units={units}
+          />
         )}
         {warmupError && (
           <p role="alert" className="text-sm text-destructive">
@@ -666,7 +758,14 @@ export function ExerciseCard({
         <button
           type="button"
           onClick={addWarmups}
-          disabled={warmupPending || (warmupFor !== null && warmupSets(warmupFor, { unit: units.weight, equipment: ex.equipment }).length === 0)}
+          disabled={
+            warmupPending ||
+            (warmupFor !== null &&
+              warmupSets(warmupFor, {
+                unit: units.weight,
+                equipment: ex.equipment,
+              }).length === 0)
+          }
           className="h-12 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50"
         >
           {warmupPending ? "Adding…" : "Add warm-up sets"}
@@ -693,7 +792,9 @@ function WarmupPreview({ workingKg, sets, units }: { workingKg: number; sets: Wa
             <span className="flex-1">
               {w(s.weightKg)} × {s.reps}
             </span>
-            <span className="text-muted-foreground">{Math.round((displayWeight(s.weightKg, units.weight) / displayWeight(workingKg, units.weight)) * 100)}%</span>
+            <span className="text-muted-foreground">
+              {Math.round((displayWeight(s.weightKg, units.weight) / displayWeight(workingKg, units.weight)) * 100)}%
+            </span>
           </li>
         ))}
       </ol>
@@ -707,10 +808,24 @@ export interface PendingApi {
   count: () => number;
   completeAll: () => Promise<boolean>;
 }
-// Narrow fixed columns so "Previous" stays readable on a 375 px phone.
-const GRID_TWO = "grid grid-cols-[2rem_minmax(0,1fr)_3.75rem_3rem_2.5rem_2.5rem]";
-const GRID_ONE = "grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_2.5rem_2.5rem]";
-const FIELD = "h-10 w-full rounded-md border border-transparent bg-muted/60 px-1 text-center text-base font-medium tabular-nums placeholder:text-muted-foreground/70 focus:border-ring focus:bg-background focus:outline-none";
+// Fixed columns so "Previous" stays readable on a 375 px phone; RPE only when it's switched on.
+const GRIDS = {
+  one: "grid grid-cols-[2rem_minmax(0,1fr)_6rem_2.75rem]",
+  oneRpe: "grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_2.5rem_2.75rem]",
+  two: "grid grid-cols-[2rem_minmax(0,1fr)_4.25rem_3.5rem_2.75rem]",
+  twoRpe: "grid grid-cols-[2rem_minmax(0,1fr)_3.75rem_3rem_2.5rem_2.75rem]",
+};
+const gridFor = (inputs: number, rpe: boolean) => (inputs === 1 ? (rpe ? GRIDS.oneRpe : GRIDS.one) : rpe ? GRIDS.twoRpe : GRIDS.two);
+/** Two letters for the round badge next to an exercise name ("Barbell Bench Press" → "BB"). */
+export function initials(name: string): string {
+  const words = name
+    .replace(/[()]/g, "")
+    .split(/[\s-]+/)
+    .filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
+}
+const FIELD =
+  "h-10 w-full rounded-md border border-transparent bg-muted/70 px-1 text-center text-base font-semibold tabular-nums placeholder:font-medium placeholder:text-muted-foreground/70 focus:border-brand focus:bg-background focus:outline-none";
 
 function SetRow({
   row,
@@ -721,6 +836,8 @@ function SetRow({
   units,
   inputs,
   grid,
+  showRpe,
+  striped,
   records,
   waiting,
   onChange,
@@ -740,6 +857,9 @@ function SetRow({
   units: Units;
   inputs: InputKind[];
   grid: string;
+  showRpe: boolean;
+  /** Every other row gets a faint band so long tables are easy to follow. */
+  striped: boolean;
   records: string[];
   onChange: (patch: Partial<Row>) => void;
   onSave: () => void;
@@ -788,10 +908,13 @@ function SetRow({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-lg">
-      <div className="absolute inset-0 flex items-center justify-end rounded-lg bg-destructive pr-4 text-white" aria-hidden>
-        <Trash2 className="size-5" />
-      </div>
+    <div className="relative overflow-hidden">
+      {/* Only drawn while swiping, so it can never show through a row. */}
+      {dx < 0 && (
+        <div className="absolute inset-0 flex items-center justify-end bg-destructive pr-4 text-white" aria-hidden>
+          <Trash2 className="size-5" />
+        </div>
+      )}
       <div
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -800,9 +923,9 @@ function SetRow({
         style={{ transform: `translateX(${dx}px)`, touchAction: "pan-y" }}
         className={cn(
           grid,
-          "relative items-center gap-1 bg-card px-2 py-1",
+          "relative items-center gap-1 px-3 py-1 transition-colors",
           dx === 0 && "transition-transform duration-200",
-          done && "bg-emerald-50 dark:bg-emerald-950/40",
+          done ? "bg-done" : striped ? "bg-muted/40" : "bg-background",
           row.justSaved && "animate-row-flash",
         )}
         onAnimationEnd={onAnimationEnd}
@@ -815,9 +938,17 @@ function SetRow({
         >
           {row.setType === "drop" || row.setType === "failure" ? TYPE_LABEL[row.setType] : label}
           {records.length > 0 && (
-            <Trophy className="animate-trophy absolute -top-1 -right-1 size-3.5 text-amber-500" aria-label={records.map((k) => RECORD_LABELS[k as keyof typeof RECORD_LABELS]).join(", ")} />
+            <Trophy
+              className="animate-trophy absolute -top-1 -right-1 size-3.5 text-amber-500"
+              aria-label={records.map((k) => RECORD_LABELS[k as keyof typeof RECORD_LABELS]).join(", ")}
+            />
           )}
-          {waiting && <CloudOff className="absolute -bottom-1 -right-1 size-3.5 text-sky-600 dark:text-sky-400" aria-label="Saved on this phone, uploads when you have signal" />}
+          {waiting && (
+            <CloudOff
+              className="absolute -bottom-1 -right-1 size-3.5 text-sky-600 dark:text-sky-400"
+              aria-label="Saved on this phone, uploads when you have signal"
+            />
+          )}
         </button>
         {previous ? (
           <button
@@ -842,22 +973,24 @@ function SetRow({
             placeholder={placeholders[k]}
             value={row[k]}
             onChange={(e) => onChange({ [k]: e.target.value } as Partial<Row>)}
-            className={FIELD}
+            className={cn(FIELD, done && "bg-transparent")}
           />
         ))}
-        <select
-          aria-label={`${a11y} RPE (optional)`}
-          value={row.rpe}
-          onChange={(e) => onChange({ rpe: e.target.value })}
-          className="h-10 w-full appearance-none rounded-md bg-muted/60 text-center text-sm tabular-nums"
-        >
-          <option value="">–</option>
-          {[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
-            <option key={v} value={v}>
-              {v}
-            </option>
-          ))}
-        </select>
+        {showRpe && (
+          <select
+            aria-label={`${a11y} RPE (optional)`}
+            value={row.rpe}
+            onChange={(e) => onChange({ rpe: e.target.value })}
+            className={cn("h-10 w-full appearance-none rounded-md bg-muted/70 text-center text-sm tabular-nums", done && "bg-transparent")}
+          >
+            <option value="">–</option>
+            {[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           type="button"
           onClick={onSave}
@@ -866,8 +999,8 @@ function SetRow({
           title={done ? "Tap to untick" : undefined}
           aria-pressed={done}
           className={cn(
-            "grid size-10 place-items-center rounded-lg transition-colors duration-200",
-            done ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground hover:bg-muted/70",
+            "mx-auto grid size-9 place-items-center rounded-lg transition-colors duration-200",
+            done ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground hover:bg-muted/70 dark:bg-muted/80",
             row.justSaved && "animate-set-pop",
           )}
         >

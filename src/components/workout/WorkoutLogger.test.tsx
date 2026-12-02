@@ -125,7 +125,13 @@ describe("WorkoutLogger", () => {
     expect(screen.getByRole("timer").textContent).toMatch(/Next: set 2 · 10 kg × 9/);
   });
 
+  it("hides the RPE column until it's switched on", () => {
+    renderLogger([bench]);
+    expect(screen.queryByLabelText("Barbell Bench Press set 1 RPE (optional)")).toBeNull();
+  });
+
   it("logs what you actually typed, with RPE", async () => {
+    localStorage.setItem("fitplan.showRpe", "1");
     const user = userEvent.setup();
     renderLogger([bench]);
     const w = screen.getByLabelText("Barbell Bench Press set 1 weight in kg");
@@ -290,14 +296,14 @@ describe("WorkoutLogger", () => {
     const confirmSpy = vi.spyOn(window, "confirm");
     const user = userEvent.setup();
     renderLogger([bench]);
-    await user.click(screen.getByRole("button", { name: "Finish" }));
-    await user.click(screen.getByRole("button", { name: "Discard workout" }));
+    // The red button under the exercises (first in the page) goes straight to the confirmation.
+    await user.click(screen.getAllByRole("button", { name: "Discard workout" })[0]);
     expect(screen.getByRole("alertdialog").textContent).toMatch(/can't be undone/);
     await user.click(screen.getByRole("button", { name: "Keep workout" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(discardWorkout).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Discard workout" }));
+    await user.click(screen.getAllByRole("button", { name: "Discard workout" })[0]);
     await user.click(screen.getByRole("button", { name: "Yes, discard" }));
     await waitFor(() => expect(discardWorkout).toHaveBeenCalledWith({ id: WORKOUT }));
     expect(confirmSpy).not.toHaveBeenCalled();

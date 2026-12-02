@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, ClipboardCopy, Folder, FolderPlus, MoreHorizontal, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ClipboardCopy, ClipboardList, Folder, FolderPlus, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { startWorkout } from "@/app/(app)/workout/actions";
 import { copyPlanSession, createFolder, deleteFolder, moveFolder, renameFolder, startRoutine } from "@/app/(app)/workout/routines/actions";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Sheet } from "../Sheet";
 import { RoutineMenu } from "./RoutineMenu";
@@ -82,9 +82,24 @@ export function RoutineLibrary({
       return next;
     });
 
-  const groups: { key: string; folder: LibraryFolder | null; title: string; items: LibraryRoutine[] }[] = [
-    ...folders.map((f) => ({ key: f.id, folder: f, title: f.name, items: routines.filter((r) => r.folderId === f.id) })),
-    { key: "none", folder: null, title: folders.length ? "Other routines" : "My routines", items: routines.filter((r) => r.folderId === null || !folders.some((f) => f.id === r.folderId)) },
+  const groups: {
+    key: string;
+    folder: LibraryFolder | null;
+    title: string;
+    items: LibraryRoutine[];
+  }[] = [
+    ...folders.map((f) => ({
+      key: f.id,
+      folder: f,
+      title: f.name,
+      items: routines.filter((r) => r.folderId === f.id),
+    })),
+    {
+      key: "none",
+      folder: null,
+      title: folders.length ? "Other routines" : "My routines",
+      items: routines.filter((r) => r.folderId === null || !folders.some((f) => f.id === r.folderId)),
+    },
   ];
   const menuRoutine = routines.find((r) => r.id === menuFor);
   const menuGroup = menuRoutine ? groups.find((g) => g.items.includes(menuRoutine)) : undefined;
@@ -104,20 +119,30 @@ export function RoutineLibrary({
         <h2 id="routines-heading" className="text-lg font-semibold">
           Routines
         </h2>
-        <div className="flex gap-1.5">
-          <Button variant="outline" size="sm" className="h-9" onClick={() => setCreatingFolder(true)} aria-label="New folder">
-            <FolderPlus aria-hidden />
-          </Button>
-          <Link href="/workout/routines/new" className={cn(buttonVariants({ size: "sm" }), "h-9")}>
-            <Plus aria-hidden /> New routine
-          </Link>
-        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Link
+          href="/workout/routines/new"
+          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-muted text-sm font-semibold transition-colors hover:bg-muted/70"
+        >
+          <ClipboardList className="size-5 text-brand-text" aria-hidden /> New routine
+        </Link>
+        <button
+          type="button"
+          onClick={() => setCreatingFolder(true)}
+          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-muted text-sm font-semibold transition-colors hover:bg-muted/70"
+        >
+          <FolderPlus className="size-5 text-brand-text" aria-hidden /> New folder
+        </button>
       </div>
 
       {openWorkout && (
         <p className="text-sm text-muted-foreground">
-          Finish or discard <Link href={`/workout/log/${openWorkout.id}`} className="font-medium text-primary underline">{openWorkout.name}</Link> to start another
-          workout.
+          Finish or discard{" "}
+          <Link href={`/workout/log/${openWorkout.id}`} className="font-medium text-primary underline">
+            {openWorkout.name}
+          </Link>{" "}
+          to start another workout.
         </p>
       )}
 
@@ -152,12 +177,12 @@ export function RoutineLibrary({
               (g.items.length ? (
                 <ul className="grid gap-2">
                   {g.items.map((r) => (
-                    <li key={r.id} className="grid gap-2 rounded-xl border bg-card p-3">
+                    <li key={r.id} className="grid gap-3 rounded-2xl border bg-card p-4">
                       <div className="flex items-start justify-between gap-2">
                         <Link href={`/workout/routines/${r.id}`} className="min-w-0 flex-1">
-                          <p className="font-semibold hover:underline">{r.name}</p>
-                          <p className="truncate text-sm text-muted-foreground">{r.exerciseNames.join(", ")}</p>
-                          <p className="text-xs text-muted-foreground">{counts(r.exerciseCount, r.setCount)}</p>
+                          <p className="text-base font-semibold hover:underline">{r.name}</p>
+                          <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{r.exerciseNames.join(", ")}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{counts(r.exerciseCount, r.setCount)}</p>
                         </Link>
                         <button
                           type="button"
@@ -171,7 +196,11 @@ export function RoutineLibrary({
                       {!openWorkout && (
                         <form action={startRoutine}>
                           <input type="hidden" name="routineId" value={r.id} />
-                          <Button type="submit" className="h-10 w-full" aria-label={`Start ${r.name}`}>
+                          <Button
+                            type="submit"
+                            className="h-11 w-full bg-brand font-semibold text-brand-foreground hover:bg-brand/90"
+                            aria-label={`Start ${r.name}`}
+                          >
                             <Play aria-hidden /> Start routine
                           </Button>
                         </form>
@@ -181,7 +210,9 @@ export function RoutineLibrary({
                 </ul>
               ) : (
                 <p className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
-                  {g.folder ? "No routines in this folder yet. Use a routine's options to move it here." : "Save the workouts you repeat as routines to start them in one tap."}
+                  {g.folder
+                    ? "No routines in this folder yet. Use a routine's options to move it here."
+                    : "Save the workouts you repeat as routines to start them in one tap."}
                 </p>
               ))}
           </div>
@@ -202,25 +233,36 @@ export function RoutineLibrary({
           {!collapsed.has("plan") && (
             <ul className="grid gap-2">
               {planSessions.map((s) => (
-                <li key={s.id} className="grid gap-2 rounded-xl border bg-card p-3">
-                  <div>
-                    <p className="font-semibold">{s.name}</p>
-                    <p className="truncate text-sm text-muted-foreground">{s.exerciseNames.join(", ")}</p>
-                    <p className="text-xs text-muted-foreground">{counts(s.exerciseCount, s.setCount)} · targets from your plan</p>
+                <li key={s.id} className="grid gap-3 rounded-2xl border bg-card p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-base font-semibold">{s.name}</p>
+                      <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{s.exerciseNames.join(", ")}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{counts(s.exerciseCount, s.setCount)} · targets from your plan</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => copy(s.id)}
+                      className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50"
+                      aria-label={`Copy ${s.name} to my routines`}
+                      title="Copy to my routines"
+                    >
+                      <ClipboardCopy className="size-5" aria-hidden />
+                    </button>
                   </div>
-                  <div className="flex gap-2">
-                    {!openWorkout && (
-                      <form action={startWorkout} className="flex-1">
-                        <input type="hidden" name="sessionId" value={s.id} />
-                        <Button type="submit" variant="outline" className="h-10 w-full" aria-label={`Start ${s.name}`}>
-                          <Play aria-hidden /> Start
-                        </Button>
-                      </form>
-                    )}
-                    <Button variant="ghost" className="h-10 flex-1" disabled={pending} onClick={() => copy(s.id)} aria-label={`Copy ${s.name} to my routines`}>
-                      <ClipboardCopy aria-hidden /> Copy to my routines
-                    </Button>
-                  </div>
+                  {!openWorkout && (
+                    <form action={startWorkout}>
+                      <input type="hidden" name="sessionId" value={s.id} />
+                      <Button
+                        type="submit"
+                        className="h-11 w-full bg-brand font-semibold text-brand-foreground hover:bg-brand/90"
+                        aria-label={`Start ${s.name}`}
+                      >
+                        <Play aria-hidden /> Start routine
+                      </Button>
+                    </form>
+                  )}
                 </li>
               ))}
             </ul>
@@ -257,7 +299,17 @@ export function RoutineLibrary({
   );
 }
 
-function FolderNameSheet({ title, initial = "", onClose, save }: { title: string; initial?: string; onClose: () => void; save: (name: string) => Promise<{ ok: boolean; error?: string }> }) {
+function FolderNameSheet({
+  title,
+  initial = "",
+  onClose,
+  save,
+}: {
+  title: string;
+  initial?: string;
+  onClose: () => void;
+  save: (name: string) => Promise<{ ok: boolean; error?: string }>;
+}) {
   const router = useRouter();
   const [name, setName] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -278,7 +330,13 @@ function FolderNameSheet({ title, initial = "", onClose, save }: { title: string
       >
         <label className="grid gap-1.5 text-sm font-medium">
           Folder name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal" />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            required
+            className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal"
+          />
         </label>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -293,7 +351,19 @@ function FolderNameSheet({ title, initial = "", onClose, save }: { title: string
   );
 }
 
-function FolderMenu({ folder, routineCount, isFirst, isLast, onClose }: { folder: LibraryFolder; routineCount: number; isFirst: boolean; isLast: boolean; onClose: () => void }) {
+function FolderMenu({
+  folder,
+  routineCount,
+  isFirst,
+  isLast,
+  onClose,
+}: {
+  folder: LibraryFolder;
+  routineCount: number;
+  isFirst: boolean;
+  isLast: boolean;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [view, setView] = useState<"menu" | "rename" | "delete">("menu");
   const [error, setError] = useState<string | null>(null);
@@ -307,7 +377,8 @@ function FolderMenu({ folder, routineCount, isFirst, isLast, onClose }: { folder
       router.refresh();
     });
 
-  if (view === "rename") return <FolderNameSheet title="Rename folder" initial={folder.name} onClose={onClose} save={(name) => renameFolder({ id: folder.id, name })} />;
+  if (view === "rename")
+    return <FolderNameSheet title="Rename folder" initial={folder.name} onClose={onClose} save={(name) => renameFolder({ id: folder.id, name })} />;
   return (
     <Sheet open onClose={onClose} title={folder.name}>
       {view === "menu" ? (
@@ -333,14 +404,20 @@ function FolderMenu({ folder, routineCount, isFirst, isLast, onClose }: { folder
         <div role="alertdialog" aria-labelledby="delete-folder-q" className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
           <p id="delete-folder-q" className="text-sm font-medium">
             Delete the folder &ldquo;{folder.name}&rdquo;?
-            {routineCount > 0 && ` Its ${routineCount} ${routineCount === 1 ? "routine" : "routines"} can stay (moved out of the folder) or be deleted with it.`}
+            {routineCount > 0 &&
+              ` Its ${routineCount} ${routineCount === 1 ? "routine" : "routines"} can stay (moved out of the folder) or be deleted with it.`}
           </p>
           <div className="grid gap-2">
             <Button variant="destructive" className="h-10" disabled={pending} onClick={() => run(() => deleteFolder({ id: folder.id, deleteRoutines: false }))}>
               {routineCount > 0 ? "Delete folder, keep routines" : "Yes, delete"}
             </Button>
             {routineCount > 0 && (
-              <Button variant="outline" className="h-10 border-destructive/50 text-destructive" disabled={pending} onClick={() => run(() => deleteFolder({ id: folder.id, deleteRoutines: true }))}>
+              <Button
+                variant="outline"
+                className="h-10 border-destructive/50 text-destructive"
+                disabled={pending}
+                onClick={() => run(() => deleteFolder({ id: folder.id, deleteRoutines: true }))}
+              >
                 Delete folder and its routines
               </Button>
             )}

@@ -91,8 +91,12 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
 
   // 4. Start the next session from "Up next" (today, or "train today instead")
   await page.goto("/workout");
-  await expect(page.getByRole("heading", { name: "Next 7 days" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Quick start" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/workout.png`, fullPage: true });
+  // The week ahead sits folded under the routines.
+  await page.getByText("Schedule & history").click();
+  await expect(page.getByRole("heading", { name: "Next 7 days" })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/workout-schedule.png`, fullPage: true });
   await page.getByRole("button", { name: /^(Start workout|Train today instead)$/ }).click();
   await expect(page.getByRole("button", { name: "Finish", exact: true })).toBeVisible();
 

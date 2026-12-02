@@ -1,15 +1,17 @@
 "use client";
 
-import { ArrowDown, ArrowUp, GripVertical, Link2, Link2Off, NotebookPen, Repeat, Timer, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Gauge, GripVertical, Link2, Link2Off, NotebookPen, Repeat, Timer, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { moveExercise, removeExercise, setRestTime, setSuperset, updateExerciseNote } from "@/app/(app)/workout/actions";
 import { Button } from "@/components/ui/button";
 import { formatRest } from "@/lib/training/format";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 import { cn } from "@/lib/utils";
+import { setShowRpe, useShowRpe } from "./rpePref";
 import { Sheet } from "./Sheet";
 
 type View = "menu" | "rest" | "note" | "remove";
+export type ExerciseMenuView = "menu" | "rest" | "note";
 const REST_CHOICES = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
 /** Options for one exercise in a live workout: replace, reorder, superset, rest time, note, remove. */
@@ -24,7 +26,10 @@ export function ExerciseActions({
   onRemoved,
   allowReplaceLogged = false,
   onReorder,
+  initialView = "menu",
 }: {
+  /** Open straight on the rest-time or note panel (from the lines under the exercise name). */
+  initialView?: ExerciseMenuView;
   /** Opens the drag-to-reorder list for all exercises. */
   onReorder?: () => void;
   ex: LoggerExercise & { id: string };
@@ -39,7 +44,8 @@ export function ExerciseActions({
   onReplace: () => void;
   onChanged: () => void;
 }) {
-  const [view, setView] = useState<View>("menu");
+  const [view, setView] = useState<View>(initialView);
+  const showRpe = useShowRpe();
   const [rest, setRest] = useState(ex.restSeconds);
   const [remember, setRemember] = useState(true);
   const [note, setNote] = useState(ex.notes ?? "");
@@ -92,6 +98,16 @@ export function ExerciseActions({
           <button type="button" className={item} onClick={() => setView("note")}>
             <NotebookPen className="size-5" aria-hidden /> {ex.notes ? "Edit note" : "Add note"}
           </button>
+          <label className={cn(item, "cursor-pointer")}>
+            <Gauge className="size-5" aria-hidden /> Show RPE column
+            <input
+              type="checkbox"
+              role="switch"
+              checked={showRpe}
+              onChange={(e) => setShowRpe(e.target.checked)}
+              className="ml-auto size-5 accent-[var(--brand)]"
+            />
+          </label>
           <button type="button" className={cn(item, "text-destructive hover:bg-destructive/5")} onClick={() => setView("remove")}>
             <Trash2 className="size-5" aria-hidden /> Remove exercise
           </button>

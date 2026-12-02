@@ -18,7 +18,10 @@ export function StartWorkoutForm({
 }) {
   if (openWorkout) {
     return (
-      <Link href={`/workout/log/${openWorkout.id}`} className={cn(buttonVariants(), "h-12 w-full")}>
+      <Link
+        href={`/workout/log/${openWorkout.id}`}
+        className={cn(buttonVariants(), "h-12 w-full bg-brand font-semibold text-brand-foreground hover:bg-brand/90")}
+      >
         <Play aria-hidden /> Continue {openWorkout.name}
       </Link>
     );
@@ -26,7 +29,11 @@ export function StartWorkoutForm({
   return (
     <form action={startWorkout}>
       <input type="hidden" name="sessionId" value={sessionId} />
-      <Button type="submit" variant={variant} className="h-12 w-full">
+      <Button
+        type="submit"
+        variant={variant}
+        className={cn("h-12 w-full font-semibold", variant === "default" && "bg-brand text-brand-foreground hover:bg-brand/90")}
+      >
         <Play aria-hidden /> {label}
       </Button>
     </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, CircleAlert, CloudOff, Dumbbell, Plus } from "lucide-react";
+import { ChevronDown, CircleAlert, CloudOff, Dumbbell, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -11,7 +11,7 @@ import { DISCLAIMER } from "@/lib/config";
 import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
 import { loadRest, saveRest } from "@/lib/workouts/restStore";
 import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
-import { ExerciseActions } from "./ExerciseActions";
+import { ExerciseActions, type ExerciseMenuView } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet, type PendingApi } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
 import { OutboxProvider, useOutbox } from "./Outbox";
@@ -26,7 +26,11 @@ function useWakeLock() {
     let cancelled = false;
     const request = async () => {
       try {
-        const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
+        const nav = navigator as Navigator & {
+          wakeLock?: {
+            request: (t: "screen") => Promise<{ release: () => Promise<void> }>;
+          };
+        };
         if (nav.wakeLock && document.visibilityState === "visible") lock = await nav.wakeLock.request("screen");
         if (cancelled) await lock?.release();
       } catch {
@@ -84,16 +88,7 @@ export function WorkoutLogger(props: LoggerProps) {
   );
 }
 
-function LoggerBody({
-  workoutId,
-  name = "Workout",
-  startedAt = null,
-  isDeload,
-  exercises,
-  library = [],
-  units = DEFAULT_UNITS,
-  recent = [],
-}: LoggerProps) {
+function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, exercises, library = [], units = DEFAULT_UNITS, recent = [] }: LoggerProps) {
   const router = useRouter();
   const outbox = useOutbox();
   const waiting = outbox.queue.filter((q) => q.input.workoutId === workoutId).length;
@@ -128,6 +123,7 @@ function LoggerBody({
   const [title, setTitle] = useState(name);
   const [logged, setLogged] = useState<Record<string, LoggedSet[]>>({});
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [menuView, setMenuView] = useState<ExerciseMenuView>("menu");
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; id: string } | null>(null);
   const openFinish = () => {
     setError(null);
@@ -166,7 +162,8 @@ function LoggerBody({
   // Superset label ("Superset A") and whether rest starts after a set (only after the last exercise of a superset).
   const groups = useMemo(() => {
     const letters = new Map<number, string>();
-    for (const e of exercises) if (e.supersetGroup !== null && !letters.has(e.supersetGroup)) letters.set(e.supersetGroup, String.fromCharCode(65 + letters.size));
+    for (const e of exercises)
+      if (e.supersetGroup !== null && !letters.has(e.supersetGroup)) letters.set(e.supersetGroup, String.fromCharCode(65 + letters.size));
     return letters;
   }, [exercises]);
   const restsAfter = (i: number) => {
@@ -180,7 +177,11 @@ function LoggerBody({
       return;
     }
     if (restSeconds <= 0) return setRest(null);
-    setRest({ endsAt: Date.now() + restSeconds * 1000, totalSeconds: restSeconds, next });
+    setRest({
+      endsAt: Date.now() + restSeconds * 1000,
+      totalSeconds: restSeconds,
+      next,
+    });
   };
 
   const pick = (slugs: readonly string[], asSuperset = false) => {
@@ -232,12 +233,17 @@ function LoggerBody({
       }
       let r: Awaited<ReturnType<typeof finishWorkout>>;
       try {
-        r = await finishWorkout({ workoutId, notes, name: title.trim() || name });
+        r = await finishWorkout({
+          workoutId,
+          notes,
+          name: title.trim() || name,
+        });
       } catch {
         setError("No connection. Your sets are safe; finish when you have signal.");
         return;
       }
-      if (r && !r.ok) setError(r.error); // success redirects
+      if (r && !r.ok)
+        setError(r.error); // success redirects
       else saveRest(workoutId, null);
     });
 
@@ -277,19 +283,24 @@ function LoggerBody({
   return (
     <div className="grid gap-4 pb-24">
       <header className="sticky top-0 z-20 -mx-4 border-b bg-background/95 px-4 pt-2 pb-3 backdrop-blur">
-        <div className="flex items-center justify-between gap-2">
-          <Link href="/workout" className="-ml-2 flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:text-foreground">
-            <ChevronLeft className="size-4" aria-hidden /> Workout
+        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
+          <Link
+            href="/workout"
+            className="-ml-2 grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="Minimise workout (it keeps running)"
+            title="Minimise"
+          >
+            <ChevronDown className="size-6" aria-hidden />
           </Link>
-          <Button size="sm" className="h-9 bg-emerald-600 px-4 font-semibold text-white hover:bg-emerald-600/90" onClick={openFinish}>
+          <h1 className="truncate text-center text-base font-semibold">{name}</h1>
+          <Button size="sm" className="h-9 bg-brand px-4 font-semibold text-brand-foreground hover:bg-brand/90" onClick={openFinish}>
             Finish
           </Button>
         </div>
-        <h1 className="mt-1 text-xl font-semibold tracking-tight">{name}</h1>
         <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
           <div>
             <dt className="text-xs text-muted-foreground">Duration</dt>
-            <dd className="font-semibold text-primary tabular-nums">{formatElapsed(elapsed)}</dd>
+            <dd className="font-semibold text-brand-text tabular-nums">{formatElapsed(elapsed)}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Volume</dt>
@@ -348,19 +359,30 @@ function LoggerBody({
         </div>
       )}
 
-      {exercises.map((ex, i) => (
-        <ExerciseCard
-          key={`${ex.id ?? "x"}-${ex.slug}${restoredSlugs.has(ex.slug) ? "-restored" : ""}`}
-          ex={ex}
-          workoutId={workoutId}
-          units={units}
-          onSetSaved={onSetSaved(i)}
-          onSetsChange={onSetsChange}
-          registerPending={registerPending}
-          onOpenMenu={ex.id ? () => setMenuFor(ex.id) : undefined}
-          supersetLabel={ex.supersetGroup !== null ? `Superset ${groups.get(ex.supersetGroup)}` : null}
-        />
-      ))}
+      {exercises.length > 0 && (
+        <div className="-mx-4 -mt-4 border-t-0">
+          {exercises.map((ex, i) => (
+            <ExerciseCard
+              key={`${ex.id ?? "x"}-${ex.slug}${restoredSlugs.has(ex.slug) ? "-restored" : ""}`}
+              ex={ex}
+              workoutId={workoutId}
+              units={units}
+              onSetSaved={onSetSaved(i)}
+              onSetsChange={onSetsChange}
+              registerPending={registerPending}
+              onOpenMenu={
+                ex.id
+                  ? (view = "menu") => {
+                      setMenuView(view);
+                      setMenuFor(ex.id);
+                    }
+                  : undefined
+              }
+              supersetLabel={ex.supersetGroup !== null ? `Superset ${groups.get(ex.supersetGroup)}` : null}
+            />
+          ))}
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -368,12 +390,25 @@ function LoggerBody({
         </p>
       )}
 
-      <Button variant="outline" className="h-12 border-primary/40 text-primary" onClick={() => setPicker({ mode: "add" })} disabled={pending}>
+      <Button
+        className="h-12 bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90"
+        onClick={() => setPicker({ mode: "add" })}
+        disabled={pending}
+      >
         <Plus aria-hidden /> Add exercise
       </Button>
-      <p className="text-center text-xs text-muted-foreground">
-        Each set saves when you tap ✓, even without signal. You can leave and come back. {DISCLAIMER}
-      </p>
+      <Button
+        variant="ghost"
+        className="-mt-2 h-11 font-semibold text-destructive hover:bg-destructive/5 hover:text-destructive"
+        onClick={() => {
+          setConfirmingDiscard(true);
+          setFinishing(true);
+        }}
+        disabled={pending}
+      >
+        Discard workout
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">Each set saves when you tap ✓, even without signal. You can leave and come back. {DISCLAIMER}</p>
 
       <Sheet open={finishing} onClose={() => setFinishing(false)} title="Finish workout?">
         <dl className="grid grid-cols-3 gap-2 rounded-xl bg-muted/50 p-3 text-center">
@@ -431,7 +466,7 @@ function LoggerBody({
             {error}
           </p>
         )}
-        <Button className="h-12 bg-emerald-600 text-white hover:bg-emerald-600/90" onClick={finish} disabled={pending}>
+        <Button className="h-12 bg-brand font-semibold text-brand-foreground hover:bg-brand/90" onClick={finish} disabled={pending}>
           {pending ? "Saving…" : "Finish workout"}
         </Button>
         {confirmingDiscard ? (
@@ -457,6 +492,7 @@ function LoggerBody({
 
       {menuEx && (
         <ExerciseActions
+          initialView={menuView}
           ex={menuEx}
           isFirst={menuIndex === 0}
           isLast={menuIndex === exercises.length - 1}
@@ -478,7 +514,13 @@ function LoggerBody({
 
       <ReorderSheet
         open={reordering}
-        items={exercises.filter((e) => e.id !== null).map((e) => ({ key: e.id!, label: e.name, detail: e.supersetGroup !== null ? `Superset ${groups.get(e.supersetGroup)}` : undefined }))}
+        items={exercises
+          .filter((e) => e.id !== null)
+          .map((e) => ({
+            key: e.id!,
+            label: e.name,
+            detail: e.supersetGroup !== null ? `Superset ${groups.get(e.supersetGroup)}` : undefined,
+          }))}
         onClose={() => setReordering(false)}
         onSave={saveOrder}
         pending={pending}
@@ -502,7 +544,17 @@ function LoggerBody({
 
       <RestTimer
         rest={rest}
-        onAdjust={(s) => setRest((r) => (r === null ? null : { ...r, endsAt: Math.max(Date.now(), r.endsAt + s * 1000), totalSeconds: Math.max(1, r.totalSeconds + s) }))}
+        onAdjust={(s) =>
+          setRest((r) =>
+            r === null
+              ? null
+              : {
+                  ...r,
+                  endsAt: Math.max(Date.now(), r.endsAt + s * 1000),
+                  totalSeconds: Math.max(1, r.totalSeconds + s),
+                },
+          )
+        }
         onClose={() => setRest(null)}
       />
     </div>

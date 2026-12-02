@@ -60,7 +60,7 @@ export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null;
         aria-live={done ? "assertive" : "off"}
         aria-label={done ? "Rest done" : `Rest ${formatRest(left)} left`}
         className={`animate-slide-up mx-auto flex max-w-3xl items-center gap-3 rounded-2xl px-3 py-2.5 shadow-xl transition-colors duration-300 ${
-          done ? "bg-emerald-600 text-white" : "bg-foreground text-background"
+          done ? "bg-emerald-600 text-white" : "bg-neutral-900 text-white ring-1 ring-white/10 dark:bg-neutral-800"
         }`}
       >
         <svg viewBox="0 0 44 44" className="size-11 shrink-0 -rotate-90" aria-hidden>
@@ -70,7 +70,7 @@ export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null;
             cy="22"
             r={R}
             fill="none"
-            stroke="currentColor"
+            stroke={done ? "currentColor" : "var(--brand)"}
             strokeWidth="4"
             strokeLinecap="round"
             strokeDasharray={C}

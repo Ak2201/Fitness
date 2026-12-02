@@ -11,7 +11,7 @@ import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
 import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
 import { cn } from "@/lib/utils";
 import { DeleteWorkout } from "./DeleteWorkout";
-import { ExerciseActions } from "./ExerciseActions";
+import { ExerciseActions, type ExerciseMenuView } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
 import { ReorderSheet } from "./ReorderSheet";
@@ -53,6 +53,7 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
   const [minutes, setMinutes] = useState(String(details.durationMinutes % 60));
   const [logged, setLogged] = useState<Record<string, LoggedSet[]>>({});
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [menuView, setMenuView] = useState<ExerciseMenuView>("menu");
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; id: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
@@ -117,7 +118,14 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
           setError("Some sets couldn't be saved. Fix the rows marked in red, then tap Save again.");
           return;
         }
-        const r = await updateWorkoutDetails({ workoutId, name, notes, date, startTime, durationMinutes });
+        const r = await updateWorkoutDetails({
+          workoutId,
+          name,
+          notes,
+          date,
+          startTime,
+          durationMinutes,
+        });
         if (!r.ok) {
           setError(r.error);
           setFieldErrors(r.fieldErrors ?? {});
@@ -148,7 +156,7 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
           >
             <ChevronLeft className="size-4" aria-hidden /> Summary
           </Link>
-          <Button size="sm" className="h-9 px-4 font-semibold" onClick={save} disabled={pending}>
+          <Button size="sm" className="h-9 bg-brand px-4 font-semibold text-brand-foreground hover:bg-brand/90" onClick={save} disabled={pending}>
             {pending ? "Saving…" : "Save"}
           </Button>
         </div>
@@ -253,7 +261,14 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
           registerFlush={registerFlush}
           onSetSaved={noRest}
           onSetsChange={onSetsChange}
-          onOpenMenu={ex.id ? () => setMenuFor(ex.id) : undefined}
+          onOpenMenu={
+            ex.id
+              ? (view = "menu") => {
+                  setMenuView(view);
+                  setMenuFor(ex.id);
+                }
+              : undefined
+          }
           supersetLabel={ex.supersetGroup !== null ? `Superset ${groups.get(ex.supersetGroup)}` : null}
         />
       ))}
@@ -264,7 +279,11 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
         </p>
       )}
 
-      <Button variant="outline" className="h-12 border-primary/40 text-primary" onClick={() => setPicker({ mode: "add" })} disabled={pending}>
+      <Button
+        className="h-12 bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90"
+        onClick={() => setPicker({ mode: "add" })}
+        disabled={pending}
+      >
         <Plus aria-hidden /> Add exercise
       </Button>
       <p className="text-center text-xs text-muted-foreground">
@@ -276,6 +295,7 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
 
       {menuEx && (
         <ExerciseActions
+          initialView={menuView}
           ex={menuEx}
           isFirst={menuIndex === 0}
           isLast={menuIndex === exercises.length - 1}

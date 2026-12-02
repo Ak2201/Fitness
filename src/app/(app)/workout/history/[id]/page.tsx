@@ -153,7 +153,7 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
           let n = 0;
           return (
             <div key={slug} className="rounded-xl border bg-card">
-              <h2 className="border-b px-4 py-2.5 font-medium">
+              <h2 className="border-b px-4 py-2.5 font-semibold text-brand-text">
                 <Link href={`/workout/exercises/${slug}`} className="hover:underline">
                   {name(slug)}
                 </Link>

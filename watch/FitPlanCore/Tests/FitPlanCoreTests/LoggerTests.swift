@@ -32,6 +32,16 @@ final class LoggerTests: XCTestCase {
         XCTAssertEqual(s.stats.sets, 0)
     }
 
+    func testTheSetBodySendsEmptyValuesAsNull() throws {
+        let body = SaveSetBody(exerciseSlug: "bench", position: 1, setNumber: 1, weightKg: 60, reps: 8, durationSeconds: nil, distanceM: nil, rpe: nil, setType: .normal)
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as! [String: Any]
+        XCTAssertTrue(json["rpe"] is NSNull)
+        XCTAssertTrue(json["durationSeconds"] is NSNull)
+        XCTAssertEqual(json["reps"] as? Int, 8)
+        XCTAssertEqual(json["setType"] as? String, "normal")
+        XCTAssertEqual(try JSONDecoder().decode(SaveSetBody.self, from: JSONEncoder().encode(body)), body)
+    }
+
     func testWarmupsDontCountAndTypesLockOnceLogged() {
         var s = state([ex("bench", 1)])
         s.setType(SetRef(exercise: 0, setNumber: 1), .warmup)
@@ -44,23 +54,33 @@ final class LoggerTests: XCTestCase {
     func testRestAfterASingleExercise() {
         var s = state([ex("bench", 1, rest: 120), ex("fly", 2)])
         _ = s.log(SetRef(exercise: 0, setNumber: 1), values: SetValues(weightKg: 60, reps: 8))
-        XCTAssertEqual(s.afterLogging(exercise: 0), RestPlan(seconds: 120, label: "Next: set 2 · 60 kg × 8", next: SetRef(exercise: 0, setNumber: 2)))
+        XCTAssertEqual(s.afterLogging(SetRef(exercise: 0, setNumber: 1)), RestPlan(seconds: 120, label: "Next: set 2 · 60 kg × 8", next: SetRef(exercise: 0, setNumber: 2)))
         _ = s.log(SetRef(exercise: 0, setNumber: 2), values: SetValues(weightKg: 60, reps: 8))
-        XCTAssertEqual(s.afterLogging(exercise: 0), RestPlan(seconds: 120, label: "Next: Fly · set 1 · 60 kg × 8", next: SetRef(exercise: 1, setNumber: 1)))
+        XCTAssertEqual(s.afterLogging(SetRef(exercise: 0, setNumber: 2)), RestPlan(seconds: 120, label: "Next: Fly · set 1 · 60 kg × 8", next: SetRef(exercise: 1, setNumber: 1)))
     }
 
     func testSupersetsGoStraightToTheNextExerciseThenRest() {
         var s = state([ex("bench", 1, group: 1, rest: 60), ex("row", 2, group: 1, rest: 90), ex("curl", 3)])
         _ = s.log(SetRef(exercise: 0, setNumber: 1), values: SetValues(weightKg: 60, reps: 8))
-        XCTAssertEqual(s.afterLogging(exercise: 0), RestPlan(seconds: nil, label: nil, next: SetRef(exercise: 1, setNumber: 1)))
+        XCTAssertEqual(s.afterLogging(SetRef(exercise: 0, setNumber: 1)), RestPlan(seconds: nil, label: nil, next: SetRef(exercise: 1, setNumber: 1)))
         _ = s.log(SetRef(exercise: 1, setNumber: 1), values: SetValues(weightKg: 50, reps: 10))
-        XCTAssertEqual(s.afterLogging(exercise: 1), RestPlan(seconds: 90, label: "Next: Bench set 2 · 60 kg × 8", next: SetRef(exercise: 0, setNumber: 2)))
+        XCTAssertEqual(s.afterLogging(SetRef(exercise: 1, setNumber: 1)), RestPlan(seconds: 90, label: "Next: Bench set 2 · 60 kg × 8", next: SetRef(exercise: 0, setNumber: 2)))
+    }
+
+    func testAfterASkippedWarmUpTheNextWorkingSetComesNextAndLabelsMatchTheRows() {
+        var s = state([ex("bench", 1, sets: 3)])
+        s.setType(SetRef(exercise: 0, setNumber: 1), .warmup)
+        XCTAssertEqual([1, 2, 3].map { s.label(SetRef(exercise: 0, setNumber: $0)) }, ["W", "1", "2"])
+        _ = s.log(SetRef(exercise: 0, setNumber: 2), values: SetValues(weightKg: 60, reps: 8))
+        XCTAssertEqual(s.afterLogging(SetRef(exercise: 0, setNumber: 2)), RestPlan(seconds: 90, label: "Next: set 2 · 60 kg × 8", next: SetRef(exercise: 0, setNumber: 3)))
+        _ = s.log(SetRef(exercise: 0, setNumber: 3), values: SetValues(weightKg: 60, reps: 8))
+        XCTAssertEqual(s.afterLogging(SetRef(exercise: 0, setNumber: 3)).label, "Next: warm-up · 60 kg × 8", "then the skipped warm-up")
     }
 
     func testLastSet() {
         var s = state([ex("bench", 1, sets: 1)])
         _ = s.log(SetRef(exercise: 0, setNumber: 1), values: SetValues(weightKg: 60, reps: 8))
-        XCTAssertNil(s.afterLogging(exercise: 0).next)
+        XCTAssertNil(s.afterLogging(SetRef(exercise: 0, setNumber: 1)).next)
         XCTAssertNil(s.nextPending())
     }
 }

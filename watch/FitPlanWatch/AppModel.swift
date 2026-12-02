@@ -34,6 +34,13 @@ final class AppModel: ObservableObject {
         pendingSets = outbox.items.count
     }
 
+#if DEBUG
+    /// UI tests in the simulator skip the Health permission sheet.
+    static let skipHealth = ProcessInfo.processInfo.environment["FITPLAN_SKIP_HEALTH"] == "1"
+#else
+    static let skipHealth = false
+#endif
+
     // MARK: Start-up and pairing
 
     func launch() async {
@@ -95,7 +102,7 @@ final class AppModel: ObservableObject {
             logger = state
             focus = state.nextPending()
             screen = .workout
-            await health.start(at: w.startDate ?? Date())
+            if !Self.skipHealth { await health.start(at: w.startDate ?? Date()) }
         } catch {
             handle(error, fallback: "Couldn't open the workout.")
         }
@@ -110,7 +117,7 @@ final class AppModel: ObservableObject {
         logger = state
         enqueue(.save(workoutId: state.workout.id, body: body))
         WKInterfaceDevice.current().play(.success)
-        let plan = state.afterLogging(exercise: ref.exercise)
+        let plan = state.afterLogging(ref)
         focus = plan.next
         if let seconds = plan.seconds, seconds > 0 {
             startRest(seconds: seconds, label: plan.label)
@@ -238,6 +245,7 @@ final class AppModel: ObservableObject {
     }
 
     private var flushing = false
+    private var resync: String?
 
     /// Sends queued changes one by one, removing each only after the server has it. Sets logged meanwhile stay queued.
     private func flush() async {
@@ -250,13 +258,19 @@ final class AppModel: ObservableObject {
                 outbox.remove(op)
             case .rejected:
                 outbox.remove(op)
-                message = "A set couldn't be saved (a value was out of range). Check it in the app."
+                message = "A set couldn't be saved, so it was taken off. Check its values and log it again."
+                // Show what the server really has, so a refused set never looks logged.
+                if let id = logger?.workout.id, id == op.workoutId { resync = id }
             case .retryLater:
                 saveOutbox()
                 if !(await api.isPaired) { handle(APIError.signedOut, fallback: "") }
                 return
             }
             saveOutbox()
+        }
+        if let id = resync {
+            resync = nil
+            await open(workoutId: id)
         }
     }
 

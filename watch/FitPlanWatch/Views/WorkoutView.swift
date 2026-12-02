@@ -55,7 +55,7 @@ struct OverviewPage: View {
                 }
                 .font(.footnote.monospacedDigit())
                 let stats = state.stats
-                Text("\(stats.sets) sets · \(UnitMath.formatVolume(stats.volumeKg, state.units.weight))")
+                Text("\(stats.sets) set\(stats.sets == 1 ? "" : "s") · \(UnitMath.formatVolume(stats.volumeKg, state.units.weight))")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 if model.pendingSets > 0 {
@@ -104,7 +104,7 @@ struct ExercisePage: View {
                         Text(note).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                     }
                     ForEach(ex.sets, id: \.setNumber) { s in
-                        SetRow(set: s, exercise: ex, units: state.units, label: label(for: s, in: ex), isNext: model.focus == SetRef(exercise: index, setNumber: s.setNumber)) {
+                        SetRow(set: s, exercise: ex, units: state.units, label: state.label(SetRef(exercise: index, setNumber: s.setNumber)), isNext: model.focus == SetRef(exercise: index, setNumber: s.setNumber)) {
                             editing = SetRef(exercise: index, setNumber: s.setNumber)
                         }
                     }
@@ -117,13 +117,6 @@ struct ExercisePage: View {
                 }
             }
         }
-    }
-
-    /// "W" for warm-ups, else the working-set number ("1", "2", …), like the web logger.
-    private func label(for s: WatchSet, in ex: WatchExercise) -> String {
-        if s.setType == .warmup { return "W" }
-        let n = ex.sets.filter { $0.setType != .warmup && $0.setNumber <= s.setNumber }.count
-        return s.setType == .normal ? "\(n)" : "\(n)\(s.setType.short)"
     }
 }
 

@@ -43,7 +43,8 @@ test.afterEach(() => {
 test("sign up, onboarding with chosen days, log sets against targets, finish, repeat", async ({ page }) => {
   // 1. Sign up (admin API stands in for the confirmation email)
   const email = `e2e-${randomUUID()}@example.test`;
-  const { data, error } = await admin!.auth.admin.generateLink({ type: "signup", email, password: randomUUID() });
+  const password = randomUUID();
+  const { data, error } = await admin!.auth.admin.generateLink({ type: "signup", email, password });
   expect(error).toBeNull();
   userId = data.user!.id;
   const tokenHash = data.properties!.hashed_token;
@@ -238,8 +239,8 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   const { data: rotiRow } = await admin!.from("food_logs").select("source, meal, quantity, calories, unit_fiber_g").eq("user_id", userId!).eq("source", "builtin").single();
   expect(rotiRow).toMatchObject({ source: "builtin", meal: "lunch", quantity: 2 });
   expect(Number(rotiRow!.calories)).toBeCloseTo(237.6, 0);
-  const { count: glasses } = await admin!.from("water_logs").select("id", { count: "exact", head: true }).eq("user_id", userId!);
-  expect(glasses).toBe(1);
+  // The glass shows at once (optimistic); wait for the save itself.
+  await expect.poll(async () => (await admin!.from("water_logs").select("id", { count: "exact", head: true }).eq("user_id", userId!)).count).toBe(1);
 
   // 11. Reminder times save (notifications themselves need a real phone and the deployed site)
   await page.goto("/more/reminders");
@@ -287,6 +288,46 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await expect(page.getByRole("button", { name: "Revoke iPhone" })).toHaveCount(0);
   const revoked = await page.request.post("/api/shortcuts/weight", { headers: { Authorization: `Bearer ${key}` }, data: { weightKg: 70 } });
   expect(revoked.status()).toBe(401);
+
+  // 12b. Apple Watch: confirm the password on the phone, get a code, then use the API exactly as the watch does
+  await page.goto("/more/watch");
+  await page.getByLabel("Your password").fill(password);
+  await page.getByRole("button", { name: "Get pairing code" }).click();
+  const codeText = page.getByLabel(/^Pairing code/);
+  await expect(codeText).toBeVisible();
+  const code = (await codeText.textContent())!.trim();
+  expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  if (shots) await page.screenshot({ path: `${shots}/watch-code.png`, fullPage: false });
+  const paired = await page.request.post("/api/watch/pair", { data: { code: code.toLowerCase().replace("-", " "), deviceName: "E2E watch" } });
+  expect(paired.status()).toBe(200);
+  const tokens = await paired.json();
+  expect((await page.request.post("/api/watch/pair", { data: { code } })).status()).toBe(400); // single use
+  await expect(page.getByRole("status").filter({ hasText: "Paired" })).toBeVisible({ timeout: 15_000 });
+  const asWatch = { Authorization: `Bearer ${tokens.accessToken}`, "X-Time-Zone": "Asia/Kolkata" };
+  const home = await (await page.request.get("/api/watch/home", { headers: asWatch })).json();
+  expect(home.open?.id).toBeTruthy(); // the repeated workout from step 8 is still open
+  const watched = await (await page.request.get(`/api/watch/workouts/${home.open.id}`, { headers: asWatch })).json();
+  const first = watched.exercises[0];
+  const firstSet = first.sets.find((s: { setType: string }) => s.setType !== "warmup");
+  expect(firstSet.target?.reps).toBeGreaterThan(0);
+  const put = await page.request.put(`/api/watch/workouts/${home.open.id}/sets`, {
+    headers: asWatch,
+    data: { exerciseSlug: first.slug, position: first.position, setNumber: firstSet.setNumber, weightKg: firstSet.target.weightKg ?? 20, reps: firstSet.target.reps, rpe: null, setType: "normal" },
+  });
+  expect(put.status()).toBe(200);
+  const { data: watchSet } = await admin!.from("workout_sets").select("reps, target_reps").eq("workout_log_id", home.open.id).eq("exercise_slug", first.slug).eq("set_number", firstSet.setNumber).single();
+  expect(watchSet).toEqual({ reps: firstSet.target.reps, target_reps: firstSet.target.reps });
+  const resumed = await (await page.request.post("/api/watch/workouts", { headers: asWatch, data: { kind: "empty" } })).json();
+  expect(resumed).toEqual({ id: home.open.id, resumed: true });
+  // Signing the watch out stops it at once, and its refresh token no longer works
+  await page.reload();
+  await page.getByRole("button", { name: "Sign out E2E watch" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByText("No watches paired yet.")).toBeVisible();
+  const signedOut = await page.request.get("/api/watch/home", { headers: asWatch });
+  expect(signedOut.status()).toBe(401);
+  expect((await signedOut.json()).signedOut).toBe(true);
+  expect((await page.request.post("/api/watch/session", { data: { refreshToken: tokens.refreshToken } })).status()).toBe(401);
 
   // 13. Body: save a measurement, upload a photo (resized in the browser, private storage), weekly check-in
   await page.goto("/progress/body");

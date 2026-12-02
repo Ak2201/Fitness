@@ -148,6 +148,15 @@ Single user first, but always multi-user safe (auth + RLS).
   Add new user tables to `EXPORT_TABLES` unless they hold secrets. Delete account = Storage files first, then
   `delete_my_account()` (cascade). Backups: `npm run db:backup` (encrypted, to ~/FitPlan Backups).
 
+- Apple Watch (Phase 12, docs/watch.md): standalone SwiftUI app in `watch/` (XcodeGen `project.yml`; logic in the
+  `watch/FitPlanCore` Swift package, `swift test`). Pairing gives the watch its OWN Supabase session: the phone confirms the
+  password, opens a separate session and hands its refresh token over with a one-time code (AES-GCM with a key from the code,
+  only the code hash stored, 10 min, `watch_claim_pairing()` with a per-address limit). `/api/watch/*` use that bearer token
+  (RLS applies) and accept it only while the session is listed in `watch_devices`; `watch_sign_out()` deletes the auth session.
+  Workout logic is shared with the server actions via `src/lib/workouts/service.server.ts` (never duplicate it for the watch).
+  Units must match `tests/fixtures/units-parity.json` on both sides. Watch workouts go to Apple Health as strength training;
+  the Health sync skips strength workouts within 3 min of a gym session and the export import skips source "FitPlan".
+
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
   Every new user table gets a cross-user isolation test in `tests/integration`.

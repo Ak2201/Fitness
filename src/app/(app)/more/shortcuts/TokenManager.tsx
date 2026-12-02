@@ -3,6 +3,7 @@
 import { Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { LocalTime } from "@/components/LocalTime";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,9 +16,6 @@ interface TokenRow {
   created_at: string;
   last_used_at: string | null;
 }
-
-const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never";
 
 export function TokenManager({ tokens }: { tokens: TokenRow[] }) {
   const router = useRouter();
@@ -108,7 +106,7 @@ export function TokenManager({ tokens }: { tokens: TokenRow[] }) {
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{t.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      <span className="font-mono">fp_{t.prefix}…</span> · made {when(t.created_at)} · last used {when(t.last_used_at)}
+                      <span className="font-mono">fp_{t.prefix}…</span> · made <LocalTime iso={t.created_at} /> · last used <LocalTime iso={t.last_used_at} />
                     </p>
                   </div>
                   <button type="button" onClick={() => setConfirming(t.id)} className="grid size-10 place-items-center text-muted-foreground" aria-label={`Revoke ${t.name}`}>

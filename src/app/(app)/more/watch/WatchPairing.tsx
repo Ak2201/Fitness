@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Check, Trash2, Watch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { LocalTime } from "@/components/LocalTime";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,9 +18,6 @@ export interface DeviceRow {
   paired_at: string | null;
   last_seen_at: string | null;
 }
-
-const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never";
 
 /**
  * Pairing: you confirm your password here (never on the watch); a separate sign-in session is opened for the
@@ -155,7 +153,7 @@ export function WatchPairing({ email, devices }: { email: string | null; devices
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{d.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    Paired {when(d.paired_at)} · last used {when(d.last_seen_at)}
+                    Paired <LocalTime iso={d.paired_at} /> · last used <LocalTime iso={d.last_seen_at} />
                   </p>
                 </div>
                 {confirming === d.id ? (

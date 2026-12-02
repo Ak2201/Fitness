@@ -3,7 +3,13 @@ import SwiftUI
 /// First run (or after being signed out): type the code from More → Apple Watch in the FitPlan web app.
 struct PairView: View {
     @EnvironmentObject var model: AppModel
-    @State private var code = ""
+    @State private var code = PairView.debugCode
+#if DEBUG
+    /// UI tests pass the pairing code in (typing on the watch simulator isn't reliable).
+    static let debugCode = ProcessInfo.processInfo.environment["FITPLAN_PAIR_CODE"] ?? ""
+#else
+    static let debugCode = ""
+#endif
 
     var body: some View {
         ScrollView {

@@ -19,7 +19,7 @@ export const watchStartSchema = z.discriminatedUnion("kind", [
 ]);
 
 /** One set from the watch: the workout comes from the URL; weight in kg, distance in metres. */
-export const watchSetSchema = saveSetSchema.omit({ workoutId: true });
+export const watchSetSchema = saveSetSchema.omit({ workoutId: true }).extend({ rpe: saveSetSchema.shape.rpe.default(null) });
 export const watchDeleteSetSchema = z.object({ exerciseSlug: exerciseSlugSchema, setNumber: z.number().int().min(1).max(20) });
 export const watchFinishSchema = z.object({ notes: z.string().trim().max(500).optional() });
 

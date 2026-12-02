@@ -11,6 +11,22 @@ public struct SaveSetBody: Codable, Equatable, Hashable, Sendable {
     public var distanceM: Double?
     public var rpe: Double?
     public var setType: SetType
+
+    enum CodingKeys: String, CodingKey { case exerciseSlug, position, setNumber, weightKg, reps, durationSeconds, distanceM, rpe, setType }
+
+    /// Empty values are sent as null (the default encoder would leave them out).
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(exerciseSlug, forKey: .exerciseSlug)
+        try c.encode(position, forKey: .position)
+        try c.encode(setNumber, forKey: .setNumber)
+        try c.encode(weightKg, forKey: .weightKg)
+        try c.encode(reps, forKey: .reps)
+        try c.encode(durationSeconds, forKey: .durationSeconds)
+        try c.encode(distanceM, forKey: .distanceM)
+        try c.encode(rpe, forKey: .rpe)
+        try c.encode(setType, forKey: .setType)
+    }
 }
 
 /// After logging a set: rest (or go straight to the next superset exercise) and what's next.
@@ -109,31 +125,48 @@ public struct LoggerState: Equatable, Sendable {
         exercises[exercise].sets.first { $0.saved == nil }.map { SetRef(exercise: exercise, setNumber: $0.setNumber) }
     }
 
+    /// The next set to do in this exercise after `setNumber` (then any earlier one that was skipped).
+    func pending(_ exercise: Int, after setNumber: Int) -> SetRef? {
+        let open = exercises[exercise].sets.filter { $0.saved == nil }
+        let pick = open.first { $0.setNumber > setNumber } ?? open.first
+        return pick.map { SetRef(exercise: exercise, setNumber: $0.setNumber) }
+    }
+
     /// The first set not yet logged, in order (where to open the workout).
     public func nextPending() -> SetRef? {
         for i in exercises.indices { if let r = firstPending(i) { return r } }
         return nil
     }
 
+    /// The row label: "W" for a warm-up, else the working-set number ("1", "2", …; drop/failure add "D"/"F").
+    public func label(_ ref: SetRef) -> String {
+        guard let s = set(ref) else { return "" }
+        if s.setType == .warmup { return "W" }
+        let n = exercises[ref.exercise].sets.filter { $0.setType != .warmup && $0.setNumber <= ref.setNumber }.count
+        return "\(n)\(s.setType.short)"
+    }
+
     func describeNext(_ ref: SetRef) -> String {
         let ex = exercises[ref.exercise]
         let values = prefill(ref)
         let detail = ex.trackingType.isComplete(values) ? " · \(units.describe(values, type: ex.trackingType))" : ""
-        return "set \(ref.setNumber)\(detail)"
+        let l = label(ref)
+        return (l == "W" ? "warm-up" : "set \(l)") + detail
     }
 
     /**
-     What happens after logging a set of `exercise` (same rules as the web app's rest timer): in a superset,
-     go straight to the next exercise of the round; after the round (or a single exercise) rest for the
-     exercise's rest time, then the first exercise of the group that still has sets, else the next exercise.
+     What happens after logging `ref` (same rules as the web app's rest timer): in a superset, go straight to the
+     next exercise of the round; after the round (or a single exercise) rest for the exercise's rest time, then
+     the next set of the same exercise (or the group's first exercise with sets left), else the next exercise.
      */
-    public func afterLogging(exercise: Int) -> RestPlan {
+    public func afterLogging(_ ref: SetRef) -> RestPlan {
+        let exercise = ref.exercise
         let g = group(of: exercise)
         if g.count > 1, let at = g.firstIndex(of: exercise) {
             for i in g[(at + 1)...] { if let r = firstPending(i) { return RestPlan(seconds: nil, label: nil, next: r) } }
         }
         let rest = exercises[exercise].restSeconds
-        let inGroup = g.lazy.compactMap { self.firstPending($0) }.first
+        let inGroup = g.count > 1 ? g.lazy.compactMap { self.firstPending($0) }.first : pending(exercise, after: ref.setNumber)
         if let r = inGroup {
             let name = g.count > 1 || r.exercise != exercise ? "\(exercises[r.exercise].name) " : ""
             return RestPlan(seconds: rest, label: "Next: \(name)\(describeNext(r))", next: r)

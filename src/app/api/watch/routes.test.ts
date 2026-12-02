@@ -157,6 +157,14 @@ describe("sets", () => {
     expect(sent).not.toHaveProperty("targetWeightKg");
   });
 
+  it("PUT accepts a set without rpe (the watch doesn't ask for it)", async () => {
+    service.saveSetFor.mockResolvedValue({ ok: true, id: "s1" });
+    const noRpe: Record<string, unknown> = { ...set };
+    delete noRpe.rpe;
+    expect((await sets.PUT(req("PUT", noRpe), params())).status).toBe(200);
+    expect(service.saveSetFor.mock.calls[0][1].rpe).toBeNull();
+  });
+
   it("PUT explains values that don't fit the exercise", async () => {
     service.saveSetFor.mockResolvedValue({ ok: false, error: "Enter reps", fieldErrors: { reps: "Enter reps" } });
     expect(await json(await sets.PUT(req("PUT", { ...set, reps: null }), params()))).toMatchObject({ status: 400, error: "Enter reps", fieldErrors: { reps: "Enter reps" } });

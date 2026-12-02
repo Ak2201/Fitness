@@ -27,7 +27,6 @@ targets:
         CFBundleVersion: "1"
         WKApplication: true
         WKWatchOnly: true
-        WKRunsIndependentlyOfCompanionApp: true
         WKBackgroundModes: [workout-processing]
         NSHealthShareUsageDescription: FitPlan shows your heart rate and active calories while you train.
         NSHealthUpdateUsageDescription: FitPlan saves each gym session to Apple Health as a strength training workout.
@@ -49,4 +48,15 @@ targets:
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: NO
     scheme:
-      testTargets: []
+      testTargets: [FitPlanWatchUITests]
+  FitPlanWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [FitPlanWatchUITests]
+    dependencies:
+      - target: FitPlanWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).fitplan.watch.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"

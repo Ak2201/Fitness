@@ -354,7 +354,8 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await page.reload();
   await page.getByRole("button", { name: "Sign out Watch Shortcuts" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out Watch Shortcuts" })).toHaveCount(0);
+  // Wait for the sign-out itself (the bin icon hides while it's still running).
+  await expect(page.getByText("No watches paired or Shortcut keys yet.")).toBeVisible();
   expect((await page.request.get("/api/shortcuts/watch/next", { headers: asShortcut })).status()).toBe(401);
 
   // 13. Body: save a measurement, upload a photo (resized in the browser, private storage), weekly check-in

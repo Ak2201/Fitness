@@ -80,7 +80,18 @@ export type QuickAddInput = z.infer<ReturnType<typeof makeQuickAddSchema>>;
 export const updateQuantitySchema = z.object({
   id: z.uuid(),
   quantity: z.number().positive("Enter an amount").max(5000),
+  /** Optional: move the entry to another meal at the same time. */
+  meal: mealSchema.optional(),
 });
+
+/** Water: one tap adds a glass (or a typed amount); undo removes the latest one for that day. */
+export function makeWaterSchema(today: string) {
+  return z.object({ date: logDateSchema(today), ml: z.number().int().min(50, "At least 50 ml").max(2000, "At most 2 L at once") });
+}
+export function makeWaterUndoSchema(today: string) {
+  return z.object({ date: logDateSchema(today) });
+}
+export const waterGoalSchema = z.object({ ml: z.number().int().min(500, "At least 0.5 L").max(6000, "At most 6 L") });
 
 export const deleteEntrySchema = z.object({ id: z.uuid() });
 

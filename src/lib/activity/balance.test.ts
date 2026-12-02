@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageBalance, dayBalance, lastNDays, plannedBalance } from "./balance";
+import { activityBurned, averageBalance, dayBalance, lastNDays, plannedBalance } from "./balance";
 
 const plan = { bmr: 1780, tdee: 2759, calorieTarget: 2209, weightKg: 80 };
 const base = { date: "2026-11-30", intakeKcal: 2100, appleActiveKcal: null, manualKcal: 0, importedWorkoutKcal: 0, strengthMinutes: 0 };
@@ -33,5 +33,17 @@ describe("helpers", () => {
     const days = [dayBalance(base, plan), dayBalance({ ...base, intakeKcal: null }, plan), dayBalance({ ...base, intakeKcal: 2759 }, plan)];
     expect(averageBalance(days)).toBe(-329); // (−659 + 0) / 2 = −329.5, rounded
     expect(averageBalance([dayBalance({ ...base, intakeKcal: null }, plan)])).toBeNull();
+  });
+});
+
+describe("activityBurned", () => {
+  const day = { date: "2026-12-02", intakeKcal: 1800, appleActiveKcal: null, manualKcal: 0, importedWorkoutKcal: 0, strengthMinutes: 0 };
+  it("uses Apple active energy (plus manual entries) and never adds Watch workouts again", () => {
+    expect(activityBurned({ ...day, appleActiveKcal: 540, manualKcal: 60, importedWorkoutKcal: 300 }, 80)).toBe(600);
+  });
+  it("without Apple data: logged and imported activities plus gym time", () => {
+    expect(activityBurned({ ...day, manualKcal: 200, importedWorkoutKcal: 100 }, 80)).toBe(300);
+    expect(activityBurned({ ...day, strengthMinutes: 60 }, 80)).toBeGreaterThan(0);
+    expect(activityBurned({ ...day, strengthMinutes: 60 }, null)).toBe(0);
   });
 });

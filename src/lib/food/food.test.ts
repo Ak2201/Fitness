@@ -150,3 +150,12 @@ describe("createRateLimiter", () => {
     expect(check("u1", 60_001).ok).toBe(true);
   });
 });
+
+describe("frequentFoods", () => {
+  const row = (name: string): LogRowForRecent => ({ source: "builtin", source_id: name, name, brand: null, unit: "1 roti", grams_per_unit: 40, unit_kcal: 119, unit_protein: 3.9, unit_carbs: 20, unit_fat: 3, quantity: 2 });
+  it("orders by how often a food was logged, keeps once-only foods out", async () => {
+    const { frequentFoods } = await import("./recent");
+    const rows = [row("idli"), row("roti"), row("roti"), row("dal"), row("idli"), row("roti"), row("poha")];
+    expect(frequentFoods(rows).map((f) => f.item.name)).toEqual(["roti", "idli"]);
+  });
+});

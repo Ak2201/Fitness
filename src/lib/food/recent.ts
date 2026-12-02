@@ -23,7 +23,7 @@ export interface RecentFood {
   lastQuantity: number;
 }
 
-const FOOD_SOURCES: readonly FoodSource[] = ["usda", "off", "custom"];
+const FOOD_SOURCES: readonly FoodSource[] = ["usda", "off", "custom", "builtin"];
 
 /**
  * Distinct foods from the user's log, most recent first (rows must be newest-first).
@@ -75,4 +75,24 @@ export function recentFoods(rows: readonly LogRowForRecent[], limit = 20): Recen
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/**
+ * The foods logged most often (by number of entries), ties broken by most recent. Same rows and
+ * rebuilt items as recentFoods, so it also works offline from the stored snapshots.
+ */
+export function frequentFoods(rows: readonly LogRowForRecent[], limit = 20, minCount = 2): RecentFood[] {
+  const counts = new Map<string, number>();
+  for (const r of rows) {
+    if (!(FOOD_SOURCES as readonly string[]).includes(r.source)) continue;
+    const key = `${r.source}:${r.source_id ?? r.name.trim().toLowerCase()}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const latest = recentFoods(rows, Number.MAX_SAFE_INTEGER);
+  return latest
+    .map((f, order) => ({ f, n: counts.get(f.key) ?? 0, order }))
+    .filter((x) => x.n >= minCount)
+    .sort((a, b) => b.n - a.n || a.order - b.order)
+    .slice(0, limit)
+    .map((x) => x.f);
 }

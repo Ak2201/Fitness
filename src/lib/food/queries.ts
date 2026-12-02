@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/types/database";
 import { mealItemsSchema, summarise, type MealItem } from "./meals";
 import { recipeItemsSchema, recipeNutrition } from "./recipes";
-import { recentFoods, type RecentFood } from "./recent";
+import { frequentFoods, recentFoods, type RecentFood } from "./recent";
 
 type Client = SupabaseClient<Database>;
 
@@ -14,13 +14,18 @@ export async function getLogsForDate(supabase: Client, date: string): Promise<Ta
 }
 
 export async function getRecentFoods(supabase: Client): Promise<RecentFood[]> {
+  return (await getRecentAndFrequent(supabase)).recent;
+}
+
+/** Recent foods (last 20 distinct) and frequent ones (most entries in the last 500 logs). */
+export async function getRecentAndFrequent(supabase: Client): Promise<{ recent: RecentFood[]; frequent: RecentFood[] }> {
   const { data, error } = await supabase
     .from("food_logs")
     .select("source, source_id, name, brand, unit, grams_per_unit, unit_kcal, unit_protein, unit_carbs, unit_fat, quantity")
     .order("created_at", { ascending: false })
-    .limit(200);
+    .limit(500);
   if (error) throw new Error(`getRecentFoods failed (${error.code})`);
-  return recentFoods(data ?? []);
+  return { recent: recentFoods(data ?? []), frequent: frequentFoods(data ?? []) };
 }
 
 export async function getCustomFoods(supabase: Client): Promise<Tables<"custom_foods">[]> {

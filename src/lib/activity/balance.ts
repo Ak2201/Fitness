@@ -77,3 +77,14 @@ export function averageBalance(days: readonly DayBalance[]): number | null {
   if (logged.length === 0) return null;
   return Math.round(logged.reduce((t, d) => t + d.balance!, 0) / logged.length);
 }
+
+/**
+ * Calories burned by activity for the Food screen's "burned": Apple active energy (which already
+ * includes Watch workouts) plus manual entries; without Apple data, logged and imported activities
+ * plus gym sessions. Everyday movement isn't counted here (it's already in the calorie target).
+ */
+export function activityBurned(d: DayInputs, weightKg: number | null): number {
+  if (d.appleActiveKcal !== null) return Math.round(d.appleActiveKcal + d.manualKcal);
+  const gym = weightKg ? estimateActivityKcal(STRENGTH_SESSION_MET, weightKg, d.strengthMinutes) : 0;
+  return Math.round(d.manualKcal + d.importedWorkoutKcal + gym);
+}

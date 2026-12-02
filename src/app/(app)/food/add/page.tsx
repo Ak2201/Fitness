@@ -6,7 +6,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
 import { dayLabel, resolveDayParam } from "@/lib/food/dates";
 import { MEALS, type Meal } from "@/lib/food/nutrition";
-import { getCustomFoods, getRecentFoods, getRecipes, getSavedMeals } from "@/lib/food/queries";
+import { getCustomFoods, getRecentAndFrequent, getRecipes, getSavedMeals } from "@/lib/food/queries";
 import { getUserToday } from "@/lib/time/server";
 import { AddFood } from "./AddFood";
 
@@ -25,7 +25,7 @@ async function AddFoodContent({ searchParams }: { searchParams: PageProps<"/food
   const [params, today] = await Promise.all([searchParams, getUserToday()]);
   const date = resolveDayParam(params.date, today);
   const meal: Meal = (MEALS as readonly string[]).includes(params.meal as string) ? (params.meal as Meal) : "evening_snack";
-  const [recent, customFoods, savedMeals, recipes] = await Promise.all([getRecentFoods(supabase), getCustomFoods(supabase), getSavedMeals(supabase), getRecipes(supabase)]);
+  const [{ recent, frequent }, customFoods, savedMeals, recipes] = await Promise.all([getRecentAndFrequent(supabase), getCustomFoods(supabase), getSavedMeals(supabase), getRecipes(supabase)]);
 
   return (
     <div className="grid gap-4">
@@ -37,6 +37,7 @@ async function AddFoodContent({ searchParams }: { searchParams: PageProps<"/food
         date={date}
         initialMeal={meal}
         recent={recent}
+        frequent={frequent}
         savedMeals={savedMeals}
         recipes={recipes}
         customFoods={customFoods.map((f) => ({

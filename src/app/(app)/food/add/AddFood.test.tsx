@@ -55,11 +55,11 @@ describe("AmountPicker", () => {
     const onLogged = vi.fn();
     render(<AmountPicker item={dal} date="2026-12-01" meal="lunch" onBack={vi.fn()} onLogged={onLogged} />);
 
-    expect((screen.getByLabelText("Unit") as HTMLSelectElement).value).toBe("s0");
+    expect(screen.getByRole("radio", { name: "1 cup (240 g)" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("348")).toBeTruthy(); // 1 cup = 240 g × 1.45
 
-    await user.clear(screen.getByLabelText("Amount"));
-    await user.type(screen.getByLabelText("Amount"), "1.5");
+    await user.clear(screen.getByLabelText("How many"));
+    await user.type(screen.getByLabelText("How many"), "1.5");
     expect(screen.getByText("522")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Add to Lunch" }));
@@ -76,8 +76,8 @@ describe("AmountPicker", () => {
 
   it("switching to grams resets the amount to 100", () => {
     render(<AmountPicker item={dal} date="2026-12-01" meal="lunch" onBack={vi.fn()} onLogged={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "g" } });
-    expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("100");
+    fireEvent.click(screen.getByRole("radio", { name: "grams" }));
+    expect((screen.getByLabelText("Grams") as HTMLInputElement).value).toBe("100");
     expect(screen.getByText("145")).toBeTruthy();
   });
 
@@ -90,8 +90,8 @@ describe("AmountPicker", () => {
 
   it("starts from the last amount for recent foods", () => {
     render(<AmountPicker item={dal} initial={{ unitLabel: "g", quantity: 180 }} date="2026-12-01" meal="dinner" onBack={vi.fn()} onLogged={vi.fn()} />);
-    expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("180");
-    expect((screen.getByLabelText("Unit") as HTMLSelectElement).value).toBe("g");
+    expect((screen.getByLabelText("Grams") as HTMLInputElement).value).toBe("180");
+    expect(screen.getByRole("radio", { name: "grams" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("shows a server error and stays open", async () => {

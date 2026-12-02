@@ -7,7 +7,7 @@ import type { FoodItem, SearchResult } from "@/lib/food/types";
 import { SOURCE_LABELS } from "@/lib/food/urls";
 import { FoodList } from "./FoodList";
 
-export function SearchTab({ onSelect }: { onSelect: (item: FoodItem) => void }) {
+export function SearchTab({ onSelect, onActive, autoFocus = true }: { onSelect: (item: FoodItem) => void; onActive?: (searching: boolean) => void; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
@@ -60,21 +60,22 @@ export function SearchTab({ onSelect }: { onSelect: (item: FoodItem) => void }) 
   return (
     <div className="grid gap-3">
       <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input
           type="search"
-          autoFocus
-          placeholder="Search foods, e.g. dal, banana, oats"
+          autoFocus={autoFocus}
+          placeholder="Search foods: roti, dal, idli, banana…"
           aria-label="Search foods"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
+            onActive?.(e.target.value.trim().length >= 2);
             if (e.target.value.trim().length < 2) {
               setResult(null);
               setStatus("idle");
             }
           }}
-          className="h-11 pl-9 text-base"
+          className="h-12 rounded-2xl bg-muted/60 pl-10 text-base"
         />
       </div>
 

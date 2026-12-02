@@ -19,7 +19,10 @@ import {
   savedMealIdSchema,
   makeLogFoodSchema,
   makeQuickAddSchema,
+  makeWaterSchema,
+  makeWaterUndoSchema,
   updateQuantitySchema,
+  waterGoalSchema,
 } from "@/lib/validation/food";
 import type { Database } from "@/types/database";
 
@@ -157,9 +160,42 @@ export async function updateEntryQuantity(input: unknown): Promise<ActionResult>
   }
   const { error } = await supabase
     .from("food_logs")
-    .update({ quantity: parsed.data.quantity, ...totalsColumns(perUnit, parsed.data.quantity) })
+    .update({ quantity: parsed.data.quantity, ...totalsColumns(perUnit, parsed.data.quantity), ...(parsed.data.meal ? { meal: parsed.data.meal } : {}) })
     .eq("id", parsed.data.id);
   return error ? failed("updateEntryQuantity", error.code) : { ok: true };
+}
+
+export async function addWater(input: unknown): Promise<ActionResult> {
+  const { supabase, userId } = await requireUser();
+  const parsed = makeWaterSchema(await getUserToday()).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { error } = await supabase.from("water_logs").insert({ user_id: userId, logged_on: parsed.data.date, ml: parsed.data.ml });
+  return error ? failed("addWater", error.code) : { ok: true };
+}
+
+/** Removes the most recent water entry for the day (the "untick a glass" tap). */
+export async function undoWater(input: unknown): Promise<ActionResult> {
+  const { supabase } = await requireUser();
+  const parsed = makeWaterUndoSchema(await getUserToday()).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { data: last } = await supabase
+    .from("water_logs")
+    .select("id")
+    .eq("logged_on", parsed.data.date)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!last) return { ok: true };
+  const { error } = await supabase.from("water_logs").delete().eq("id", last.id);
+  return error ? failed("undoWater", error.code) : { ok: true };
+}
+
+export async function setWaterGoal(input: unknown): Promise<ActionResult> {
+  const { supabase, userId } = await requireUser();
+  const parsed = waterGoalSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { error } = await supabase.from("profiles").update({ water_goal_ml: parsed.data.ml }).eq("id", userId);
+  return error ? failed("setWaterGoal", error.code) : { ok: true };
 }
 
 export async function deleteEntry(input: unknown): Promise<ActionResult> {

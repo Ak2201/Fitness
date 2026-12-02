@@ -76,13 +76,15 @@ describe("GET /api/foods/search", () => {
     expect(providers.cachedSearchUsda).not.toHaveBeenCalledWith("a");
   });
 
-  it("returns my foods first, labels sources, and reports a failed source", async () => {
+  it("returns built-in foods, then my foods, labels sources, and reports a failed source", async () => {
     customRows.push({ id: "c1", name: "Dal tadka (home)", serving_label: "1 bowl", grams_per_serving: null, kcal: 220, protein_g: 10, carbs_g: 25, fat_g: 8 });
     const res = await search.GET(req("/api/foods/search?q=%20dal%20"));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("no-store");
     const body = await res.json();
-    expect(body.items.map((i: FoodItem) => [i.source, i.name])).toEqual([
+    const items = body.items.map((i: FoodItem) => [i.source, i.name]);
+    expect(items[0]).toEqual(["builtin", "Dal tadka"]);
+    expect(items.filter(([s]: [string]) => s !== "builtin")).toEqual([
       ["custom", "Dal tadka (home)"],
       ["usda", "Dal"],
     ]);

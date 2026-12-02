@@ -197,7 +197,7 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
     return d.toLocaleDateString("en-CA");
   });
   await page.goto(`/food/add?meal=breakfast&date=${yesterday}`);
-  await page.getByRole("tab", { name: "Quick add" }).click();
+  await page.getByRole("button", { name: "Quick add" }).click();
   await page.getByLabel(/^Name/).fill("Toast");
   await page.getByLabel("Calories").fill("250");
   await page.getByRole("button", { name: "Add to Breakfast" }).click();
@@ -217,9 +217,29 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await page.getByRole("tab", { name: "Meals" }).click();
   await page.getByRole("button", { name: "Log My breakfast" }).click();
   await expect(page.locator("section[aria-labelledby='meal-lunch']:visible").getByText("Toast")).toBeVisible();
+
+  // Built-in Indian foods come first in search: two rotis to lunch; then a glass of water.
+  await page.goto("/food/add?meal=lunch");
+  await page.getByLabel("Search foods").fill("chapati");
+  await page.getByRole("button", { name: /Roti \(chapati\)/ }).first().click();
+  await expect(page.getByRole("radio", { name: "1 roti (40 g)" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "2", exact: true }).click();
+  await page.getByRole("button", { name: "Add to Lunch" }).click();
+  const lunch = page.locator("section[aria-labelledby='meal-lunch']:visible");
+  await expect(lunch.getByText("Roti (chapati)")).toBeVisible();
+  await lunch.getByText("Roti (chapati)").click();
+  await expect(page.getByRole("dialog").getByText("Fibre")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Add a glass/ }).click();
+  await expect(page.getByText("250 ml of 2.5 L")).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/food.png`, fullPage: true });
   const { count: foodRows } = await admin!.from("food_logs").select("id", { count: "exact", head: true }).eq("user_id", userId);
-  expect(foodRows).toBe(3);
+  expect(foodRows).toBe(4);
+  const { data: rotiRow } = await admin!.from("food_logs").select("source, meal, quantity, calories, unit_fiber_g").eq("user_id", userId!).eq("source", "builtin").single();
+  expect(rotiRow).toMatchObject({ source: "builtin", meal: "lunch", quantity: 2 });
+  expect(Number(rotiRow!.calories)).toBeCloseTo(237.6, 0);
+  const { count: glasses } = await admin!.from("water_logs").select("id", { count: "exact", head: true }).eq("user_id", userId!);
+  expect(glasses).toBe(1);
 
   // 11. Reminder times save (notifications themselves need a real phone and the deployed site)
   await page.goto("/more/reminders");
@@ -298,7 +318,7 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await page.getByRole("button", { name: "Add ingredient" }).click();
   await page.getByRole("tab", { name: "My foods" }).click();
   await page.getByRole("button", { name: /Chicken curry portion/ }).first().click();
-  await page.getByLabel("Amount").fill("2");
+  await page.getByLabel("How many").fill("2");
   await page.getByRole("button", { name: "Add to recipe" }).click();
   await expect(page.getByText("Per serving (of 2)")).toBeVisible();
   await page.getByRole("button", { name: "Save recipe" }).click();

@@ -32,15 +32,16 @@ function score(name: string, q: string, words: string[]): number {
   return 40;
 }
 
-/** Best matches first (name beats alias by a little), at most `limit`. */
+/** Best matches first (name beats alias by a little; ties in list order), at most `limit`. */
 export function searchBuiltin(query: string, foods: readonly BuiltinFood[], limit = 15): BuiltinFood[] {
   const q = norm(query);
   if (q.length < 2) return [];
   const words = q.split(" ");
+  // Ties keep the list's order, which puts everyday dishes first (plain dal before dal makhani).
   return foods
-    .map((f) => ({ f, s: Math.max(score(f.name, q, words) + 1, ...f.aliases.map((a) => score(a, q, words))) }))
+    .map((f, i) => ({ f, i, s: Math.max(score(f.name, q, words) + 1, ...f.aliases.map((a) => score(a, q, words))) }))
     .filter((x) => x.s > 1)
-    .sort((a, b) => b.s - a.s || a.f.name.localeCompare(b.f.name))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
     .slice(0, limit)
     .map((x) => x.f);
 }

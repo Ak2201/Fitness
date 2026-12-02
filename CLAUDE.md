@@ -137,6 +137,12 @@ Single user first, but always multi-user safe (auth + RLS).
 - Recipes (`src/lib/food/recipes.ts`): ingredients stored with per-unit snapshots; per-serving nutrition always
   computed in code; logging writes source 'recipe'. Meal plans (`src/lib/food/planner.ts`): deterministic beam
   search over past meals, saved meals and recipes for the open meals; `logMealPlan` re-reads every pick from the DB.
+- Food screens (Phase 11, HealthifyMe-style in our own design): five meals (`MEALS`: breakfast, morning_snack, lunch,
+  evening_snack, dinner; old/Shortcuts "snack" = evening snack via a DB trigger) with budgets from `mealBudgets()`
+  (25/10/30/10/25, never stored). Built-in Indian foods live in `src/data/indian-foods.json` (approximate IFCT/USDA
+  per 100 g, household servings, aliases); `searchBuiltin` puts them first, and logging/recipes recompute their
+  numbers on the server from the list (source `builtin`, id = slug). Optional fibre/sugar/sodium snapshots per unit.
+  Water: `water_logs` (one row per glass) + `profiles.water_goal_ml`; "burned" on Food = `activityBurned()`.
 - Your data (More → Your data): /api/export builds a ZIP of CSVs page by page (Supabase returns ≤1,000 rows a
   request; keep it under Vercel's ~4.5 MB response cap: no photos server-side; the browser zips photos itself).
   Add new user tables to `EXPORT_TABLES` unless they hold secrets. Delete account = Storage files first, then

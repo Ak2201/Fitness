@@ -7,6 +7,7 @@ const STYLES: Record<string, string> = {
   custom: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
   quick_add: "bg-muted text-muted-foreground",
   recipe: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  builtin: "bg-brand/10 text-brand-text",
 };
 
 /** Every food shows where its numbers came from. */

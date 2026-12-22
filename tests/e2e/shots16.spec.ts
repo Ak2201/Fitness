@@ -65,7 +65,7 @@ async function step(page: Page, name: string, fn: () => Promise<void>) {
   }
 }
 
-const DEMOS = process.env.SKIP_GIFS ? [] : ["barbell-back-squat", "barbell-bench-press", "romanian-deadlift", "dumbbell-walking-lunge", "dumbbell-curl", "push-up"];
+const DEMOS = process.env.SKIP_GIFS ? [] : (process.env.DEMO_LIST ?? "barbell-back-squat,barbell-bench-press,romanian-deadlift,dumbbell-walking-lunge,dumbbell-curl,push-up").split(",");
 
 test("phase 16 screens", async ({ page }) => {
   const email = `e2e-${randomUUID()}@example.test`;

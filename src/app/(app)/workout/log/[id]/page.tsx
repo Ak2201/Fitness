@@ -4,9 +4,12 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import type { PickerExercise } from "@/components/workout/ExercisePicker";
 import { WorkoutLogger } from "@/components/workout/WorkoutLogger";
+import { PlateauHintsProvider } from "@/components/workout/PlateauHint";
 import { UserPlateSettings } from "@/components/workout/UserPlateSettings";
 import { requireUser } from "@/lib/auth/session";
 import { markAvoided } from "@/lib/training/avoid";
+import { getPlateauHints } from "@/lib/training/plateauQueries.server";
+import { getUserToday } from "@/lib/time/server";
 import { EXERCISES } from "@/lib/training/library";
 import { getUnits } from "@/lib/units/queries";
 import { getCustomExercises, getExerciseHistory, getExerciseInfo, getExercisePrefs, getRecentExerciseSlugs, getWorkoutWithSets } from "@/lib/workouts/queries";
@@ -52,6 +55,14 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
     getExercisePrefs(supabase, slugs),
   ]);
   const exercises = buildLoggerExercises({ rows: rows ?? [], saved: sets, history, bests, info, prefs });
+  // Phase 16: plateau hints, worked out from the user's own finished workouts.
+  const plateauHints = await getPlateauHints(supabase, {
+    slugs,
+    workoutId: id,
+    today: await getUserToday(),
+    avoid: settings.avoidExercises,
+    trackingType: (slug) => info(slug)?.trackingType ?? "weight_reps",
+  });
 
   // Phase 16: exercises on the avoid list get an "Avoided" badge in the picker.
   const library: PickerExercise[] = markAvoided(
@@ -63,16 +74,18 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
   );
 
   return (
-    <WorkoutLogger
-      workoutId={id}
-      name={workout.name}
-      startedAt={Date.parse(workout.started_at)}
-      isDeload={workout.is_deload}
-      exercises={exercises}
-      library={library}
-      units={units}
-      recent={recent}
-      settings={settings}
-    />
+    <PlateauHintsProvider hints={plateauHints}>
+      <WorkoutLogger
+        workoutId={id}
+        name={workout.name}
+        startedAt={Date.parse(workout.started_at)}
+        isDeload={workout.is_deload}
+        exercises={exercises}
+        library={library}
+        units={units}
+        recent={recent}
+        settings={settings}
+      />
+    </PlateauHintsProvider>
   );
 }

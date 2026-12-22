@@ -8,6 +8,8 @@ describe("workout settings", () => {
     expect(DEFAULT_WORKOUT_SETTINGS.plates.kg[0]).toBe(25);
     expect(DEFAULT_WORKOUT_SETTINGS.bars.lb[0]).toBe(45);
     expect(DEFAULT_WORKOUT_SETTINGS.warmupSteps).toHaveLength(4);
+    expect(DEFAULT_WORKOUT_SETTINGS).toMatchObject({ restAlertPush: false, keypad: "system", avoidExercises: [] });
+    expect(parseWorkoutSettings({ avoidExercises: ["Bad Slug!"] }).avoidExercises).toEqual([]);
   });
 
   it("keeps good values and replaces only the bad ones", () => {

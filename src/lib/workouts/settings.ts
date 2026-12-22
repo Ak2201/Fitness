@@ -27,6 +27,12 @@ export const workoutSettingsSchema = z.object({
   previousFrom: z.enum(["any", "routine"]).catch("any").default("any"),
   /** Jump to the next exercise after logging a set in a superset. */
   supersetAutoScroll: z.boolean().catch(true).default(true),
+  /** Push notification when rest ends while the phone is locked or the app is in the background (Phase 16). */
+  restAlertPush: z.boolean().catch(false).default(false),
+  /** Number entry in the logger: the phone's keyboard or the app's own keypad with plate steps (Phase 16). */
+  keypad: z.enum(["system", "app"]).catch("system").default("system"),
+  /** Exercises to avoid (slugs): left out of suggestions and swaps, marked in pickers (Phase 16). */
+  avoidExercises: z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).max(50).catch([]).default([]),
   plates: z
     .object({
       kg: plateList.catch([...PLATE_SETS.kg.plates]).default([...PLATE_SETS.kg.plates]),
@@ -71,6 +77,9 @@ export const workoutSettingsInputSchema = z.object({
   firstDayOfWeek: z.enum(["mon", "sun"]),
   previousFrom: z.enum(["any", "routine"]),
   supersetAutoScroll: z.boolean(),
+  restAlertPush: z.boolean(),
+  keypad: z.enum(["system", "app"]),
+  avoidExercises: z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).max(50, "Up to 50 exercises"),
   plates: z.object({ kg: plateList, lb: plateList }),
   bars: z.object({ kg: bars, lb: bars }),
   warmupSteps: z

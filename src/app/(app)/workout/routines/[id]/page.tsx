@@ -17,6 +17,7 @@ import { getRoutine, getRoutineLibrary } from "@/lib/workouts/routineQueries";
 import { normalizeSupersets, routineCounts } from "@/lib/workouts/routines";
 import { cn } from "@/lib/utils";
 import { startRoutine } from "../actions";
+import { RoutineShareSection } from "../_share/RoutineShareSection";
 
 export const metadata: Metadata = { title: "Routine" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -120,6 +121,7 @@ async function RoutineContent({ params }: { params: Promise<{ id: string }> }) {
           );
         })}
       </ol>
+      <RoutineShareSection routineId={routine.id} />
       <p className="text-[13px] leading-[18px] text-muted-foreground">
         &ldquo;Auto&rdquo; sets get their target when you start: last time&apos;s numbers plus a little more. {DISCLAIMER}
       </p>

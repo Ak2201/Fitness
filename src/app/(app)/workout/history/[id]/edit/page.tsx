@@ -14,6 +14,7 @@ import { getUnits } from "@/lib/units/queries";
 import { durationMinutesOf, localParts, MAX_DURATION_SECONDS } from "@/lib/workouts/editTimes";
 import { getCustomExercises, getExerciseHistory, getExerciseInfo, getWorkoutWithSets } from "@/lib/workouts/queries";
 import { buildLoggerExercises } from "@/lib/workouts/viewModel";
+import { getRecentPlaces } from "@/lib/workouts/placeQueries";
 
 export const metadata: Metadata = { title: "Edit workout" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,12 +39,13 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
   const { workout, sets } = data;
   if (!workout.finished_at) redirect(`/workout/log/${id}`);
 
-  const [{ data: rows }, custom, units, today, timeZone] = await Promise.all([
+  const [{ data: rows }, custom, units, today, timeZone, recentPlaces] = await Promise.all([
     supabase.from("workout_exercises").select("*").eq("workout_log_id", id).order("position").order("id"),
     getCustomExercises(supabase),
     getUnits(supabase, userId),
     getUserToday(),
     getUserTimeZone(),
+    getRecentPlaces(supabase), // Phase 16: "Where" chips
   ]);
   const slugs = [...new Set([...(rows ?? []).map((r) => r.exercise_slug), ...sets.map((s) => s.exercise_slug)])];
   // "Previous" and records compare with workouts before this one, as they did on the day.
@@ -74,6 +76,8 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
         startTime: start.time,
         durationMinutes: durationMinutesOf(seconds),
         today,
+        place: workout.place ?? "",
+        recentPlaces,
       }}
       exercises={exercises}
       library={library}

@@ -192,6 +192,7 @@ export async function finishWorkoutFor(supabase: Client, input: z.infer<typeof f
       finished_at: now.toISOString(),
       notes: input.notes || null,
       ...(input.name ? { name: input.name } : {}),
+      ...(input.place !== undefined ? { place: input.place } : {}), // Phase 16: where you trained
       duration_seconds: duration >= 0 && duration <= 86400 ? duration : null,
     })
     .eq("id", input.workoutId)

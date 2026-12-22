@@ -7,7 +7,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { HistoryList } from "@/components/workout/HistoryList";
+import { HistoryPlaceFilter } from "@/components/workout/HistoryPlaceFilter";
 import { cardSurface } from "@/components/workout/StatCell";
 import { calendarDayClass, CalendarViewToggle, CalendarWeekdays } from "@/components/workout/WorkoutCalendar";
 import { HistoryYearCard } from "@/components/workout/stats/HistoryYearCard";
@@ -129,7 +129,7 @@ async function HistoryIndex({ searchParams }: { searchParams: Promise<Record<str
         </p>
       </section>
 
-      {items.length > 0 ? <HistoryList items={items} units={units} /> : <EmptyState icon={Dumbbell}>No finished workouts in {monthName(month)}.</EmptyState>}
+      {items.length > 0 ? <HistoryPlaceFilter items={items} units={units} /> : <EmptyState icon={Dumbbell}>No finished workouts in {monthName(month)}.</EmptyState>}
       </>
       )}
     </>

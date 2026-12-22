@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, MapPin } from "lucide-react";
 import { ListGroup } from "@/components/ui/list";
 import { formatVolume, type Units } from "@/lib/units";
 import type { HistoryItem } from "@/lib/workouts/queries";
@@ -7,7 +7,7 @@ import { formatElapsed } from "@/lib/workouts/viewModel";
 
 const fmtDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-/** Finished workouts as list rows: name, date, time, volume, sets and the exercises done. */
+/** Finished workouts as list rows: name, date, time, volume, sets, place and the exercises done. */
 export function HistoryList({ items, units }: { items: readonly HistoryItem[]; units: Units }) {
   return (
     <ListGroup>
@@ -34,6 +34,13 @@ export function HistoryList({ items, units }: { items: readonly HistoryItem[]; u
                   {w.setsDone} {w.setsDone === 1 ? "set" : "sets"}
                 </span>
               </span>
+              {w.place && (
+                <span className="flex min-w-0 items-center gap-1 text-[13px] leading-[18px] text-muted-foreground">
+                  <MapPin className="size-3.5 shrink-0" aria-hidden />
+                  <span className="sr-only">Where: </span>
+                  <span className="truncate">{w.place}</span>
+                </span>
+              )}
               {w.exercises.length > 0 && (
                 <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">
                   {w.exercises.slice(0, 4).join(", ")}

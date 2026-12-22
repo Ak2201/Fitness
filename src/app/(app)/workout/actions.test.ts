@@ -318,6 +318,14 @@ describe("finishWorkout", () => {
     expect(Date.parse(update.finished_at)).not.toBeNaN();
     expect(update.duration_seconds).toBeGreaterThanOrEqual(3599);
     expect(update.duration_seconds).toBeLessThan(3700);
+    expect(update).not.toHaveProperty("place");
+  });
+
+  it("saves where you trained, trimmed (Phase 16)", async () => {
+    const started = new Date(Date.now() - 600_000).toISOString();
+    respond = (op) => (op.table === "workout_sets" ? { count: 2 } : op.table === "workout_logs" && call(op, "select") ? { data: { started_at: started } } : {});
+    await redirectOf(workout.finishWorkout({ workoutId: WORKOUT, place: "  Home gym " }));
+    expect((call(find("workout_logs", "update"), "update")?.[0] as { place: string }).place).toBe("Home gym");
   });
 
   it("clears a pending rest-over push (Phase 16)", async () => {

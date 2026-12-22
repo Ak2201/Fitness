@@ -25,4 +25,11 @@ describe("editWorkoutSchema", () => {
       expect(editWorkoutSchema.safeParse({ ...ok, ...bad }).success, JSON.stringify(bad)).toBe(false);
     }
   });
+
+  it("takes an optional place: trimmed, empty clears it, over 60 characters is refused", () => {
+    expect(editWorkoutSchema.parse({ ...ok, place: "  Home  gym " }).place).toBe("Home gym");
+    expect(editWorkoutSchema.parse({ ...ok, place: "" }).place).toBeNull();
+    expect(editWorkoutSchema.parse(ok).place).toBeUndefined();
+    expect(editWorkoutSchema.safeParse({ ...ok, place: "x".repeat(61) }).success).toBe(false);
+  });
 });

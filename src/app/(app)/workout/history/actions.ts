@@ -35,7 +35,7 @@ function refreshDerivedPages() {
 }
 
 /**
- * Saves the title, notes, date, start time and duration of a finished workout. Times are worked out
+ * Saves the title, place, notes, date, start time and duration of a finished workout. Times are worked out
  * here from the user's time zone and today (never trusted from the client). The workout stays finished:
  * finished_at is only ever moved to start + duration, and only rows that are already finished match.
  */
@@ -69,7 +69,7 @@ export async function updateWorkoutDetails(input: unknown): Promise<ActionResult
 
   const { data, error } = await supabase
     .from("workout_logs")
-    .update({ name: v.name, notes: v.notes || null, ...(times.unchanged ? {} : times.values) })
+    .update({ name: v.name, notes: v.notes || null, ...(v.place !== undefined ? { place: v.place } : {}), ...(times.unchanged ? {} : times.values) })
     .eq("id", v.workoutId)
     .not("finished_at", "is", null)
     .select("id")

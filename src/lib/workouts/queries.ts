@@ -388,13 +388,15 @@ export interface HistoryItem {
   setsDone: number;
   volumeKg: number;
   exercises: string[];
+  /** Where you trained (Phase 16), if tagged. */
+  place?: string | null;
 }
 
 /** Finished workouts performed between two dates (inclusive), newest first, with their totals. */
 export async function getWorkoutsBetween(supabase: Client, from: string, to: string): Promise<HistoryItem[]> {
   const { data: logs } = await supabase
     .from("workout_logs")
-    .select("id, name, performed_on, started_at, finished_at, duration_seconds")
+    .select("id, name, performed_on, started_at, finished_at, duration_seconds, place")
     .not("finished_at", "is", null)
     .gte("performed_on", from)
     .lte("performed_on", to)
@@ -429,6 +431,7 @@ export async function getWorkoutsBetween(supabase: Client, from: string, to: str
       setsDone: stats.setsDone,
       volumeKg: stats.volumeKg,
       exercises: [...new Set(mine.map((s) => info(s.exercise_slug)?.name ?? s.exercise_slug))],
+      place: l.place ?? null,
     };
   });
 }

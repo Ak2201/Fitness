@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowDownRight, ArrowUpRight, Pencil, Repeat, Trophy } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, MapPin, Pencil, Repeat, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { WorkoutReview } from "@/components/ai/WorkoutReview";
@@ -118,6 +118,13 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
             </Link>
           }
         />
+        {workout.place && (
+          <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+            <MapPin className="size-4 shrink-0" aria-hidden />
+            <span className="sr-only">Where: </span>
+            <span className="truncate">{workout.place}</span>
+          </p>
+        )}
       </div>
 
       <StatGrid cols={3}>

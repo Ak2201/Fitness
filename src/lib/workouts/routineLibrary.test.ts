@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXERCISES_BY_SLUG } from "@/lib/training/library";
+import { allowedForLevel, EXERCISES_BY_SLUG } from "@/lib/training/library";
 import { saveRoutineSchema, routineSetSchema } from "@/lib/validation/routines";
 import { dayOptions, filterPrograms, getProgram, NO_FILTERS, programCounts, programSets, programToRoutines, PROGRAMS } from "./routineLibrary";
 import { cleanRoutineSets } from "./routines";
@@ -26,6 +26,11 @@ describe("the routine library data", () => {
       if (!allowed) continue;
       for (const r of p.routines) for (const e of r.exercises) expect(allowed.has(EXERCISES_BY_SLUG.get(e.slug)!.equipment), `${p.id}: ${e.slug}`).toBe(true);
     }
+  });
+
+  it("only uses exercises suited to the program's level", () => {
+    const tooHard = PROGRAMS.flatMap((p) => p.routines.flatMap((r) => r.exercises.filter((e) => !allowedForLevel(EXERCISES_BY_SLUG.get(e.slug)!, p.level)).map((e) => `${p.id}: ${e.slug}`)));
+    expect(tooHard).toEqual([]);
   });
 
   it("gives reps to rep exercises and a time to timed ones", () => {

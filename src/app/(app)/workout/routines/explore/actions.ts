@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
 import { saveProgramSchema } from "@/lib/validation/routineShare";
@@ -41,5 +42,6 @@ export async function saveProgramToRoutines(input: unknown): Promise<SaveProgram
       return { ok: false, error: TRY_AGAIN };
     }
   }
+  revalidatePath("/workout");
   return { ok: true, folderId: folder.id };
 }

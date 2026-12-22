@@ -120,8 +120,8 @@ function Routine({
         }))}
       />
       <p className="text-[13px] leading-[18px] text-muted-foreground">
-        &ldquo;Auto&rdquo; sets get their target when you start: last time&apos;s numbers plus a little more. Saving makes your own copy; changes to it never affect the
-        original. {DISCLAIMER}
+        &ldquo;Auto&rdquo; sets get their target when you start: last time&apos;s numbers plus a little more. Weights and notes aren&apos;t shared. Saving makes your own copy;
+        changes to it never affect the original. {DISCLAIMER}
       </p>
     </>
   );

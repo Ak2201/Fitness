@@ -65,7 +65,7 @@ export function ShareLinkControls({ routineId, initiallyShared }: { routineId: s
     <div className="grid gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card">
       {!shared && (
         <>
-          <p className="text-sm text-muted-foreground">Anyone with the link can see this routine and save a copy. Your workouts, stats and other routines stay private.</p>
+          <p className="text-sm text-muted-foreground">Anyone with the link can see this routine&apos;s exercises, sets and reps, and save a copy. Weights and notes aren&apos;t included, and your workouts, stats and other routines stay private.</p>
           <Button type="button" variant="secondary" onClick={makeLink} disabled={pending} className="w-full">
             <Link2 aria-hidden /> Share link
           </Button>
@@ -76,7 +76,7 @@ export function ShareLinkControls({ routineId, initiallyShared }: { routineId: s
         <>
           <div className="grid gap-1.5">
             <Label htmlFor="routine-share-url">Share link</Label>
-            <Input id="routine-share-url" ref={field} readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="font-mono text-sm sm:text-sm" />
+            <Input id="routine-share-url" ref={field} readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="font-mono" />
             <p className="text-[13px] leading-[18px] text-muted-foreground">Copy it now: for your privacy it is only shown once.</p>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">

@@ -8,7 +8,7 @@ import type { TrackingType } from "./tracking";
 /**
  * Share a routine by link. The link carries "fr_" + 32 random bytes (base64url); only its SHA-256 hash is
  * stored (routine_shares), so the link can be shown once and a database leak reveals no working links.
- * Anyone with the link reads the routine through shared_routine(hash). Saving a copy maps the owner's custom
+ * Anyone with the link reads the routine's structure (no weights or notes) through shared_routine(hash). Saving a copy maps the owner's custom
  * exercises to the saver's own (same name) or new custom exercises. Server-only (node:crypto).
  */
 
@@ -54,21 +54,25 @@ const sharedSchema = z.object({
     .max(30),
 });
 
-/** shared_routine() output → a typed routine, or null when the link is unknown/revoked or the data is malformed. */
+/**
+ * shared_routine() output → a typed routine, or null when the link is unknown/revoked or the data is malformed.
+ * A shared routine is its structure only: exercises, set types, reps or rep ranges, times, distances and rest.
+ * Weights and notes are personal, so they are dropped here (neither shown on the public page nor copied).
+ */
 export function parseSharedRoutine(raw: unknown): SharedRoutine | null {
   const p = sharedSchema.safeParse(raw);
   if (!p.success) return null;
   return {
     name: p.data.name,
-    notes: p.data.notes || null,
+    notes: null,
     exercises: p.data.exercises.map((e) => ({
       exerciseSlug: e.exerciseSlug,
       exerciseName: e.exerciseName,
       isCustom: e.isCustom,
       supersetGroup: e.supersetGroup ?? null,
       restSeconds: e.restSeconds ?? 90,
-      notes: e.notes || null,
-      sets: parseRoutineSets(e.sets),
+      notes: null,
+      sets: parseRoutineSets(e.sets).map((s) => ({ ...s, weightKg: null })),
     })),
   };
 }

@@ -54,6 +54,23 @@ describe("parseSharedRoutine", () => {
     expect(parseSharedRoutine({ name: "x", exercises: [{ exerciseSlug: "a" }] })).toBeNull();
   });
 
+  it("shares the structure only: weights and notes are dropped", () => {
+    const r = parseSharedRoutine({
+      name: "Pull",
+      notes: "My secret cues",
+      exercises: [
+        { exerciseSlug: "barbell-row", exerciseName: "Barbell Row", isCustom: false, supersetGroup: 1, restSeconds: 120, notes: "Felt my back", sets: [{ type: "normal", weightKg: 80, reps: 8 }, { type: "drop", repMin: 10, repMax: 12 }] },
+        { exerciseSlug: "farmers-carry", exerciseName: "Farmer's Carry", isCustom: false, supersetGroup: 1, restSeconds: 60, notes: null, sets: [{ type: "normal", weightKg: 30, distanceM: 40 }] },
+      ],
+    });
+    expect(r?.notes).toBeNull();
+    expect(r?.exercises.map((e) => e.notes)).toEqual([null, null]);
+    expect(r?.exercises[0].sets).toEqual([set({ reps: 8 }), set({ type: "drop", repMin: 10, repMax: 12 })]);
+    expect(r?.exercises[1].sets).toEqual([set({ distanceM: 40 })]);
+    expect(r?.exercises[0].supersetGroup).toBe(1);
+    expect(JSON.stringify(r)).not.toMatch(/secret|Felt|80|"weightKg":30/);
+  });
+
   it("reads the routine, dropping malformed sets and defaulting rest", () => {
     const r = parseSharedRoutine({
       name: "Push",

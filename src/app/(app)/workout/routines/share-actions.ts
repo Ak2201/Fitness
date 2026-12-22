@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
 import { routineShareSchema, shareTokenSchema } from "@/lib/validation/routineShare";
@@ -109,5 +110,6 @@ export async function saveSharedRoutine(input: unknown): Promise<CopyActionResul
     logFailure("routineShare", "save", { code: saved.code });
     return { ok: false, error: TRY_AGAIN };
   }
+  revalidatePath("/workout");
   return { ok: true, id: saved.id };
 }

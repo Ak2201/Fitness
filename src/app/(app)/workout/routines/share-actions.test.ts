@@ -30,6 +30,8 @@ const fake = {
 };
 
 vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ supabase: fake, userId: "user-1" }) }));
+const revalidated: string[] = [];
+vi.mock("next/cache", () => ({ revalidatePath: (p: string) => revalidated.push(p) }));
 const logs: unknown[][] = [];
 vi.mock("@/lib/log", () => ({ logFailure: (...a: unknown[]) => logs.push(a) }));
 
@@ -136,7 +138,8 @@ describe("saveSharedRoutine", () => {
 
     const args = call(opsOf("rpc:save_routine", "rpc")[0], "rpc")?.[0] as { p_name: string; p_notes: string; p_folder_id: string | null; p_exercises: { exercise_slug: string; sets: unknown[] }[] };
     expect(args.p_name).toBe("Friend's push");
-    expect(args.p_notes).toBe("Go hard");
+    expect(args.p_notes).toBeNull(); // notes and weights are never shared
+    expect(args.p_exercises[1].sets).toEqual([{ type: "normal", reps: 10 }]);
     expect(args.p_folder_id).toBeNull();
     expect(args.p_exercises.map((e) => e.exercise_slug)).toEqual(["barbell-bench-press", "custom-mine000001", created[0].slug]);
     expect(args.p_exercises[2].sets).toEqual([{ type: "normal", durationSeconds: 30 }]);
@@ -167,6 +170,7 @@ describe("saveProgramToRoutines", () => {
   it("creates a folder named after the program with one routine per day", async () => {
     const r = await explore.saveProgramToRoutines({ programId: "upper-lower-4" });
     expect(r).toEqual({ ok: true, folderId: FOLDER });
+    expect(revalidated).toContain("/workout");
     expect(call(opsOf("routine_folders", "insert")[0], "insert")?.[0]).toMatchObject({ name: "Upper / lower, 4 days" });
     const saves = opsOf("rpc:save_routine", "rpc").map((o) => call(o, "rpc")?.[0] as { p_name: string; p_folder_id: string });
     expect(saves.map((s) => s.p_name)).toEqual(["Upper A (heavier)", "Lower A (heavier)", "Upper B (more reps)", "Lower B (more reps)"]);

@@ -206,7 +206,7 @@
     "daysPerWeek": 3,
     "equipment": "bodyweight",
     "minutes": 35,
-    "description": "No weights needed: a floor, a sturdy table or bar for rows and pull-ups, and a chair. Make it harder over time by adding reps, slowing down, or pausing at the hardest point.",
+    "description": "No weights needed: a floor, a sturdy table or bar for rows and knee raises, and a chair. Make it harder over time by adding reps, slowing down, or pausing at the hardest point.",
     "routines": [
       {
         "name": "Bodyweight A",
@@ -221,12 +221,12 @@
       {
         "name": "Bodyweight B",
         "exercises": [
-          { "slug": "chin-up", "sets": 3, "reps": [3, 8], "rest": 90 },
-          { "slug": "sissy-squat", "sets": 3, "reps": [8, 15], "rest": 60 },
+          { "slug": "inverted-row", "sets": 3, "reps": [6, 12], "rest": 60 },
           { "slug": "push-up", "sets": 3, "reps": [6, 15], "rest": 60 },
-          { "slug": "nordic-curl", "sets": 2, "reps": [3, 6], "rest": 90 },
-          { "slug": "dead-bug", "sets": 2, "reps": [8, 12], "rest": 45 },
-          { "slug": "side-plank", "sets": 2, "seconds": 30, "rest": 45 }
+          { "slug": "glute-bridge", "sets": 3, "reps": [15, 25], "rest": 45 },
+          { "slug": "hanging-knee-raise", "sets": 2, "reps": [6, 12], "rest": 60 },
+          { "slug": "side-plank", "sets": 2, "seconds": 30, "rest": 45 },
+          { "slug": "jump-rope", "sets": 3, "seconds": 60, "rest": 60 }
         ]
       }
     ]
@@ -362,7 +362,7 @@
           { "slug": "plank", "sets": 3, "seconds": 40, "rest": 30 },
           { "slug": "side-plank", "sets": 2, "seconds": 30, "rest": 30 },
           { "slug": "hanging-knee-raise", "sets": 3, "reps": [8, 15], "rest": 45 },
-          { "slug": "ab-wheel-rollout", "sets": 2, "reps": [5, 10], "rest": 60 }
+          { "slug": "glute-bridge", "sets": 2, "reps": [12, 20], "rest": 45 }
         ]
       },
       {

@@ -9,7 +9,8 @@ const side = (f: Omit<Family, "view">): Family => ({ view: "side", ...f });
 
 // Arm holds, relative to the torso.
 const GOBLET = { sh: 30, el: 140 };
-const BACK_BAR = { sh: -45, el: 145 };
+// Bar on the upper back: elbows point down and back, hands at the bar behind the neck (families set elbowBend: "back").
+const BACK_BAR = { sh: -20, el: 150 };
 const FRONT_RACK = { sh: 75, el: 150 };
 
 const SQUAT_BOTTOM = { lean: 40, hip: 128, kn: 122 };
@@ -37,7 +38,7 @@ function squatLike(id: string, arms: { sh: number; el: number }, hold: Family["h
 }
 
 const squat = squatLike("squat", GOBLET, "chest");
-const squatBar = squatLike("squat_bar", BACK_BAR, "back", { machine: [{ kind: "pad", at: "shoulder", r: 3.5 }] });
+const squatBar = squatLike("squat_bar", BACK_BAR, "back", { elbowBend: "back", machine: [{ kind: "pad", at: "shoulder", r: 3.5 }] });
 const squatFront = squatLike("squat_front", FRONT_RACK, "front", {}, { lean: 22, hip: 112, kn: 128 });
 
 const squatBw: Family = side({
@@ -215,6 +216,7 @@ const goodMorning: Family = side({
   duration: 3000,
   keyframes: keys([0, P({ ...BACK_BAR, kn: 8 })], [0.45, P({ ...BACK_BAR, lean: 70, hip: 85, kn: 18 })], [0.55, P({ ...BACK_BAR, lean: 70, hip: 85, kn: 18 })]),
   hold: "back",
+  elbowBend: "back",
   cues: [
     "Rest the bar on your upper back and brace hard.",
     "Push your hips back with soft knees, keeping your back neutral.",
@@ -677,11 +679,12 @@ const abductSeated: Family = {
   view: "front",
   movement: "sits and pushes the knees apart against the pads, then brings them back",
   anchor: "hip",
-  at: { x: 80, y: 84 },
-  thighScale: 0.35,
+  at: { x: 80, y: 80 },
+  // Thighs point at the viewer (foreshortened); knee bend equals hip angle so the shins stay upright as the knees part.
+  thighScale: 0.6,
   duration: 2200,
-  keyframes: keys([0, P({ hipN: 8, hipF: 8, knN: 8, knF: 8, sh: 15, el: 10 })], [0.45, P({ hipN: 40, hipF: 40, knN: 40, knF: 40, sh: 15, el: 10 })], [0.55, P({ hipN: 40, hipF: 40, knN: 40, knF: 40, sh: 15, el: 10 })]),
-  scene: [{ kind: "box", x: 66, y: 86, w: 28, h: 4 }, { kind: "pad", at: "kneeN" }, { kind: "pad", at: "kneeF" }],
+  keyframes: keys([0, P({ hip: 10, kn: 10, sh: 12, el: 10 })], [0.45, P({ hip: 45, kn: 45, sh: 12, el: 10 })], [0.55, P({ hip: 45, kn: 45, sh: 12, el: 10 })]),
+  scene: [{ kind: "box", x: 64, y: 82, w: 32, h: 4 }, { kind: "pad", at: "kneeN", r: 4.5 }, { kind: "pad", at: "kneeF", r: 4.5 }],
   hold: "none",
   cues: [
     "Sit tall with your back against the pad.",

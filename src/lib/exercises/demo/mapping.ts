@@ -6,7 +6,8 @@ import type { DemoSpec, Equipment, FamilyId } from "./types";
 /**
  * Picks the animated demo for an exercise: a motion family plus the gear its equipment adds. Library exercises and
  * custom ones go through the same steps: a slug override, then name rules (most specific first), then the movement
- * pattern, then a plain ready stance as the last resort.
+ * pattern, then the main muscle with the equipment and tracking type (for screens that don't load the pattern), then a
+ * plain ready stance as the last resort.
  */
 
 export interface DemoInput {
@@ -15,6 +16,10 @@ export interface DemoInput {
   pattern?: string | null;
   equipment: string;
   mechanic?: string | null;
+  /** Main muscle (exercises.primary_muscle); used when neither the name nor the pattern decides. */
+  primaryMuscle?: string | null;
+  /** How the exercise is measured (exercises.tracking_type): timed and distance exercises get matching movements. */
+  trackingType?: string | null;
 }
 
 const EQUIPMENT: readonly Equipment[] = ["barbell", "dumbbell", "machine", "cable", "bodyweight", "kettlebell", "smith_machine", "trap_bar", "band"];
@@ -255,6 +260,69 @@ function patternDefault(pattern: string, e: Equipment): FamilyId | null {
   }
 }
 
+/**
+ * A sensible movement from what every exercise row has: tracking type first for timed and distance work, then main
+ * muscle plus equipment. Null when neither says anything (an unknown muscle on a weight-and-reps exercise).
+ */
+export function muscleDefault(muscle: string | null | undefined, e: Equipment, tracking?: string | null): FamilyId | null {
+  const machine = e === "machine" || e === "smith_machine";
+  if (tracking === "distance_duration") return machine ? "bike" : "run";
+  if (tracking === "weight_distance") return machine ? "sled_push" : "carry";
+  if (tracking === "duration") {
+    switch (muscle) {
+      case "quads":
+      case "glutes":
+        return "wall_sit";
+      case "lats":
+      case "back":
+      case "forearms":
+        return "dead_hang";
+      case "cardio":
+        return machine ? "bike" : "jumping_jacks";
+      case "hamstrings":
+        return "hamstring_stretch";
+      default:
+        return "plank";
+    }
+  }
+  switch (muscle) {
+    case "chest":
+      return machine ? "machine_press" : e === "bodyweight" ? "push_up" : e === "cable" || e === "band" ? "fly" : "bench_press";
+    case "back":
+      return e === "cable" || machine ? "seated_row" : e === "bodyweight" ? "inverted_row" : "row";
+    case "lats":
+      return e === "bodyweight" ? "pull_up" : "pulldown";
+    case "shoulders":
+      return machine ? "seated_press" : e === "cable" || e === "band" ? "lateral_raise" : "overhead_press";
+    case "rear_delts":
+      return machine ? "reverse_fly_machine" : e === "cable" || e === "band" ? "face_pull" : "rear_delt_fly";
+    case "traps":
+      return "shrug";
+    case "quads":
+      return e === "machine" ? "leg_press" : squatFor(e);
+    case "hamstrings":
+      return e === "machine" ? "leg_curl_lying" : e === "bodyweight" ? "nordic" : "rdl";
+    case "glutes":
+      return e === "cable" || e === "band" ? "glute_kickback" : "hip_thrust";
+    case "calves":
+      return "calf_raise";
+    case "biceps":
+      return "curl";
+    case "triceps":
+      return e === "cable" || machine || e === "band" ? "pushdown" : e === "bodyweight" ? "dip" : "overhead_extension";
+    case "forearms":
+      return "wrist_curl";
+    case "abs":
+      return e === "cable" ? "cable_crunch" : machine ? "machine_crunch" : "crunch";
+    case "lower_back":
+      return "back_extension";
+    case "cardio":
+      return machine ? "bike" : "run";
+    default:
+      return null;
+  }
+}
+
 /** The demo for any exercise, library or custom. */
 export function demoForExercise(ex: DemoInput): DemoSpec {
   const equipment = asEquipment(ex.equipment);
@@ -272,6 +340,8 @@ function resolve(ex: DemoInput, equipment: Equipment): DemoSpec {
   }
   const byPattern = ex.pattern ? patternDefault(ex.pattern, equipment) : null;
   if (byPattern) return { family: byPattern, equipment, source: "pattern" };
+  const byMuscle = muscleDefault(ex.primaryMuscle, equipment, ex.trackingType);
+  if (byMuscle) return { family: byMuscle, equipment, source: "muscle" };
   return { family: "stance", equipment, source: "fallback" };
 }
 

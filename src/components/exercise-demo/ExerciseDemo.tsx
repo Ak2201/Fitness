@@ -134,7 +134,7 @@ function useOnScreen(ref: React.RefObject<Element | null>): boolean {
 export function ExerciseDemo({
   spec,
   name,
-  imageUrl,
+  imageUrl: imageUrlProp,
   showCues = true,
   className,
 }: {
@@ -156,6 +156,9 @@ export function ExerciseDemo({
   // Reduced motion starts paused; anyone can pause or play.
   const paused = userPaused ?? reduced;
   const still = reduced ? STILL_AT(f) : 0;
+  // A picture link that expired or failed to load falls back to the drawn demo.
+  const [broken, setBroken] = useState<string | null>(null);
+  const imageUrl = imageUrlProp && imageUrlProp !== broken ? imageUrlProp : null;
   const t = useLoop(ready && !imageUrl && !paused && onScreen, f.duration, still);
   const label = imageUrl ? `Your picture of ${name}` : demoAriaLabel(name, spec);
   const cues = demoCues(spec);
@@ -165,7 +168,7 @@ export function ExerciseDemo({
       <div ref={ref} className="relative overflow-hidden rounded-xl border border-border bg-card">
         {imageUrl ? (
           /* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from private storage */
-          <img src={imageUrl} alt={label} className="aspect-[4/3] w-full object-contain" />
+          <img src={imageUrl} alt={label} className="aspect-[4/3] w-full object-contain" onError={() => setBroken(imageUrl)} />
         ) : (
           <div role="img" aria-label={label} aria-describedby={showCues ? cuesId : undefined}>
             <DemoFrame spec={spec} t={t} className="aspect-[4/3] w-full" crop="stage" />
@@ -222,12 +225,15 @@ export function ExerciseDemoThumb({ spec, imageUrl, className }: { spec: DemoSpe
       host.removeEventListener("focusout", off);
     };
   }, []);
-  const t = useLoop(active && !imageUrl, f.duration, 0, true);
+  // A link that expired (the logger stays open for a long time) or failed to load falls back to the drawing.
+  const [broken, setBroken] = useState<string | null>(null);
+  const picture = imageUrl && imageUrl !== broken ? imageUrl : null;
+  const t = useLoop(active && !picture, f.duration, 0, true);
   return (
     <span ref={ref} aria-hidden className={cn("block overflow-hidden rounded-lg bg-surface-2", className)}>
-      {imageUrl ? (
+      {picture ? (
         /* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from private storage */
-        <img src={imageUrl} alt="" className="size-full object-cover" loading="lazy" />
+        <img src={picture} alt="" className="size-full object-cover" loading="lazy" onError={() => setBroken(picture)} />
       ) : (
         <DemoFrame spec={spec} t={t} className="size-full" crop />
       )}

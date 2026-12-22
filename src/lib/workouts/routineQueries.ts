@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { markAvoided } from "@/lib/training/avoid";
 import { EXERCISES } from "@/lib/training/library";
+import { customDemo } from "@/lib/exercises/images";
+import { getCustomExerciseDemos } from "@/lib/exercises/imageUrls.server";
 import { getUnits } from "@/lib/units/queries";
 import type { Database } from "@/types/database";
 import { getAllCustomExercises } from "./queries";
@@ -117,15 +119,16 @@ export async function getPerformed(supabase: Client, workoutId: string) {
 export async function getEditorData(supabase: Client, userId: string) {
   // Archived custom exercises stay in the list (flagged) so routines that still use them keep their name and
   // tracking type; the picker hides flagged ones.
-  const [custom, { folders }, units, settings] = await Promise.all([
+  const [custom, { folders }, units, settings, demos] = await Promise.all([
     getAllCustomExercises(supabase),
     getRoutineLibrary(supabase),
     getUnits(supabase, userId),
     getWorkoutSettings(supabase, userId), // Phase 16: avoided exercises are badged in the picker
+    getCustomExerciseDemos(supabase), // Phase 17: your own pictures in the picker
   ]);
   const library = markAvoided(
     [
-      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, archived: Boolean(c.archived_at) })),
+      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, archived: Boolean(c.archived_at), ...customDemo(c, demos) })),
       ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
     ],
     settings.avoidExercises,

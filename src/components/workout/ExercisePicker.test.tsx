@@ -91,3 +91,22 @@ describe("ExercisePicker with archived exercises", () => {
     expect(within(dialog).getByText("No exercises match.")).toBeTruthy();
   });
 });
+
+describe("ExercisePicker with your own pictures", () => {
+  it("shows the picture of a custom exercise that has one, and the drawing for the rest", async () => {
+    const user = userEvent.setup();
+    const { dialog } = renderPicker({
+      exercises: [
+        ...library,
+        { slug: "custom-aaaaaaaaaa", name: "Zorbik Press", primaryMuscle: "chest", equipment: "machine", custom: true, imageUrl: "https://x.test/zorbik.jpg" },
+        { slug: "custom-bbbbbbbbbb", name: "Zorbik Pull", primaryMuscle: "lats", equipment: "bodyweight", custom: true },
+      ],
+    });
+    await user.type(within(dialog).getByLabelText("Search exercises"), "Zorbik");
+    const withPicture = within(dialog).getByRole("button", { name: /Zorbik Press/ });
+    expect(withPicture.querySelector("img")?.getAttribute("src")).toBe("https://x.test/zorbik.jpg");
+    const drawn = within(dialog).getByRole("button", { name: /Zorbik Pull/ });
+    expect(drawn.querySelector("img")).toBeNull();
+    expect(drawn.querySelector("svg")).not.toBeNull();
+  });
+});

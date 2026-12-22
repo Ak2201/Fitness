@@ -3,12 +3,10 @@
 import { Camera, Lock, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { removeExerciseImage, setExerciseImage } from "@/app/(app)/workout/exercises/imageActions";
+import { removeExerciseImage } from "@/app/(app)/workout/exercises/imageActions";
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status";
-import { reencodePhoto } from "@/components/workout/photos/reencode";
-import { EXERCISE_IMAGE_BUCKET, exerciseImagePath } from "@/lib/exercises/images";
-import { createClient } from "@/lib/supabase/client";
+import { uploadExercisePicture } from "./uploadPicture";
 
 /**
  * Add, replace or remove the picture on one of your custom exercises. The picture is re-encoded here first (which
@@ -23,20 +21,11 @@ export function ExercisePictureEditor({ slug, userId, hasImage }: { slug: string
   const upload = (file: File) =>
     start(async () => {
       setMessage(null);
-      try {
-        const { blob } = await reencodePhoto(file);
-        const path = exerciseImagePath(userId, crypto.randomUUID());
-        const { error } = await createClient().storage.from(EXERCISE_IMAGE_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
-        if (error) throw error;
-        const r = await setExerciseImage({ slug, path });
-        if (!r.ok) return setMessage({ ok: false, text: r.error });
-        setMessage({ ok: true, text: hasImage ? "Picture replaced." : "Picture added." });
-        router.refresh();
-      } catch {
-        setMessage({ ok: false, text: "Couldn't upload that picture. Check your connection and try again." });
-      } finally {
-        if (input.current) input.current.value = "";
-      }
+      const r = await uploadExercisePicture(slug, file, userId);
+      if (input.current) input.current.value = "";
+      if (!r.ok) return setMessage({ ok: false, text: r.error });
+      setMessage({ ok: true, text: hasImage ? "Picture replaced." : "Picture added." });
+      router.refresh();
     });
 
   const remove = () =>

@@ -42,14 +42,24 @@ const sitUp: Family = {
   ],
 };
 
+// Decline bench: head end low on the left, feet hooked high on the right. The thighs keep one angle (hip − lean = 125) and
+// the knees one bend, so the hooked ankles stay put under the pad while the torso curls up.
 const DECL: Placement = { view: "side", anchor: "hip", at: { x: 84, y: 84 }, feet: "relative" };
+const DECL_THIGH = 125;
+const declPose = (lean: number, extra: PoseInput = {}) => P({ lean, hip: DECL_THIGH + lean, kn: 105, sh: 30, el: 140, ...extra });
 const declineCrunch: Family = {
   id: "decline_crunch",
   movement: "lies on a decline bench with feet hooked and curls the upper body up, then lowers",
   ...DECL,
   duration: 2400,
-  keyframes: keys([0, P({ lean: -110, hip: 80, kn: 90, sh: 30, el: 140 })], [0.45, P({ lean: -55, hip: 130, kn: 90, sh: 30, el: 140, neck: 20 })], [0.55, P({ lean: -55, hip: 130, kn: 90, sh: 30, el: 140, neck: 20 })]),
-  scene: [{ kind: "bench", x: 84, y: 88, w: 56, angle: 160 }, { kind: "pad", at: "ankleN", r: 2.6 }],
+  keyframes: keys([0, declPose(-110)], [0.45, declPose(-45, { neck: 20 })], [0.55, declPose(-45, { neck: 20 })]),
+  scene: [
+    // Back pad, running down to the left under the torso, and the seat pad up to the right under the thighs.
+    { kind: "bench", x: 86.7, y: 89.3, w: 36, angle: 200 },
+    { kind: "bench", x: 86.7, y: 89.3, w: 19, angle: 35, legs: false },
+    { kind: "pad", at: "kneeN", r: 2.6 },
+    { kind: "pad", at: "ankleN", r: 2.6 },
+  ],
   hold: "chest",
   cues: [
     "Hook your feet under the pad and lie back on the bench.",
@@ -330,14 +340,24 @@ const mountainClimber: Family = {
   ],
 };
 
+// Pallof press, side view: the pulley is beside the body (toward the viewer's side), level with the chest, so its cable
+// runs from the column at the chest straight out to the hands as they press forward. Pressing it away resists the twist.
+const PALLOF_AT = { x: 76, y: FLOOR_Y };
+const pallofChest = P({ hip: 15, kn: 18, lean: 3, sh: 35, el: 125 });
+const pallofOut = P({ hip: 15, kn: 18, lean: 3, sh: 85, el: 5 });
+const pallofWhere: Placement = { view: "side", anchor: "toes", at: PALLOF_AT };
+// The column stands beside the body (level with the shoulder in this view), its pulley at the height of the hands.
+const pallofPulley = { x: jointAt(pallofChest, pallofWhere, "shoulder").x, y: jointAt(pallofChest, pallofWhere, "wristN").y };
 const pallof: Family = side({
   id: "pallof_press",
   movement: "stands side-on to the pulley and presses the handle straight out from the chest, resisting the twist",
   anchor: "toes",
-  at: { x: 76, y: FLOOR_Y },
+  at: PALLOF_AT,
   duration: 2600,
-  keyframes: keys([0, P({ hip: 15, kn: 18, lean: 3, sh: 35, el: 125 })], [0.4, P({ hip: 15, kn: 18, lean: 3, sh: 85, el: 5 })], [0.6, P({ hip: 15, kn: 18, lean: 3, sh: 85, el: 5 })]),
-  cableFrom: { x: 140, y: 64 },
+  keyframes: keys([0, pallofChest], [0.4, pallofOut], [0.6, pallofOut]),
+  // Drawn before the figure, so the body hides the column where it stands beside it.
+  scene: [{ kind: "rails", x: pallofPulley.x, y1: 6, y2: FLOOR_Y, angle: 180 }],
+  cableFrom: pallofPulley,
   hold: "hands",
   cues: [
     "Stand side-on to the pulley with the handle at your chest.",
@@ -667,17 +687,21 @@ const hamstringStretch: Family = side({
   cues: ["Stand tall and hinge forward from the hips.", "Keep a slight bend in the knees and a long back.", "Hang at a gentle stretch and breathe; don't bounce."],
 });
 
-const PIG: Placement = { view: "side", anchor: "hip", at: { x: 80, y: 95 }, feet: "relative" };
+// Pigeon: sitting low on the folded front leg (knee forward on the floor, shin folded back under the body) with the
+// back leg long behind; hands on the floor, walking forward as the chest folds.
+const PIG: Placement = { view: "side", anchor: "hip", at: { x: 80, y: 97 }, feet: "relative" };
+// Absolute thigh angles: front thigh 60° (forward and down to the floor), back thigh −60° (back and down).
+const pigeonPose = (lean: number, handX: number) =>
+  reachAll(P({ lean, hipN: 60 + lean, knN: 140, ftN: -45, hipF: -60 + lean, knF: 25, ftF: 60, neck: 10 }), PIG, {
+    armN: { x: handX, y: FLOOR_Y - 5 },
+    armF: { x: handX - 2, y: FLOOR_Y - 5 },
+  });
 const pigeon: Family = {
   id: "pigeon",
   movement: "sits with one shin folded in front and the other leg long behind, then folds the chest forward",
   ...PIG,
   duration: 3600,
-  keyframes: keys(
-    [0, P({ lean: 25, hipN: 105, knN: 140, hipF: -30, knF: 35, ftF: 40, sh: 40, el: 10 })],
-    [0.45, P({ lean: 60, hipN: 140, knN: 140, hipF: 5, knF: 35, ftF: 40, sh: 110, el: 10 })],
-    [0.7, P({ lean: 60, hipN: 140, knN: 140, hipF: 5, knF: 35, ftF: 40, sh: 110, el: 10 })],
-  ),
+  keyframes: keys([0, pigeonPose(40, 97)], [0.45, pigeonPose(70, 118)], [0.7, pigeonPose(70, 118)]),
   hold: "none",
   cues: ["Bring one shin forward and stretch the other leg straight back.", "Keep your hips square to the front.", "Walk your hands forward and fold only as far as is comfortable."],
 };

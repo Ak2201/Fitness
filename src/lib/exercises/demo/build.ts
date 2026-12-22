@@ -18,8 +18,13 @@ export function even(...poses: Pose[]): Keyframe[] {
 }
 
 /** World position of a joint for a pose placed like `where`. */
-export function jointAt(p: Pose, where: Placement, joint: JointName, opts: { torsoScale?: number } = {}): Point {
-  const j = place(solve(p, { view: where.view, feet: where.feet ?? "flat", torsoScale: opts.torsoScale }), where.anchor, where.view, {
+export function jointAt(
+  p: Pose,
+  where: Placement,
+  joint: JointName,
+  opts: { torsoScale?: number; thighScale?: number; elbowBend?: "forward" | "back" } = {},
+): Point {
+  const j = place(solve(p, { view: where.view, feet: where.feet ?? "flat", torsoScale: opts.torsoScale, thighScale: opts.thighScale, elbowBend: opts.elbowBend }), where.anchor, where.view, {
     x: where.at.x + p.dx,
     y: where.at.y - p.rise,
   });

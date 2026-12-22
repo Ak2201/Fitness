@@ -40,6 +40,8 @@ export interface LoggerExercise {
   name: string;
   equipment: string;
   trackingType: TrackingType;
+  /** Movement pattern (picks the demo drawing for custom exercises); absent when unknown. */
+  pattern?: string | null;
   position: number;
   targetSets: number;
   repMin: number | null;
@@ -113,6 +115,7 @@ export function buildLoggerExercises(input: {
       name: ex?.name ?? slug,
       equipment: ex?.equipment ?? "machine",
       trackingType: ex?.trackingType ?? "weight_reps",
+      pattern: ex?.pattern ?? null,
       previous:
         last?.sets.map((s) => ({ weightKg: s.weightKg, reps: s.reps, durationSeconds: s.durationSeconds ?? null, distanceM: s.distanceM ?? null })) ?? [],
       lastDate: last?.date ?? null,

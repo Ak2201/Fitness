@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoForSlug } from "@/lib/exercises/demo/mapping";
@@ -102,5 +102,27 @@ describe("ExerciseDemoThumb", () => {
     expect(raf).not.toHaveBeenCalled();
     act(() => screen.getByRole("button").focus());
     expect(raf).toHaveBeenCalled();
+  });
+
+  it("shows your own picture, and falls back to the drawing when the link fails (an expired 10-minute link)", () => {
+    const { container } = render(
+      <button type="button" data-demo-host>
+        <ExerciseDemoThumb spec={squat} imageUrl="https://x.test/mine.jpg" /> Mine
+      </button>,
+    );
+    const img = container.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("https://x.test/mine.jpg");
+    expect(container.querySelector("svg")).toBeNull();
+    fireEvent.error(img);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+});
+
+describe("ExerciseDemo with a broken picture link", () => {
+  it("falls back to the labelled drawing", () => {
+    render(<ExerciseDemo spec={squat} name="Mine" imageUrl="https://x.test/gone.jpg" />);
+    fireEvent.error(screen.getByRole("img", { name: "Your picture of Mine" }));
+    expect(screen.getByRole("img", { name: /^Animated demo of Mine: a figure/ })).toBeTruthy();
   });
 });

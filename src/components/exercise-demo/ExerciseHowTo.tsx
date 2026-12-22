@@ -13,10 +13,25 @@ const CUSTOM = /^custom-/;
  * The logger's "How to" button: opens a sheet with the exercise's looping demo and form cues. A custom exercise with
  * its own picture shows that instead (a fresh 10-minute link, fetched when the sheet opens).
  */
-export function ExerciseHowTo({ slug, name, equipment, className }: { slug: string; name: string; equipment: string; className?: string }) {
+export function ExerciseHowTo({
+  slug,
+  name,
+  equipment,
+  pattern,
+  trackingType,
+  className,
+}: {
+  slug: string;
+  name: string;
+  equipment: string;
+  /** Custom exercises: the movement pattern and tracking type pick the drawing when the name doesn't. */
+  pattern?: string | null;
+  trackingType?: string | null;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const spec = demoForExercise({ slug, name, equipment });
+  const spec = demoForExercise({ slug, name, equipment, pattern, trackingType });
 
   useEffect(() => {
     if (!open || !CUSTOM.test(slug)) return;

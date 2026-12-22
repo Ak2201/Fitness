@@ -639,7 +639,7 @@ export function ExerciseCard({
           </h2>
           <div className="flex shrink-0 items-center gap-1">
             {/* Phase 16: how-to demo sheet */}
-            {!editing && <ExerciseHowTo slug={ex.slug} name={ex.name} equipment={ex.equipment} className={iconButton} />}
+            {!editing && <ExerciseHowTo slug={ex.slug} name={ex.name} equipment={ex.equipment} pattern={ex.pattern} trackingType={ex.trackingType} className={iconButton} />}
             {canWarmUp && (
               <button
                 type="button"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoBounds, demoStage, easeInOut, frame, poseAt, STILL_AT } from "./engine";
+import { backBar, demoBounds, demoStage, easeInOut, frame, poseAt, STILL_AT } from "./engine";
 import { FAMILIES, FAMILY_IDS } from "./families";
 import { ankleAngles, anchorPoint, FLOOR_Y, JOINT_LIMITS, pose, solve, VIEW_H, VIEW_W } from "./skeleton";
 import type { DemoSpec, Pose } from "./types";
@@ -205,5 +205,94 @@ describe("demoStage", () => {
         }
       }
     }
+  });
+});
+
+describe("poses that used to look wrong", () => {
+  const at = (family: string, t: number, equipment: DemoSpec["equipment"] = "bodyweight") => frame({ family, equipment, source: "override" }, t);
+
+  it.each(["squat_bar", "good_morning"])("%s: the bar sits on the upper back behind the neck, hands at the bar", (family) => {
+    for (const t of SAMPLES) {
+      const { joints, shapes } = at(family, t, "barbell");
+      const hub = backBar(joints);
+      // In the torso's own frame (the body leans in a good morning): the bar is on the back side of the spine, and no
+      // higher up the spine than the neck (on the shoulders, not over the head).
+      const len = Math.hypot(joints.neck.x - joints.hip.x, joints.neck.y - joints.hip.y);
+      const up = { x: (joints.neck.x - joints.hip.x) / len, y: (joints.neck.y - joints.hip.y) / len };
+      const back = { x: up.y, y: -up.x };
+      const rel = { x: hub.x - joints.hip.x, y: hub.y - joints.hip.y };
+      expect(rel.x * back.x + rel.y * back.y, `behind the spine, t=${t}`).toBeGreaterThan(3);
+      expect(rel.x * up.x + rel.y * up.y, `below the neck, t=${t}`).toBeLessThan(len);
+      if (t === 0) expect(hub.x).toBeLessThan(joints.neck.x - 2); // standing tall, facing +x: behind the neck
+      // The drawn plate is at that point.
+      expect(shapes.some((s) => s.type === "circle" && s.tone === "gearSoft" && Math.abs(s.cx - hub.x) < 0.02 && Math.abs(s.cy - hub.y) < 0.02)).toBe(true);
+      // Both hands hold the bar (within the plate), and the elbows point down below the shoulder.
+      for (const side of ["N", "F"] as const) {
+        expect(Math.hypot(joints[`wrist${side}`].x - hub.x, joints[`wrist${side}`].y - hub.y), `wrist${side} t=${t}`).toBeLessThan(6);
+      }
+      const down = { x: joints.shoulder.x - joints.neck.x, y: joints.shoulder.y - joints.neck.y };
+      const toElbow = { x: joints.elbowN.x - joints.shoulder.x, y: joints.elbowN.y - joints.shoulder.y };
+      expect(down.x * toElbow.x + down.y * toElbow.y, `elbow along the torso, t=${t}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("smith-machine back squat: the guide rail runs through the bar", () => {
+    const { joints, shapes } = at("squat_bar", 0.5, "smith_machine");
+    const hub = backBar(joints);
+    expect(shapes.some((s) => s.type === "line" && s.tone === "scene" && s.x1 === s.x2 && Math.abs(s.x1 - hub.x) < 0.02)).toBe(true);
+  });
+
+  it("seated hip abduction: the knees move clearly apart while the feet stay under them", () => {
+    const start = at("abduct_seated", 0).joints;
+    const open = at("abduct_seated", 0.5).joints;
+    expect(open.kneeN.x - open.kneeF.x).toBeGreaterThan(start.kneeN.x - start.kneeF.x + 10);
+    for (const j of [start, open]) {
+      expect(Math.abs(j.ankleN.x - j.kneeN.x)).toBeLessThan(1);
+      expect(Math.abs(j.ankleF.x - j.kneeF.x)).toBeLessThan(1);
+    }
+  });
+
+  it("decline crunch: head end low, hooked feet fixed, the torso lies above the bench and curls up", () => {
+    const low = at("decline_crunch", 0).joints;
+    const up = at("decline_crunch", 0.5).joints;
+    expect(low.head.y).toBeGreaterThan(low.hip.y);
+    expect(low.head.x).toBeLessThan(low.hip.x);
+    expect(low.kneeN.y).toBeLessThan(low.hip.y);
+    expect(up.head.y).toBeLessThan(up.hip.y - 15);
+    for (const t of SAMPLES) {
+      const j = at("decline_crunch", t).joints;
+      expect(j.ankleN.x).toBeCloseTo(low.ankleN.x, 1);
+      expect(j.ankleN.y).toBeCloseTo(low.ankleN.y, 1);
+    }
+    // The back pad runs under the torso line (below it at the middle of the torso).
+    const bench = FAMILIES.decline_crunch.scene!.find((s) => s.kind === "bench" && (s.angle ?? 0) > 180)!;
+    if (bench.kind !== "bench") throw new Error("bench");
+    const midTorso = { x: (low.hip.x + low.neck.x) / 2, y: (low.hip.y + low.neck.y) / 2 };
+    const slope = Math.tan(((bench.angle ?? 0) * Math.PI) / 180);
+    const benchY = bench.y - (midTorso.x - bench.x) * slope;
+    expect(benchY).toBeGreaterThan(midTorso.y + 3);
+  });
+
+  it("pigeon: front knee forward on the floor, back leg long behind, hands down as the chest folds", () => {
+    for (const t of [0, 0.5]) {
+      const j = at("pigeon", t).joints;
+      expect(j.kneeN.x).toBeGreaterThan(j.hip.x + 10);
+      expect(j.kneeF.x).toBeLessThan(j.hip.x - 10);
+      expect(j.toeF.x).toBeLessThan(j.kneeF.x - 10);
+      for (const k of ["kneeN", "kneeF", "ankleF"] as const) expect(j[k].y, `${k} t=${t}`).toBeGreaterThan(FLOOR_Y - 7);
+      expect(j.hip.y).toBeGreaterThan(FLOOR_Y - 18);
+    }
+    const folded = at("pigeon", 0.5).joints;
+    expect(folded.wristN.y).toBeGreaterThan(FLOOR_Y - 7);
+    expect(folded.head.y).toBeGreaterThan(at("pigeon", 0).joints.head.y);
+  });
+
+  it("Pallof press: the cable comes from a column beside the body and the hands press away from it", () => {
+    const f = FAMILIES.pallof_press;
+    const chest = at("pallof_press", 0, "cable").joints;
+    const out = at("pallof_press", 0.5, "cable").joints;
+    expect(Math.abs(f.cableFrom!.x - chest.shoulder.x)).toBeLessThan(1);
+    expect(out.wristN.x).toBeGreaterThan(f.cableFrom!.x + 20);
+    expect(Math.abs(out.wristN.y - f.cableFrom!.y)).toBeLessThan(6);
   });
 });

@@ -14,6 +14,10 @@ import { parseTargets } from "@/lib/workouts/viewModel";
 import { isSameSet } from "@/lib/workouts/reorder";
 import { prependWarmups, warmupSets, type WarmupSet } from "@/lib/workouts/warmup";
 import { getUnits } from "@/lib/units/queries";
+import { addedExerciseRest } from "@/lib/workouts/liveLogger";
+import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
+import { planSuperset } from "@/lib/workouts/supersets";
+import { pinNoteSchema, restTimesSchema, supersetWithSchema } from "@/lib/validation/liveWorkout";
 import {
   addExerciseSchema,
   customExerciseSchema,
@@ -23,7 +27,6 @@ import {
   moveExerciseSchema,
   reorderExercisesSchema,
   replaceExerciseSchema,
-  restSchema,
   saveSetSchema,
   startWorkoutSchema,
   supersetSchema,
@@ -160,9 +163,12 @@ export async function addExercise(input: unknown): Promise<ActionResult> {
   if (list.some((e) => e.exercise_slug === parsed.data.exerciseSlug)) return { ok: false, error: "That exercise is already in this workout." };
   if (list.length >= 30) return { ok: false, error: "That's the most exercises one workout can hold." };
 
-  const info = await getExerciseInfo(supabase, [parsed.data.exerciseSlug]);
+  const [info, settings] = await Promise.all([getExerciseInfo(supabase, [parsed.data.exerciseSlug]), getWorkoutSettings(supabase, userId)]);
   const position = Math.max(0, ...list.map((e) => e.position)) + 1;
-  const [row] = await rowsFor(supabase, userId, [adHocPlanned(parsed.data.exerciseSlug, position, info(parsed.data.exerciseSlug))], null, false, parsed.data.workoutId);
+  const ex = info(parsed.data.exerciseSlug);
+  // Rest from Workout settings (a rest remembered for this exercise still wins, in rowsFor).
+  const planned = { ...adHocPlanned(parsed.data.exerciseSlug, position, ex), rest_seconds: addedExerciseRest(ex?.trackingType ?? "weight_reps", settings) };
+  const [row] = await rowsFor(supabase, userId, [planned], null, false, parsed.data.workoutId);
   const { data, error } = await supabase
     .from("workout_exercises")
     .insert({ ...row, workout_log_id: parsed.data.workoutId, targets: row.targets as never })
@@ -349,14 +355,19 @@ export async function updateExerciseNote(input: unknown): Promise<ActionResult> 
   return error ? failed("updateExerciseNote", error.code) : { ok: true };
 }
 
-/** Changes the rest time for an exercise in this workout; remember=true keeps it for future workouts. */
+/**
+ * Changes the rest time for an exercise in this workout, and optionally the rest after its warm-up sets (null = Off,
+ * the same as the normal rest; left out = unchanged); remember=true keeps them for future workouts.
+ */
 export async function setRestTime(input: unknown): Promise<ActionResult> {
-  const parsed = restSchema.safeParse(input);
+  const parsed = restTimesSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   const { supabase, userId } = await requireUser();
+  const { restSeconds, warmupRestSeconds } = parsed.data;
+  const warmup = warmupRestSeconds === undefined ? {} : { warmup_rest_seconds: warmupRestSeconds };
   const { data: row, error } = await supabase
     .from("workout_exercises")
-    .update({ rest_seconds: parsed.data.restSeconds })
+    .update({ rest_seconds: restSeconds, ...warmup })
     .eq("id", parsed.data.id)
     .select("exercise_slug")
     .single();
@@ -364,8 +375,60 @@ export async function setRestTime(input: unknown): Promise<ActionResult> {
   if (parsed.data.remember) {
     const pref = await supabase
       .from("exercise_prefs")
-      .upsert({ user_id: userId, exercise_slug: row.exercise_slug, rest_seconds: parsed.data.restSeconds }, { onConflict: "user_id,exercise_slug" });
+      .upsert({ user_id: userId, exercise_slug: row.exercise_slug, rest_seconds: restSeconds, ...warmup }, { onConflict: "user_id,exercise_slug" });
     if (pref.error) return failed("setRestTime.pref", pref.error.code);
+  }
+  return { ok: true };
+}
+
+/**
+ * Supersets an exercise with any others in the same workout (not only the next one). Members are moved next to each
+ * other (planSuperset decides the order and groups); groups left with one exercise are undone.
+ */
+export async function supersetWith(input: unknown): Promise<ActionResult> {
+  const parsed = supersetWithSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { supabase } = await requireUser();
+  const { data: row } = await supabase.from("workout_exercises").select("workout_log_id").eq("id", parsed.data.id).maybeSingle();
+  if (!row) return { ok: false, error: "That exercise is no longer in this workout." };
+  const list = await listFor(supabase, row.workout_log_id);
+  const plan = planSuperset(
+    list.map((e) => ({ id: e.id, group: e.superset_group })),
+    parsed.data.id,
+    parsed.data.withIds,
+  );
+  if (!plan.ok) return plan;
+  const position = new Map(list.map((e) => [e.id, e.position]));
+  const group = new Map(plan.changes.map((c) => [c.id, c.group]));
+  const results = await Promise.all(
+    plan.order.map((id, k) => {
+      const patch = {
+        ...(position.get(id) === k + 1 ? {} : { position: k + 1 }),
+        ...(group.has(id) ? { superset_group: group.get(id) ?? null } : {}),
+      };
+      return Object.keys(patch).length ? supabase.from("workout_exercises").update(patch).eq("id", id) : null;
+    }),
+  );
+  const err = results.find((r) => r?.error)?.error;
+  return err ? failed("supersetWith", err.code) : { ok: true };
+}
+
+/**
+ * Pins a note to the exercise (exercise_prefs.note) so it shows in every workout with it; this workout's own note is
+ * cleared so the text doesn't show twice. An empty note or null unpins it.
+ */
+export async function pinExerciseNote(input: unknown): Promise<ActionResult> {
+  const parsed = pinNoteSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error.issues);
+  const { supabase, userId } = await requireUser();
+  const { data: row } = await supabase.from("workout_exercises").select("id, exercise_slug").eq("id", parsed.data.id).maybeSingle();
+  if (!row) return { ok: false, error: "That exercise is no longer in this workout." };
+  const note = parsed.data.note || null;
+  const pref = await supabase.from("exercise_prefs").upsert({ user_id: userId, exercise_slug: row.exercise_slug, note }, { onConflict: "user_id,exercise_slug" });
+  if (pref.error) return failed("pinExerciseNote", pref.error.code);
+  if (note) {
+    const { error } = await supabase.from("workout_exercises").update({ notes: null }).eq("id", row.id);
+    if (error) return failed("pinExerciseNote.clear", error.code);
   }
   return { ok: true };
 }

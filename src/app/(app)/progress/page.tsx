@@ -9,6 +9,7 @@ import { StrengthChart } from "@/components/progress/StrengthChart";
 import { WeighInForm, WeighInList } from "@/components/progress/WeighInForm";
 import { WeightChart } from "@/components/progress/WeightChart";
 import { GoalDateCard } from "@/components/progress/GoalDateCard";
+import { AchievementsLink } from "@/components/progress/AchievementsLink";
 import { getGoalView } from "@/lib/progress/goalProjection.server";
 import { requireUser } from "@/lib/auth/session";
 import { averageBalance, dayBalance, lastNDays, plannedBalance } from "@/lib/activity/balance";
@@ -87,6 +88,7 @@ async function ProgressContent() {
           <Ruler className="size-4 text-muted-foreground" aria-hidden /> Measurements &amp; photos
         </Link>
       </nav>
+      <AchievementsLink />
       {goal && <GoalDateCard view={goal} showHistory unit={units.weight} />}
       <AdjustmentCard unit={units.weight} />
       <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="weight-h">

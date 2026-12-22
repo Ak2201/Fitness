@@ -15,6 +15,7 @@ import { MEAL_LABELS, MEALS, sumMacros } from "@/lib/food/nutrition";
 import { getLatestPlan, getLatestWeight, getProfile } from "@/lib/plans/queries";
 import { rollingAverage } from "@/lib/progress/weight";
 import { GoalDateCard } from "@/components/progress/GoalDateCard";
+import { DailyScoreSection } from "@/components/progress/DailyScoreSection";
 import { dayBalance } from "@/lib/activity/balance";
 import { getGoalView } from "@/lib/progress/goalProjection.server";
 import { getBalanceInputs } from "@/lib/activity/queries";
@@ -95,6 +96,7 @@ async function TodayContent() {
         </h1>
       </header>
 
+      <Suspense fallback={null}><DailyScoreSection /></Suspense>
       <AdjustmentCard actionableOnly unit={units.weight} />
       {goal && <GoalDateCard view={goal} unit={units.weight} />}
       <Link href="/progress/week" className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">

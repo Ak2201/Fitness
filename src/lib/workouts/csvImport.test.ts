@@ -19,6 +19,7 @@ import {
   parseSetType,
   parseWorkoutCsv,
   sniffDelimiter,
+  summariseImportBatches,
   type ImportWorkoutInput,
   type ParseResult,
 } from "./csvImport";
@@ -419,5 +420,20 @@ describe("buildImportRows", () => {
   it("clears a superset group left with one exercise", () => {
     const w: ImportWorkoutInput = { ...payload[0], exercises: [payload[0].exercises[1], payload[0].exercises[0]] };
     expect(buildImportRows([w], ctx()).exercises.map((e) => e.superset_group)).toEqual([null, null]);
+  });
+});
+
+describe("summariseImportBatches", () => {
+  it("groups imported workouts by batch, newest import first", () => {
+    const rows = [
+      { import_batch: "a", performed_on: "2024-01-15", created_at: "2026-12-01T10:00:00Z" },
+      { import_batch: "a", performed_on: "2023-06-01", created_at: "2026-12-01T10:00:02Z" },
+      { import_batch: "b", performed_on: "2024-05-05", created_at: "2026-12-20T09:00:00Z" },
+      { import_batch: null, performed_on: "2024-05-05", created_at: "2026-12-20T09:00:00Z" },
+    ];
+    expect(summariseImportBatches(rows)).toEqual([
+      { batchId: "b", workouts: 1, firstDate: "2024-05-05", lastDate: "2024-05-05", importedAt: "2026-12-20T09:00:00Z" },
+      { batchId: "a", workouts: 2, firstDate: "2023-06-01", lastDate: "2024-01-15", importedAt: "2026-12-01T10:00:02Z" },
+    ]);
   });
 });

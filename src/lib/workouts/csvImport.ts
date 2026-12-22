@@ -847,3 +847,34 @@ export function buildImportRows(workouts: ImportWorkoutInput[], ctx: ImportRowsC
   }
   return rows;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Earlier imports (for "Undo" on the import page)
+// ---------------------------------------------------------------------------------------------
+
+export interface ImportBatchSummary {
+  batchId: string;
+  workouts: number;
+  firstDate: string;
+  lastDate: string;
+  /** When the import ran (the newest created_at of its workouts). */
+  importedAt: string;
+}
+
+/** Groups imported workout rows by batch, newest import first. */
+export function summariseImportBatches(rows: { import_batch: string | null; performed_on: string; created_at: string }[]): ImportBatchSummary[] {
+  const byBatch = new Map<string, ImportBatchSummary>();
+  for (const r of rows) {
+    if (!r.import_batch) continue;
+    const b = byBatch.get(r.import_batch);
+    if (!b) {
+      byBatch.set(r.import_batch, { batchId: r.import_batch, workouts: 1, firstDate: r.performed_on, lastDate: r.performed_on, importedAt: r.created_at });
+      continue;
+    }
+    b.workouts++;
+    if (r.performed_on < b.firstDate) b.firstDate = r.performed_on;
+    if (r.performed_on > b.lastDate) b.lastDate = r.performed_on;
+    if (r.created_at > b.importedAt) b.importedAt = r.created_at;
+  }
+  return [...byBatch.values()].sort((a, b) => (a.importedAt < b.importedAt ? 1 : -1));
+}

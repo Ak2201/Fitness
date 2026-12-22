@@ -196,3 +196,16 @@ Single user first, but always multi-user safe (auth + RLS).
   CSV import at /more/data/import (parsed in the browser; `workout_logs.import_batch` allows undo). Measurements add
   shoulders/forearm/calf and `profiles.length_unit` (cm/in). Share-as-image is a client canvas (nothing uploaded).
   Not built: social, Strava, rest-over push, Apple Health save from phone workouts, exercise drawings.
+
+- Phase 16 (extras; migrations `20261224000000_phase16_extras.sql` + `20261224000100_phase16_followups.sql`):
+  exercise demos are animated SVG drawn in code (`src/lib/exercises/demo/**`: skeleton + IK, ~147 motion families, every library
+  slug mapped in `mapping.ts`; `ExerciseDemo`/`ExerciseHowTo`; large view framed by `demoStage`, thumbnails by `demoBounds`;
+  honours reduced motion). Custom exercises may carry a picture (`exercises.image_path`, own folder only). Rest-over push:
+  `rest_alerts` (one row per user) + pg_cron `send-rest-alerts` every 10 s → /api/cron/rest-alerts. Health save of phone
+  workouts: `shortcut_health_pending/mark_saved` (token-only; `workout_logs.logged_from`, `health_saved_at`). Strava:
+  `src/lib/strava/**`, /more/connections, tokens sealed in `strava_connections.token_blob` (needs STRAVA_* env; hidden without);
+  imports use activity source 'strava' / `strava-<id>`. Read API `/api/v1/*` via `api_read()` with keys marked "Can read my data"
+  (docs/api.md). Plateau hints + "Exercises to avoid" (`workout_settings.avoidExercises`), "Ask coach about this workout"
+  (AI feature `workout_review`, own quota), place tag (`workout_logs.place`), FitPlan keypad (`settings.keypad = "app"`).
+  Token-only SECURITY DEFINER functions must `revoke execute ... from authenticated` (Supabase grants it by default).
+  Server/browser text must not use locale date formatting (use `src/lib/activity/format.ts`).

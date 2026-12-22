@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_BESTS } from "@/lib/workouts/records";
@@ -165,5 +165,36 @@ describe("app keypad on", () => {
     for (const name of ["1", "Colon (minutes:seconds)", "3", "0"]) await user.click(keypad().getByRole("button", { name }));
     expect(t.value).toBe("1:30");
     expect(keypad().queryByRole("button", { name: /^Plus/ })).toBeNull();
+  });
+
+  it("a tap outside the keypad and the cells closes it (phones don't focus buttons on tap)", async () => {
+    const user = userEvent.setup();
+    renderLogger(true);
+    await user.click(weight1());
+    fireEvent.pointerDown(screen.getByText("Barbell Bench Press", { selector: "h2, h3, a, span, p" }));
+    expect(screen.queryByRole("group", { name: "Number keypad" })).toBeNull();
+  });
+
+  it("follows focus to another cell, so it never edits a cell that isn't focused", async () => {
+    const user = userEvent.setup();
+    renderLogger(true);
+    await user.click(reps1());
+    const w2 = screen.getByLabelText("Barbell Bench Press set 2 weight in kg") as HTMLInputElement;
+    act(() => w2.focus()); // e.g. the logger moving on to the next set after ✓
+    expect(keypad().getByText("Barbell Bench Press set 2 weight in kg")).toBeTruthy();
+    await user.click(keypad().getByRole("button", { name: "4" }));
+    expect(w2.value).toBe("4");
+    expect(reps1().value).toBe("");
+  });
+
+  it("closes when ✓ is tapped and the saved set isn't touched by later keys", async () => {
+    const user = userEvent.setup();
+    renderLogger(true);
+    await user.click(reps1());
+    await user.click(keypad().getByRole("button", { name: "8" }));
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+    expect(screen.queryByRole("group", { name: "Number keypad" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Barbell Bench Press set 1 saved" })).toBeTruthy());
+    expect(reps1().value).toBe("8");
   });
 });

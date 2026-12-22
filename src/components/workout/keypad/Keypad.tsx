@@ -105,18 +105,31 @@ function KeypadHost({ children }: { children: ReactNode }) {
         close(true);
       }
     };
+    // The keypad must always edit the cell that has focus: focus landing on another cell (Shift+Tab, the logger moving
+    // to the next set after ✓) moves the keypad there; focus going anywhere else closes it.
     const onFocus = (e: FocusEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t || panel.current?.contains(t)) return;
+      const cellId = t.closest?.<HTMLElement>("[data-keypad-cell]")?.dataset.keypadCell;
+      if (cellId === activeId) return;
+      if (cellId && cells.current.has(cellId)) open(cellId);
+      else setActive(null);
+    };
+    // iPhone Safari doesn't focus buttons on tap, so a tap outside the keypad and the cells (✓, Finish, a menu) closes it too.
+    const onPointer = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
       if (!t || panel.current?.contains(t) || t.closest?.("[data-keypad-cell]")) return;
       setActive(null);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("focusin", onFocus);
+    document.addEventListener("pointerdown", onPointer);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("pointerdown", onPointer);
     };
-  }, [activeId, close]);
+  }, [activeId, close, open]);
   // Next keeps a page it has left mounted but hidden (effects cleaned up): don't leave the keypad up over the next screen.
   useEffect(() => () => setActive(null), []);
 

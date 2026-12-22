@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: Params) {
     if (!done.ok) return watchError(400, done.error);
     for (const path of ["/workout", "/dashboard", "/progress", "/activity"]) revalidatePath(path);
     try {
-      await scheduleStravaAutoUpload(ctx.supabase, ctx.userId, id.data);
+      await scheduleStravaAutoUpload(ctx.supabase, ctx.userId, id.data, request.headers.get("x-time-zone"));
     } catch (e) {
       logFailure("strava", "schedule auto upload", e);
     }

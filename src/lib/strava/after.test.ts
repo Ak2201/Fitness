@@ -29,6 +29,18 @@ describe("scheduleStravaAutoUpload", () => {
     expect(auto).toHaveBeenCalledWith("client", "user-1", "workout-1", "Asia/Kolkata");
   });
 
+  it("uses a zone passed by the caller (the watch's x-time-zone header, no cookie there)", async () => {
+    await scheduleStravaAutoUpload("client" as never, "user-1", "workout-1", "Europe/London");
+    await queued[0]();
+    expect(auto).toHaveBeenCalledWith("client", "user-1", "workout-1", "Europe/London");
+  });
+
+  it("falls back to the cookie zone when the passed zone is missing or invalid", async () => {
+    await scheduleStravaAutoUpload("client" as never, "user-1", "workout-1", "Not/AZone");
+    await queued[0]();
+    expect(auto).toHaveBeenCalledWith("client", "user-1", "workout-1", "Asia/Kolkata");
+  });
+
   it("never throws, so finishing a workout can't fail because of Strava", async () => {
     afterThrows = true;
     await expect(scheduleStravaAutoUpload("client" as never, "user-1", "workout-1")).resolves.toBeUndefined();

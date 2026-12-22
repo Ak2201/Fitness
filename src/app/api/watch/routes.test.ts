@@ -202,11 +202,12 @@ describe("finish and discard", () => {
     service.finishWorkoutFor.mockResolvedValue({ ok: true, id: WORKOUT });
     service.summaryFor.mockResolvedValue({ name: "Push", durationSeconds: 3600, sets: 12, volumeKg: 5400, records: [] });
     strava.scheduleStravaAutoUpload.mockResolvedValue(undefined);
-    expect((await finish.POST(req("POST", {}), params())).status).toBe(200);
+    const r = req("POST", {}, { authorization: `Bearer ${ACCESS}`, "x-time-zone": "Asia/Kolkata" });
+    expect((await finish.POST(r, params())).status).toBe(200);
     expect(strava.scheduleStravaAutoUpload).toHaveBeenCalledTimes(1);
-    const [client, userId, workoutId] = strava.scheduleStravaAutoUpload.mock.calls[0];
+    const [client, userId, workoutId, zone] = strava.scheduleStravaAutoUpload.mock.calls[0];
     expect(client).toBe(service.finishWorkoutFor.mock.calls[0][0]); // the bearer-token (RLS) client, never a service key
-    expect([userId, workoutId]).toEqual([USER, WORKOUT]);
+    expect([userId, workoutId, zone]).toEqual([USER, WORKOUT, "Asia/Kolkata"]); // the watch's zone: it sends no cookie
   });
 
   it("finish still succeeds if scheduling the Strava upload blows up", async () => {

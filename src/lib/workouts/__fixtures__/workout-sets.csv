@@ -1,0 +1,10 @@
+"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"Push Day","15 Jan 2024, 18:30","15 Jan 2024, 19:35","Felt strong, ""new"" gym","Bench Press (Barbell)",,"Pause on chest",0,"warmup",40,10,,,
+"Push Day","15 Jan 2024, 18:30","15 Jan 2024, 19:35","Felt strong, ""new"" gym","Bench Press (Barbell)",,"Pause on chest",1,"normal",80,8,,,8
+"Push Day","15 Jan 2024, 18:30","15 Jan 2024, 19:35","Felt strong, ""new"" gym","Bench Press (Barbell)",,"Pause on chest",2,"normal",80,8,,,8.5
+"Push Day","15 Jan 2024, 18:30","15 Jan 2024, 19:35","Felt strong, ""new"" gym","Bench Press (Barbell)",,"Pause on chest",2,"normal",80,8,,,8.5
+"Push Day","15 Jan 2024, 18:30","15 Jan 2024, 19:35","Felt strong, ""new"" gym","Lateral Raise (Dumbbell)",0,,0,"normal",10,15,,,
+"Push Day","15 Jan 2024, 18:30","15 Jan 2024, 19:35","Felt strong, ""new"" gym","Triceps Rope Pushdown",0,,0,"dropset",25,12,,,
+"Push Day","15 Jan 2024, 18:30","15 Jan 2024, 19:35","Felt strong, ""new"" gym","Plank",,,0,"normal",,,,60,
+"Push Day","15 Jan 2024, 18:30","15 Jan 2024, 19:35","Felt strong, ""new"" gym","Zercher Carry Thing",,,0,"failure",60,,0.05,,
+"Cardio","16 Jan 2024, 07:05","16 Jan 2024, 07:40","","Running",,,0,"normal",,,5.2,1800,

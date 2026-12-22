@@ -209,3 +209,10 @@ Single user first, but always multi-user safe (auth + RLS).
   (AI feature `workout_review`, own quota), place tag (`workout_logs.place`), FitPlan keypad (`settings.keypad = "app"`).
   Token-only SECURITY DEFINER functions must `revoke execute ... from authenticated` (Supabase grants it by default).
   Server/browser text must not use locale date formatting (use `src/lib/activity/format.ts`).
+
+- Phase 17 (Phase 16 gaps; migrations `20261225000000_health_weight.sql`, `20261225000100_rest_alert_device.sql`): Health save
+  Shortcut file `public/shortcuts/FitPlan-Health.shortcut` (`node scripts/make-health-shortcut.mjs [url]`; pending rows carry the
+  latest weigh-in). Watch finishes auto-upload to Strava. Rest alerts target the resting device (`rest_alerts.endpoint`, only one
+  of the user's own push_subscriptions, else all devices). Custom exercises: demo family guessed from muscle/equipment, own picture
+  in the picker, picture on create. History "Where" filter searches all history (paged). Plan sessions swap avoided exercises at
+  start; plateau hints cover duration, distance, weight-distance and assisted (lower assistance is better).

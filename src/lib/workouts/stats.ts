@@ -1,4 +1,5 @@
 import { addDays } from "@/lib/nutrition";
+import { monthGrid } from "./calendar";
 import type { Muscle } from "@/lib/training/library";
 import { isoWeekdayOf } from "@/lib/training/queue";
 import { markRecords, type RecordSet, bestsFrom, type SetType } from "./records";
@@ -196,8 +197,11 @@ export interface TopExercise {
   volumeKg: number;
 }
 
-/** Exercises with the most working sets (then volume), at most `limit`. */
-export function topExercises(workouts: readonly StatsWorkout[], sets: readonly StatsSet[], lookup: ExerciseLookup, limit = 5): TopExercise[] {
+/**
+ * Exercises with the most working sets (then volume), at most `limit`. With `sortBy = "volume"`: the most volume
+ * (then sets), leaving out exercises that have no volume (bodyweight, timed, cardio).
+ */
+export function topExercises(workouts: readonly StatsWorkout[], sets: readonly StatsSet[], lookup: ExerciseLookup, limit = 5, sortBy: "sets" | "volume" = "sets"): TopExercise[] {
   const ids = new Set(workouts.map((w) => w.id));
   const by = new Map<string, { sets: number; workouts: Set<string>; volume: number }>();
   for (const s of sets) {
@@ -212,7 +216,8 @@ export function topExercises(workouts: readonly StatsWorkout[], sets: readonly S
   }
   return [...by]
     .map(([slug, e]) => ({ slug, name: lookup(slug)?.name ?? slug, sets: e.sets, workouts: e.workouts.size, volumeKg: Math.round(e.volume) }))
-    .sort((a, b) => b.sets - a.sets || b.volumeKg - a.volumeKg || a.name.localeCompare(b.name))
+    .filter((e) => sortBy === "sets" || e.volumeKg > 0)
+    .sort((a, b) => (sortBy === "sets" ? b.sets - a.sets || b.volumeKg - a.volumeKg : b.volumeKg - a.volumeKg || b.sets - a.sets) || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
 
@@ -283,5 +288,145 @@ export function monthlyReport(month: string, workouts: readonly StatsWorkout[], 
       lookup,
     ),
     workoutDays: [...new Set(cur.inMonth.map((w) => w.date))].sort(),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Ranges, body map levels, the year calendar and the year in review (Phase 15).
+
+/** Statistics period choices: days, 12 months, or everything. */
+export const STATS_RANGES = ["7", "30", "90", "365", "all"] as const;
+export type StatsRange = (typeof STATS_RANGES)[number];
+
+/** First day (ISO) of the period ending `today`; undefined for all time. */
+export function rangeStart(range: StatsRange, today: string): string | undefined {
+  return range === "all" ? undefined : addDays(today, -(Number(range) - 1));
+}
+
+/** "last 7 days", "last 12 months", "all time" (for headings). */
+export function rangeLabel(range: StatsRange): string {
+  return range === "all" ? "all time" : range === "365" ? "last 12 months" : `last ${range} days`;
+}
+
+/** Number of colour steps on the body map (0 = not trained). */
+export const SHARE_LEVELS = 4;
+
+/** A muscle's share of sets as a body-map level 1–4, relative to the most trained muscle; 0 when untrained. */
+export function shareLevel(share: number, maxShare: number): number {
+  if (!(share > 0) || !(maxShare > 0)) return 0;
+  return Math.min(SHARE_LEVELS, Math.max(1, Math.ceil((share / maxShare) * SHARE_LEVELS)));
+}
+
+export type FirstDay = "mon" | "sun";
+
+/** First day (ISO) of the week containing `date`, weeks starting on Monday or Sunday. */
+export function weekStartOn(date: string, first: FirstDay): string {
+  const iso = isoWeekdayOf(date);
+  return addDays(date, first === "sun" ? -(iso % 7) : 1 - iso);
+}
+
+/** The longest run of consecutive weeks that each have at least one workout. */
+export function longestWeekStreak(dates: readonly string[], first: FirstDay): number {
+  const weeks = [...new Set(dates.map((d) => weekStartOn(d, first)))].sort();
+  let best = 0;
+  let run = 0;
+  for (let i = 0; i < weeks.length; i++) {
+    run = i > 0 && addDays(weeks[i - 1], 7) === weeks[i] ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+/** Heat-map step for a day: 0 none, 1, 2, 3 for three or more workouts. */
+export function heatLevel(count: number): number {
+  return Math.max(0, Math.min(3, Math.floor(count)));
+}
+
+export interface YearDay {
+  date: string;
+  count: number;
+}
+
+export interface YearMonth {
+  month: string;
+  /** Rows of 7 (in the chosen week order); null outside the month. */
+  weeks: (YearDay | null)[][];
+  workouts: number;
+}
+
+/** "2026" → its first and last day. */
+export function yearRange(year: string): { from: string; to: string } {
+  return { from: `${year}-01-01`, to: `${year}-12-31` };
+}
+
+const monthsOf = (year: string) => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+
+/** Twelve month grids for a year with the number of workouts on each day (one date per workout). */
+export function yearCalendar(year: string, workoutDates: readonly string[], first: FirstDay): YearMonth[] {
+  const counts = new Map<string, number>();
+  for (const d of workoutDates) if (d.startsWith(`${year}-`)) counts.set(d, (counts.get(d) ?? 0) + 1);
+  return monthsOf(year).map((month) => {
+    let workouts = 0;
+    const weeks = monthGrid(month, first).map((row) =>
+      row.map((date) => {
+        if (!date) return null;
+        const count = counts.get(date) ?? 0;
+        workouts += count;
+        return { date, count };
+      }),
+    );
+    return { month, weeks, workouts };
+  });
+}
+
+export interface MonthTotals extends Totals {
+  month: string;
+}
+
+export interface YearReview {
+  year: string;
+  totals: MonthSummary;
+  months: MonthTotals[];
+  /** Most working sets (then volume, then name). */
+  favourite: TopExercise | null;
+  topExercises: TopExercise[];
+  /** Most workouts (then volume, then the earlier month); null when the year is empty. */
+  bestMonth: MonthTotals | null;
+  longestStreakWeeks: number;
+  muscles: MuscleShare[];
+  /** Personal records set this year (judged against everything before). */
+  records: number;
+}
+
+/**
+ * Year in review, worked out from rows (never stored). `workouts` and `sets` should cover all history up to the end
+ * of the year so records are judged against everything that came before.
+ */
+export function yearInReview(year: string, workouts: readonly StatsWorkout[], sets: readonly StatsSet[], lookup: ExerciseLookup, first: FirstDay): YearReview {
+  const { from, to } = yearRange(year);
+  const inYear = workouts.filter((w) => w.date >= from && w.date <= to);
+  const ids = new Set(inYear.map((w) => w.id));
+  const yearSets = sets.filter((s) => ids.has(s.workoutId));
+  const recordsBy = recordsPerWorkout(workouts, sets, lookup);
+  const records = inYear.reduce((t, w) => t + (recordsBy.get(w.id) ?? 0), 0);
+  const months = monthsOf(year).map((month) => {
+    const r = monthRange(month);
+    return { month, ...totalsFor(inYear.filter((w) => w.date >= r.from && w.date <= r.to), yearSets, lookup) };
+  });
+  const bestMonth = months.filter((m) => m.workouts > 0).sort((a, b) => b.workouts - a.workouts || b.volumeKg - a.volumeKg || a.month.localeCompare(b.month))[0] ?? null;
+  const top = topExercises(inYear, yearSets, lookup, 5);
+  return {
+    year,
+    totals: { ...totalsFor(inYear, yearSets, lookup), records },
+    months,
+    favourite: top[0] ?? null,
+    topExercises: top,
+    bestMonth,
+    longestStreakWeeks: longestWeekStreak(
+      inYear.map((w) => w.date),
+      first,
+    ),
+    muscles: muscleSplit(yearSets, lookup),
+    records,
   };
 }

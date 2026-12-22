@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exerciseRecords, setE1RM, toPastSessions, type DetailSession, type DetailSet } from "./exerciseDetail";
+import { exerciseRecords, recordSetInYear, recordsSetInYear, setE1RM, toPastSessions, type DetailSession, type DetailSet } from "./exerciseDetail";
 import { TRACKING_TYPES } from "./tracking";
 
 const set = (setNumber: number, v: Partial<DetailSet>): DetailSet => ({
@@ -127,5 +127,24 @@ describe("toPastSessions / setE1RM", () => {
   it("e1RM only for weight × reps", () => {
     expect(setE1RM("weight_reps", { weightKg: 100, reps: 5, durationSeconds: null, distanceM: null })).toBe(116.7);
     expect(setE1RM("weighted_bodyweight", { weightKg: 100, reps: 5, durationSeconds: null, distanceM: null })).toBeNull();
+  });
+});
+
+describe("records set this year", () => {
+  it("marks records whose date falls in the given year and counts them", () => {
+    expect(recordSetInYear("2026-03-01", "2026")).toBe(true);
+    expect(recordSetInYear("2025-12-31", "2026")).toBe(false);
+    const r = exerciseRecords(
+      [
+        session("a", "2025-11-01", [set(1, { weightKg: 100, reps: 5 })]),
+        session("b", "2026-02-01", [set(1, { weightKg: 80, reps: 12 })]),
+      ],
+      "weight_reps",
+    );
+    // heaviest stays 2025; best set volume (960) and session volume are 2026; e1RM: 100×5 ≈ 116.7 vs 80×12 = 112 → 2025.
+    expect(r.heaviestKg?.date).toBe("2025-11-01");
+    const n = recordsSetInYear(r, "2026");
+    expect(n.records).toBe(2);
+    expect(n.repRecords).toBe(7); // 6–12 reps at 80 kg
   });
 });

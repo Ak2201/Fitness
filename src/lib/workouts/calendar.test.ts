@@ -31,3 +31,15 @@ describe("monthGrid", () => {
     expect(monthGrid("2028-02").flat().filter(Boolean)).toHaveLength(29);
   });
 });
+
+describe("monthGrid with Sunday first", () => {
+  it("starts rows on Sunday", () => {
+    const g = monthGrid("2026-12", "sun"); // 1 Dec 2026 is a Tuesday
+    expect(g[0]).toEqual([null, null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
+    expect(g.flat().filter(Boolean)).toHaveLength(31);
+  });
+  it("a month starting on Sunday has no lead cells", () => {
+    expect(monthGrid("2026-11", "sun")[0][0]).toBe("2026-11-01");
+    expect(monthGrid("2026-11", "mon")[0][6]).toBe("2026-11-01");
+  });
+});

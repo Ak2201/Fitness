@@ -115,6 +115,8 @@ export const editWorkoutSchema = z.object({
 export type EditWorkoutInput = z.input<typeof editWorkoutSchema>;
 
 /** Statistics page range (days); anything else falls back to 30. */
-export const statsRangeSchema = z.enum(["7", "30", "90"]).catch("30");
+export const statsRangeSchema = z.enum(["7", "30", "90", "365", "all"]).catch("30");
+/** Year in review / year calendar year, "2026". */
+export const yearSchema = z.string().regex(/^(19|20)\d{2}$/);
 /** Monthly report month, "2026-11". */
 export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);

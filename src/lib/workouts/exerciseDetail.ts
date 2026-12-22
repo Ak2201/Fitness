@@ -127,6 +127,18 @@ export function exerciseRecords(sessions: readonly DetailSession[], type: Tracki
   return out;
 }
 
+/** True when a record's date (ISO) falls in `year` ("2026"). */
+export function recordSetInYear(date: string, year: string): boolean {
+  return date.startsWith(`${year}-`);
+}
+
+/** How many all-time records (and rep records) were set in `year`, for the "This year" markers. */
+export function recordsSetInYear(r: ExerciseRecords, year: string): { records: number; repRecords: number } {
+  let records = 0;
+  for (const [key, entry] of Object.entries(r)) if (key !== "repRecords" && entry && recordSetInYear((entry as RecordEntry).date, year)) records++;
+  return { records, repRecords: r.repRecords.filter((x) => recordSetInYear(x.date, year)).length };
+}
+
 /** Newest-first working sets per session, in the shape the charts and progression use. */
 export function toPastSessions(sessions: readonly DetailSession[], type: TrackingType): PastSession[] {
   return [...sessions]

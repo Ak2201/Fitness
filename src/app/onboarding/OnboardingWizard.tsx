@@ -10,9 +10,11 @@ import { ChoiceCards } from "@/components/forms/ChoiceCards";
 import { DayPicker } from "@/components/forms/DayPicker";
 import { FieldError } from "@/components/forms/FieldError";
 import { NumberField } from "@/components/forms/NumberField";
+import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { bodyWeightDelta, bodyWeightInputToKg, displayBodyWeight, formatBodyWeight, formatNumber, type WeightUnit } from "@/lib/units";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DISCLAIMER } from "@/lib/config";
@@ -153,37 +155,40 @@ export function OnboardingWizard({ initial, today, unit = "kg" }: { initial: Par
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col px-4 pt-6 pb-32">
+    <div className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-lg flex-col px-4 pt-5 pb-4 md:pt-8">
       {/* Progress header */}
-      <div className="mb-6">
-        <p className="text-sm text-muted-foreground">
+      <div className="mb-6 grid gap-1">
+        <p className="type-overline text-muted-foreground">
           Step {step + 1} of {STEPS.length}
         </p>
         <div
-          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+          className="mt-1 flex h-1 w-full gap-1"
           role="progressbar"
           aria-valuemin={1}
           aria-valuemax={STEPS.length}
           aria-valuenow={step + 1}
           aria-label="Onboarding progress"
         >
-          <div
-            className="h-full rounded-full bg-primary transition-[width] duration-300"
-            style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
-          />
+          {STEPS.map((s, i) => (
+            <span
+              key={s.key}
+              className={cn("h-full flex-1 rounded-full transition-colors duration-(--dur-base)", i < step ? "bg-brand" : i === step ? "bg-brand/50" : "bg-surface-3")}
+            />
+          ))}
         </div>
-        <h1 className="mt-5 text-2xl font-semibold tracking-tight">{STEPS[step].title}</h1>
-        <p className="mt-1 text-muted-foreground">{STEPS[step].blurb}</p>
+        <h1 className="type-title mt-4">{STEPS[step].title}</h1>
+        <p className="text-sm text-muted-foreground">{STEPS[step].blurb}</p>
       </div>
 
-      <form onSubmit={onSubmit} noValidate className="grid gap-6">
+      <form onSubmit={onSubmit} noValidate className="flex flex-1 flex-col gap-6">
+        <div key={stepKey} className="animate-fade-up grid grid-cols-[minmax(0,1fr)] gap-6">
         {stepKey === "about" && (
           <>
             <div className="grid gap-1.5">
               <Label htmlFor="displayName">
                 What should we call you? <span className="font-normal text-muted-foreground">(optional)</span>
               </Label>
-              <Input id="displayName" autoComplete="given-name" className="h-11 text-base" {...register("displayName")} />
+              <Input id="displayName" autoComplete="given-name" {...register("displayName")} />
               <FieldError id="displayName-error" message={errors.displayName?.message} />
             </div>
 
@@ -196,7 +201,6 @@ export function OnboardingWizard({ initial, today, unit = "kg" }: { initial: Par
                 autoComplete="bday"
                 aria-invalid={Boolean(errors.dateOfBirth)}
                 aria-describedby={errors.dateOfBirth ? "dateOfBirth-error" : undefined}
-                className="h-11 text-base"
                 {...register("dateOfBirth")}
               />
               <FieldError id="dateOfBirth-error" message={errors.dateOfBirth?.message} />
@@ -393,7 +397,7 @@ export function OnboardingWizard({ initial, today, unit = "kg" }: { initial: Par
                 control={control}
                 name="cardioDays"
                 render={({ field }) => (
-                  <div className="grid gap-3 rounded-xl border p-3">
+                  <div className="grid gap-3 rounded-xl bg-surface-2 p-3">
                     <p className="text-sm text-muted-foreground">
                       Pick the days you can do each one, or leave a row empty and we&apos;ll choose.
                     </p>
@@ -421,33 +425,32 @@ export function OnboardingWizard({ initial, today, unit = "kg" }: { initial: Par
         )}
 
         {stepKey === "confirm" && <ConfirmStep values={values} today={today} onEdit={goTo} unit={unit} />}
+        </div>
 
         {serverError && (
           <Alert variant="destructive" role="alert">
             <CircleAlert aria-hidden />
-            <AlertDescription>{serverError}</AlertDescription>
+            <AlertDescription className="text-foreground">{serverError}</AlertDescription>
           </Alert>
         )}
 
-        {/* Sticky action bar (thumb-reachable on phones) */}
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-          <div className="mx-auto flex max-w-lg gap-3">
-            {step > 0 && (
-              <Button type="button" variant="outline" className="h-12 flex-1" onClick={() => goTo(step - 1)} disabled={submitting}>
-                <ArrowLeft aria-hidden /> Back
-              </Button>
-            )}
-            {stepKey === "confirm" ? (
-              <Button key="submit" type="submit" className="h-12 flex-[2]" disabled={submitting}>
-                {submitting ? "Generating…" : "Generate my plan"}
-              </Button>
-            ) : (
-              <Button key="next" type="button" className="h-12 flex-[2]" onClick={next}>
-                Next <ArrowRight aria-hidden />
-              </Button>
-            )}
-          </div>
-        </div>
+        {/* Sticky action bar (thumb-reachable on phones); on a short step it rests at the foot of the screen. */}
+        <StickyActionBar className="mt-auto">
+          {step > 0 && (
+            <Button type="button" variant="outline" size="lg" onClick={() => goTo(step - 1)} disabled={submitting}>
+              <ArrowLeft aria-hidden /> Back
+            </Button>
+          )}
+          {stepKey === "confirm" ? (
+            <Button key="submit" type="submit" size="lg" disabled={submitting}>
+              {submitting ? "Generating…" : "Generate my plan"}
+            </Button>
+          ) : (
+            <Button key="next" type="button" size="lg" onClick={next}>
+              Next <ArrowRight aria-hidden />
+            </Button>
+          )}
+        </StickyActionBar>
       </form>
     </div>
   );
@@ -483,33 +486,31 @@ function RatePreview({ values, unit }: { values: Watched; unit: WeightUnit }) {
   const tooFast = rate > MAX_WEEKLY_RATE_KG;
   const aggressive = rate > w * AGGRESSIVE_RATE_FRACTION;
 
+  const note = tooFast
+    ? `More than ${MAX_WEEKLY_RATE_KG} kg (${bodyWeightDelta(MAX_WEEKLY_RATE_KG, "lb", 1)} lb) a week isn't realistic. Choose a longer timeline.`
+    : aggressive
+      ? "Fast: more than 1% of body weight per week is hard to sustain."
+      : "Sustainable pace.";
+
   return (
-    <div
-      className={cn(
-        "flex items-start gap-3 rounded-xl border px-4 py-3 text-sm",
-        tooFast ? "border-destructive/50 bg-destructive/5" : aggressive ? "border-amber-500/50 bg-amber-500/5" : "border-emerald-600/40 bg-emerald-600/5",
-      )}
-      aria-live="polite"
-    >
+    <Card variant="inset" className="gap-3" aria-live="polite">
+      <p className="type-stat">
+        ≈ {bodyWeightDelta(rate, unit)} {unit} per week
+        {values.targetType === "bodyFat" && <span className="type-unit"> · target ≈ {formatBodyWeight(target, unit)}</span>}
+      </p>
+      {/* Pace warnings are shown right here, in full; the live region above announces them, so no extra role. */}
       {tooFast || aggressive ? (
-        <CircleAlert className={cn("mt-0.5 size-4 shrink-0", tooFast ? "text-destructive" : "text-amber-600")} aria-hidden />
+        <Alert variant={tooFast ? "destructive" : "warning"} role={undefined}>
+          <CircleAlert aria-hidden />
+          <AlertDescription className="text-foreground">{note}</AlertDescription>
+        </Alert>
       ) : (
-        <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
+        <p className="flex items-center gap-1.5 text-sm font-medium text-success-text">
+          <CircleCheck className="size-4 shrink-0" aria-hidden />
+          <span>{note}</span>
+        </p>
       )}
-      <div>
-        <p className="font-medium">
-          ≈ {bodyWeightDelta(rate, unit)} {unit} per week
-          {values.targetType === "bodyFat" && <span className="font-normal text-muted-foreground"> · target ≈ {formatBodyWeight(target, unit)}</span>}
-        </p>
-        <p className="text-muted-foreground">
-          {tooFast
-            ? `More than ${MAX_WEEKLY_RATE_KG} kg (${bodyWeightDelta(MAX_WEEKLY_RATE_KG, "lb", 1)} lb) a week isn't realistic. Choose a longer timeline.`
-            : aggressive
-              ? "Fast: more than 1% of body weight per week is hard to sustain."
-              : "Sustainable pace."}
-        </p>
-      </div>
-    </div>
+    </Card>
   );
 }
 
@@ -573,18 +574,18 @@ function ConfirmStep({ values, today, onEdit, unit }: { values: Watched; today: 
   ] as const;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {preview && (
-        <div className="rounded-2xl bg-primary px-5 py-4 text-primary-foreground">
-          <p className="text-sm opacity-80">Your daily target will be about</p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums">{preview.calorieTarget.toLocaleString()} kcal</p>
-          <p className="mt-1 text-sm opacity-80 tabular-nums">
+        <Card variant="hero" className="gap-1">
+          <p className="text-[13px] leading-[18px] text-muted-foreground">Your daily target will be about</p>
+          <p className="type-hero">{preview.calorieTarget.toLocaleString()} kcal</p>
+          <p className="mt-1 text-sm text-muted-foreground tabular-nums">
             Protein {preview.proteinG} g · Fat {preview.fatG} g · Carbs {preview.carbG} g
           </p>
-        </div>
+        </Card>
       )}
       {preview?.flags.map((f) => (
-        <Alert key={f}>
+        <Alert key={f} variant={f === "BELOW_SAFE_MINIMUM" || f === "UNDER_18" ? "destructive" : "warning"}>
           <CircleAlert aria-hidden />
           <AlertTitle>{SAFETY_FLAG_MESSAGES[f].title}</AlertTitle>
           <AlertDescription>{SAFETY_FLAG_MESSAGES[f].body}</AlertDescription>
@@ -592,24 +593,24 @@ function ConfirmStep({ values, today, onEdit, unit }: { values: Watched; today: 
       ))}
 
       {sections.map((s) => (
-        <section key={s.title} className="rounded-xl border bg-card">
-          <div className="flex items-center justify-between border-b px-4 py-2.5">
-            <h2 className="text-sm font-medium">{s.title}</h2>
-            <Button type="button" variant="ghost" size="sm" onClick={() => onEdit(s.step)}>
+        <section key={s.title} className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card">
+          <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border/70 py-1 pr-2 pl-4">
+            <h2 className="text-[15px] leading-5 font-semibold">{s.title}</h2>
+            <Button type="button" variant="ghost" size="sm" className="text-brand-text" onClick={() => onEdit(s.step)}>
               <Pencil aria-hidden /> Edit
             </Button>
           </div>
-          <dl className="divide-y">
+          <dl className="divide-y divide-border/70">
             {s.rows.map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 px-4 py-2.5 text-sm">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="text-right font-medium">{v}</dd>
+              <div key={k} className="flex justify-between gap-4 px-4 py-3 text-sm">
+                <dt className="shrink-0 text-muted-foreground">{k}</dt>
+                <dd className="min-w-0 text-right font-medium">{v}</dd>
               </div>
             ))}
           </dl>
         </section>
       ))}
-      <p className="text-center text-sm text-muted-foreground">{DISCLAIMER}</p>
+      <p className="text-center text-[13px] leading-[18px] text-muted-foreground">{DISCLAIMER}</p>
     </div>
   );
 }

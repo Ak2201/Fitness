@@ -3,9 +3,16 @@
 import { strToU8, zipSync } from "fflate";
 import { Download, Images, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/layout/SectionHeader";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { StatusMessage } from "@/components/ui/status";
 import { clearDeviceData } from "@/components/pwa/deviceData";
+import { cn } from "@/lib/utils";
+import { cardSection, fieldErrorText, pageGrid } from "../styles";
 import { deleteAccount, photoDownloadLinks } from "./actions";
 
 function saveFile(data: Blob, name: string) {
@@ -55,29 +62,34 @@ export function DataControls() {
     });
 
   return (
-    <div className="grid gap-5">
-      <section className="grid gap-3 rounded-xl border bg-card p-4" aria-labelledby="export-h">
-        <h2 id="export-h" className="font-semibold">
-          Download a copy
-        </h2>
+    <div className={pageGrid}>
+      <section className={cardSection} aria-labelledby="export-h">
+        <div className="flex min-w-0 items-center gap-3">
+          <IconTile size="lg">
+            <Download />
+          </IconTile>
+          <SectionHeader id="export-h" title="Download a copy" />
+        </div>
         <p className="text-sm text-muted-foreground">
           A ZIP of spreadsheet files (CSV): food, workouts and sets, weigh-ins, measurements, activity, plans and settings.
         </p>
-        <a href="/api/export" download className="flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">
-          <Download className="size-4" aria-hidden /> Download my data
-        </a>
-        <Button variant="outline" className="h-11" onClick={downloadPhotos} disabled={pending}>
-          <Images aria-hidden /> Download photos
-        </Button>
+        <div className="grid gap-3">
+          <a href="/api/export" download className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "w-full")}>
+            <Download aria-hidden /> Download my data
+          </a>
+          <Button variant="outline" size="lg" className="w-full" onClick={downloadPhotos} disabled={pending}>
+            <Images aria-hidden /> Download photos
+          </Button>
+        </div>
         {photoState && (
-          <p role="status" className="text-sm text-muted-foreground">
+          <StatusMessage tone="info" role="status" className="rounded-2xl">
             {photoState}
-          </p>
+          </StatusMessage>
         )}
       </section>
 
-      <section className="grid gap-3 rounded-xl border border-destructive/40 bg-card p-4" aria-labelledby="delete-h">
-        <h2 id="delete-h" className="font-semibold text-destructive">
+      <section className={cn(cardSection, "border-destructive/40")} aria-labelledby="delete-h">
+        <h2 id="delete-h" className="text-base font-semibold text-danger-text">
           Delete my account
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -85,27 +97,27 @@ export function DataControls() {
           might want it.
         </p>
         {deleting ? (
-          <div role="alertdialog" aria-labelledby="delete-q" className="grid gap-2">
-            <label id="delete-q" htmlFor="delete-confirm" className="text-sm font-medium">
+          <Card variant="tint" tone="danger" role="alertdialog" aria-labelledby="delete-q" className="gap-3">
+            <Label id="delete-q" htmlFor="delete-confirm" className="gap-1 leading-5">
               Type <span className="font-mono">DELETE</span> to confirm
-            </label>
-            <Input id="delete-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" autoCapitalize="characters" className="h-11 text-base" />
-            <div className="flex gap-2">
-              <Button variant="outline" className="h-11 flex-1" onClick={() => setDeleting(false)} disabled={pending}>
+            </Label>
+            <Input id="delete-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" autoCapitalize="characters" />
+            <div className="flex flex-wrap gap-3">
+              <Button variant="outline" className="flex-1" onClick={() => setDeleting(false)} disabled={pending}>
                 Keep my account
               </Button>
-              <Button variant="destructive" className="h-11 flex-1" onClick={remove} disabled={pending || confirm !== "DELETE"}>
+              <Button variant="destructive-solid" className="flex-1" onClick={remove} disabled={pending || confirm !== "DELETE"}>
                 {pending ? "Deleting…" : "Delete everything"}
               </Button>
             </div>
-          </div>
+          </Card>
         ) : (
-          <Button variant="outline" className="h-11 border-destructive/40 text-destructive" onClick={() => setDeleting(true)}>
+          <Button variant="destructive" size="lg" className="w-full" onClick={() => setDeleting(true)}>
             <Trash2 aria-hidden /> Delete my account…
           </Button>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className={fieldErrorText}>
             {error}
           </p>
         )}

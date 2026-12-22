@@ -1,26 +1,22 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
 import { toTimeInput } from "@/lib/reminders/vapid";
+import { pageGrid } from "../styles";
 import { RemindersForm } from "./RemindersForm";
 
 export const metadata: Metadata = { title: "Reminders" };
 
 export default function RemindersPage() {
   return (
-    <div className="grid gap-5">
-      <Link href="/more" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" aria-hidden /> More
-      </Link>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Reminders</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          A nudge to log meals, weigh in, or train. Skipped automatically when you&apos;ve already done it that day.
-        </p>
-      </div>
+    <div className={pageGrid}>
+      <PageHeader
+        title="Reminders"
+        description="A nudge to log meals, weigh in, or train. Skipped automatically when you've already done it that day."
+        back={{ href: "/more", label: "More" }}
+      />
       <Suspense fallback={<PageSkeleton hero={false} cards={2} />}>
         <RemindersContent />
       </Suspense>

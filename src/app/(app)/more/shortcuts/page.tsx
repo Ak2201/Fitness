@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
+import { pageGrid } from "../styles";
 import { ShortcutGuides } from "./ShortcutGuides";
 import { TokenManager } from "./TokenManager";
 
@@ -12,16 +12,12 @@ export const metadata: Metadata = { title: "Shortcuts" };
 
 export default function ShortcutsPage() {
   return (
-    <div className="grid gap-5">
-      <Link href="/more" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" aria-hidden /> More
-      </Link>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">iPhone Shortcuts</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Log your weight or a quick meal with Siri, and sync your Apple Watch and Health data automatically.
-        </p>
-      </div>
+    <div className={pageGrid}>
+      <PageHeader
+        title="iPhone Shortcuts"
+        description="Log your weight or a quick meal with Siri, and sync your Apple Watch and Health data automatically."
+        back={{ href: "/more", label: "More" }}
+      />
       <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
         <ShortcutsContent />
       </Suspense>

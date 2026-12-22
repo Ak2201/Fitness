@@ -3,6 +3,7 @@
 import { Check, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { readTheme, subscribeTheme, writeTheme } from "@/components/theme/themeStore";
+import { IconTile } from "@/components/ui/icon-tile";
 import type { ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +31,7 @@ const OPTIONS: {
 export function ThemePicker() {
   const choice = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as ThemeChoice);
   return (
-    <fieldset className="grid gap-2">
+    <fieldset className="grid gap-3">
       <legend className="sr-only">Theme</legend>
       {OPTIONS.map(({ value, label, detail, icon: Icon }) => {
         const on = choice === value;
@@ -38,21 +39,25 @@ export function ThemePicker() {
           <label
             key={value}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-              on ? "border-brand bg-brand/5" : "hover:bg-muted/50",
+              "flex min-h-16 min-w-0 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 transition-[color,background-color,border-color,transform] duration-(--dur-fast) active:scale-[0.98]",
+              "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+              on ? "border-brand bg-brand-soft" : "border-border-strong/40 bg-card hover:bg-surface-2",
             )}
           >
             <input type="radio" name="theme" value={value} checked={on} onChange={() => writeTheme(value)} className="sr-only" />
-            <Icon className={cn("size-5", on ? "text-brand-text" : "text-muted-foreground")} aria-hidden />
-            <span className="flex-1">
-              <span className="block font-medium">{label}</span>
-              <span className="block text-sm text-muted-foreground">{detail}</span>
+            <IconTile tone={on ? "brand" : "neutral"} className={on ? "bg-card" : undefined}>
+              <Icon />
+            </IconTile>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] leading-5 font-medium">{label}</span>
+              <span className="block text-[13px] leading-[18px] text-muted-foreground">{detail}</span>
             </span>
-            {on && <Check className="size-5 text-brand-text" aria-hidden />}
+            {/* The check (with the tint and border) marks the selected tile, so it is never colour alone. */}
+            <Check className={cn("size-[18px] shrink-0 text-brand-text", !on && "invisible")} aria-hidden />
           </label>
         );
       })}
-      <p className="pt-1 text-sm text-muted-foreground">Saved on this device only.</p>
+      <p className="text-[13px] leading-[18px] text-muted-foreground">Saved on this device only.</p>
     </fieldset>
   );
 }

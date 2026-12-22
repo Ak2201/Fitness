@@ -1,11 +1,16 @@
 "use client";
 
-import { Bell, BellOff, Send } from "lucide-react";
+import { Bell, BellOff, Info, Send, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { SectionHeader } from "@/components/layout/SectionHeader";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status";
 import { base64UrlToBytes } from "@/lib/reminders/vapid";
 import { installHint } from "@/lib/pwa/install";
+import { caption, cardSection, pageGrid } from "../styles";
 import { removePushSubscription, savePushSubscription, saveReminderSettings, sendTestReminder } from "./actions";
 
 type Times = { breakfast: string; lunch: string; dinner: string; weighIn: string; gym: string };
@@ -102,85 +107,98 @@ export function RemindersForm({ initial, vapidPublicKey, phones }: { initial: Ti
     });
 
   return (
-    <div className="grid gap-5">
-      <section className="grid gap-3 rounded-xl border bg-card p-4" aria-labelledby="phone-h">
-        <h2 id="phone-h" className="font-semibold">
-          This phone
-        </h2>
+    <div className={pageGrid}>
+      <section className={cardSection} aria-labelledby="phone-h">
+        <SectionHeader id="phone-h" title="This phone" />
         {phone === "install" && (
-          <p className="text-sm text-muted-foreground">
-            On iPhone, reminders work in the installed app: tap Share, then Add to Home Screen, and open it from your home screen.
-          </p>
+          <Alert role={undefined}>
+            <Info aria-hidden />
+            <AlertDescription className="text-foreground">
+              On iPhone, reminders work in the installed app: tap Share, then Add to Home Screen, and open it from your home screen.
+            </AlertDescription>
+          </Alert>
         )}
-        {phone === "unsupported" && <p className="text-sm text-muted-foreground">This browser can&apos;t show notifications.</p>}
+        {phone === "unsupported" && (
+          <Alert variant="warning" role={undefined}>
+            <TriangleAlert aria-hidden />
+            <AlertDescription className="text-foreground">This browser can&apos;t show notifications.</AlertDescription>
+          </Alert>
+        )}
         {phone === "denied" && (
-          <p className="text-sm text-muted-foreground">Notifications are blocked for this site. Allow them in your phone&apos;s settings, then come back.</p>
+          <Alert variant="warning" role={undefined}>
+            <TriangleAlert aria-hidden />
+            <AlertDescription className="text-foreground">
+              Notifications are blocked for this site. Allow them in your phone&apos;s settings, then come back.
+            </AlertDescription>
+          </Alert>
         )}
         {(phone === "off" || phone === "checking") && (
-          <Button className="h-11" onClick={turnOn} disabled={pending || phone === "checking"}>
+          <Button onClick={turnOn} disabled={pending || phone === "checking"}>
             <Bell aria-hidden /> Turn on notifications
           </Button>
         )}
         {phone === "on" && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="h-11 flex-1" onClick={test} disabled={pending}>
+            <Button variant="outline" className="flex-1" onClick={test} disabled={pending}>
               <Send aria-hidden /> Send a test
             </Button>
-            <Button variant="ghost" className="h-11" onClick={turnOff} disabled={pending}>
+            <Button variant="ghost" onClick={turnOff} disabled={pending}>
               <BellOff aria-hidden /> Turn off
             </Button>
           </div>
         )}
         {phones > (phone === "on" ? 1 : 0) && (
-          <p className="text-xs text-muted-foreground">
+          <p className={caption}>
             Also on {phones - (phone === "on" ? 1 : 0)} other {phones - (phone === "on" ? 1 : 0) === 1 ? "device" : "devices"}.
           </p>
         )}
-        <p className="text-xs text-muted-foreground">Notifications only say what to log, never your weight, food or other health details.</p>
+        <p className={caption}>Notifications only say what to log, never your weight, food or other health details.</p>
       </section>
 
-      <section className="grid gap-1 rounded-xl border bg-card p-2" aria-labelledby="times-h">
-        <h2 id="times-h" className="px-2 pt-2 pb-1 font-semibold">
-          When
-        </h2>
-        {ROWS.map((r) => {
-          const on = times[r.key] !== "";
-          return (
-            <div key={r.key} className="flex items-center gap-3 rounded-lg px-2 py-2">
-              <input
-                type="checkbox"
-                id={`on-${r.key}`}
-                checked={on}
-                onChange={(e) => setTimes((t) => ({ ...t, [r.key]: e.target.checked ? r.fallback : "" }))}
-                className="size-5 accent-primary"
-              />
-              <label htmlFor={`on-${r.key}`} className="min-w-0 flex-1">
-                <span className="block font-medium">{r.label}</span>
-                <span className="block text-xs text-muted-foreground">{r.detail}</span>
-              </label>
-              <input
-                type="time"
-                aria-label={`${r.label} reminder time`}
-                value={times[r.key]}
-                min="04:00"
-                max="23:00"
-                disabled={!on}
-                onChange={(e) => setTimes((t) => ({ ...t, [r.key]: e.target.value }))}
-                aria-invalid={Boolean(fieldErrors[r.key])}
-                className="h-10 rounded-lg border border-input bg-background px-2 text-base tabular-nums disabled:opacity-40 aria-invalid:border-destructive"
-              />
-            </div>
-          );
-        })}
-        <Button className="m-2 h-11" onClick={save} disabled={pending}>
+      <section className={cardSection} aria-labelledby="times-h">
+        <SectionHeader id="times-h" title="When" />
+        <div className="-my-2 divide-y divide-border/70">
+          {ROWS.map((r) => {
+            const on = times[r.key] !== "";
+            return (
+              <div key={r.key} className="grid min-h-16 grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3 py-2">
+                <label htmlFor={`on-${r.key}`} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id={`on-${r.key}`}
+                    checked={on}
+                    onChange={(e) => setTimes((t) => ({ ...t, [r.key]: e.target.checked ? r.fallback : "" }))}
+                    className="size-5 shrink-0 rounded-[6px] accent-(--brand)"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[15px] leading-5 font-medium">{r.label}</span>
+                    <span className="block text-[13px] leading-[18px] text-muted-foreground">{r.detail}</span>
+                  </span>
+                </label>
+                <Input
+                  type="time"
+                  aria-label={`${r.label} reminder time`}
+                  value={times[r.key]}
+                  min="04:00"
+                  max="23:00"
+                  disabled={!on}
+                  onChange={(e) => setTimes((t) => ({ ...t, [r.key]: e.target.value }))}
+                  aria-invalid={Boolean(fieldErrors[r.key])}
+                  className="h-11 px-2 tabular-nums"
+                />
+              </div>
+            );
+          })}
+        </div>
+        <Button size="lg" className="w-full" onClick={save} disabled={pending}>
           {pending ? "Saving…" : "Save times"}
         </Button>
       </section>
 
       {message && (
-        <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-400" : "text-sm text-destructive"}>
+        <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"} className="rounded-2xl">
           {message.text}
-        </p>
+        </StatusMessage>
       )}
     </div>
   );

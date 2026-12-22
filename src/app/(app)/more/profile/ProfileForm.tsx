@@ -4,20 +4,28 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { TriangleAlert, UserRound } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
+import { StatusMessage } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 import { bodyDetailsChanged, cmToFeetInches, isUnder18, type ProfileValues } from "@/lib/validation/profile";
+import { caption, cardSection, fieldErrorText, insetBlock } from "../styles";
 import { saveProfile } from "./actions";
 
 type HeightUnit = "cm" | "ftin";
+
+/** A unit shown inside the right edge of its field. */
+const suffix = "pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-sm text-muted-foreground";
 
 const toNum = (s: string) => (s.trim() === "" ? Number.NaN : Number(s));
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T | ""; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="flex gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label={label}>
+    <div className={segmentedList} role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -25,9 +33,9 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn("h-10 flex-1 rounded-lg text-sm font-medium transition-colors", value === o.value ? "bg-background shadow-sm" : "text-muted-foreground")}
+          className={segmentedItem(value === o.value)}
         >
-          {o.label}
+          <span className="truncate">{o.label}</span>
         </button>
       ))}
     </div>
@@ -37,7 +45,7 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 function FieldError({ id, text }: { id: string; text?: string }) {
   if (!text) return null;
   return (
-    <p id={id} role="alert" className="text-sm text-destructive">
+    <p id={id} role="alert" className={fieldErrorText}>
       {text}
     </p>
   );
@@ -122,16 +130,16 @@ export function ProfileForm({ initial, today, preferFeet }: { initial: ProfileVa
   const describedBy = (id: string, hint?: string) => [errors[id] ? `${id}-error` : null, hint].filter(Boolean).join(" ") || undefined;
 
   return (
-    <section aria-labelledby="profile-title" className="rounded-3xl border bg-card p-4">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand-text" aria-hidden>
-          <UserRound className="size-5" />
-        </span>
-        <div>
-          <h2 id="profile-title" className="font-semibold">
+    <section aria-labelledby="profile-title" className={cardSection}>
+      <div className="flex min-w-0 items-center gap-3">
+        <IconTile size="lg" tone="brand">
+          <UserRound />
+        </IconTile>
+        <div className="min-w-0">
+          <h2 id="profile-title" className="text-base font-semibold">
             About you
           </h2>
-          <p className="text-sm text-muted-foreground">Your plan uses your age, sex and height.</p>
+          <p className={caption}>Your plan uses your age, sex and height.</p>
         </div>
       </div>
 
@@ -144,7 +152,6 @@ export function ProfileForm({ initial, today, preferFeet }: { initial: ProfileVa
             onChange={(e) => setName(e.target.value)}
             autoComplete="name"
             maxLength={80}
-            className="h-11"
             aria-invalid={errors.displayName ? true : undefined}
             aria-describedby={describedBy("displayName")}
           />
@@ -160,19 +167,20 @@ export function ProfileForm({ initial, today, preferFeet }: { initial: ProfileVa
             max={today}
             onChange={(e) => setDob(e.target.value)}
             autoComplete="bday"
-            className="h-11"
             aria-invalid={errors.dateOfBirth ? true : undefined}
             aria-describedby={describedBy("dateOfBirth", under18 ? "under18-note" : undefined)}
           />
           <FieldError id="dateOfBirth-error" text={errors.dateOfBirth} />
           {under18 && (
-            <div id="under18-note" className="flex gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-              <p>
-                You&apos;re under 18. Calorie and training targets here are made for adults. Please check them with a parent, doctor or coach.
-                This is not medical advice.
-              </p>
-            </div>
+            <Alert id="under18-note" variant="warning" role={undefined}>
+              <TriangleAlert aria-hidden />
+              <AlertDescription className="text-foreground">
+                <p>
+                  You&apos;re under 18. Calorie and training targets here are made for adults. Please check them with a parent, doctor or coach.
+                  This is not medical advice.
+                </p>
+              </AlertDescription>
+            </Alert>
           )}
         </div>
 
@@ -206,64 +214,68 @@ export function ProfileForm({ initial, today, preferFeet }: { initial: ProfileVa
               <Label htmlFor="heightCm" className="sr-only">
                 Height in centimetres
               </Label>
-              <div className="flex items-center gap-2">
+              <div className="relative">
                 <Input
                   id="heightCm"
                   inputMode="decimal"
                   value={cm}
                   onChange={(e) => {
-                  setHeightTouched(true);
-                  setCm(e.target.value);
-                }}
-                  className="h-11"
+                    setHeightTouched(true);
+                    setCm(e.target.value);
+                  }}
+                  className="pr-12"
                   aria-invalid={errors.height ? true : undefined}
                   aria-describedby={describedBy("height")}
                 />
-                <span className="text-sm text-muted-foreground">cm</span>
+                <span className={suffix}>cm</span>
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <Label htmlFor="heightFeet" className="sr-only">
-                Feet
-              </Label>
-              <Input
-                id="heightFeet"
-                inputMode="numeric"
-                value={feet}
-                onChange={(e) => {
-                  setHeightTouched(true);
-                  setFeet(e.target.value);
-                }}
-                className="h-11"
-                aria-invalid={errors.height ? true : undefined}
-                aria-describedby={describedBy("height")}
-              />
-              <span className="text-sm text-muted-foreground">ft</span>
-              <Label htmlFor="heightInches" className="sr-only">
-                Inches
-              </Label>
-              <Input
-                id="heightInches"
-                inputMode="decimal"
-                value={inches}
-                onChange={(e) => {
-                  setHeightTouched(true);
-                  setInches(e.target.value);
-                }}
-                className="h-11"
-                aria-invalid={errors.height ? true : undefined}
-                aria-describedby={describedBy("height")}
-              />
-              <span className="text-sm text-muted-foreground">in</span>
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+              <div className="relative min-w-0">
+                <Label htmlFor="heightFeet" className="sr-only">
+                  Feet
+                </Label>
+                <Input
+                  id="heightFeet"
+                  inputMode="numeric"
+                  value={feet}
+                  onChange={(e) => {
+                    setHeightTouched(true);
+                    setFeet(e.target.value);
+                  }}
+                  className="pr-10"
+                  aria-invalid={errors.height ? true : undefined}
+                  aria-describedby={describedBy("height")}
+                />
+                <span className={suffix}>ft</span>
+              </div>
+              <div className="relative min-w-0">
+                <Label htmlFor="heightInches" className="sr-only">
+                  Inches
+                </Label>
+                <Input
+                  id="heightInches"
+                  inputMode="decimal"
+                  value={inches}
+                  onChange={(e) => {
+                    setHeightTouched(true);
+                    setInches(e.target.value);
+                  }}
+                  className="pr-10"
+                  aria-invalid={errors.height ? true : undefined}
+                  aria-describedby={describedBy("height")}
+                />
+                <span className={suffix}>in</span>
+              </div>
             </div>
           )}
           <FieldError id="height-error" text={errors.height} />
-          <p className="text-xs text-muted-foreground">Saved in cm. This doesn&apos;t change your workout units.</p>
+          <p className={caption}>Saved in cm. This doesn&apos;t change your workout units.</p>
         </fieldset>
 
         {(bodyEdited || recalc) && (
-          <div role="note" className="rounded-2xl bg-muted p-3 text-sm">
+          <div role="note" className={cn(insetBlock, "text-sm")}>
             <p>
               Your targets use these.{" "}
               <Link href="/onboarding" className="font-medium text-brand-text underline underline-offset-2">
@@ -271,16 +283,16 @@ export function ProfileForm({ initial, today, preferFeet }: { initial: ProfileVa
               </Link>{" "}
               to recalculate.
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">This is not medical advice.</p>
+            <p className={cn(caption, "mt-1")}>This is not medical advice.</p>
           </div>
         )}
 
         {message && (
-          <p role={message.ok ? "status" : "alert"} className={cn("text-sm", message.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>
+          <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"}>
             {message.text}
-          </p>
+          </StatusMessage>
         )}
-        <Button type="submit" className="h-11 bg-brand text-brand-foreground hover:bg-brand/90" disabled={pending}>
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {pending ? "Saving…" : "Save profile"}
         </Button>
       </form>

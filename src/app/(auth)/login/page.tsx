@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Log in" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+    <Suspense fallback={<Skeleton className="h-96 w-full rounded-2xl" />}>
       <Login searchParams={searchParams} />
     </Suspense>
   );

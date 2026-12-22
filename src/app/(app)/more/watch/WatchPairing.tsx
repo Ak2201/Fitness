@@ -1,12 +1,18 @@
 "use client";
 
-import { Check, Trash2, Watch } from "lucide-react";
+import { Trash2, Watch, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { SectionHeader } from "@/components/layout/SectionHeader";
 import { LocalTime } from "@/components/LocalTime";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StatusMessage } from "@/components/ui/status";
+import { caption, cardSection, fieldErrorText } from "../styles";
 import { createWatchPairing, signOutWatch } from "./actions";
 import { openSeparateSession } from "./separateSession";
 
@@ -79,37 +85,35 @@ export function WatchPairing({ email, devices }: { email: string | null; devices
 
   return (
     <>
-      <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="pair-h">
-        <div>
-          <h2 id="pair-h" className="flex items-center gap-2 font-semibold">
-            <Watch className="size-4" aria-hidden /> Pair a watch
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+      <section className={cardSection} aria-labelledby="pair-h">
+        <div className="grid gap-1">
+          <SectionHeader id="pair-h" icon={Watch} title="Pair a watch" />
+          <p className="text-sm text-muted-foreground">
             Open FitPlan on your watch, then confirm your password here to get a code. Type the code on the watch. Your password never goes on
             the watch.
           </p>
         </div>
 
         {code && pairedNow ? (
-          <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/5 p-3 text-sm font-medium">
-            <Check className="size-4 text-emerald-600" aria-hidden /> Paired. Your watch is ready.
-          </div>
+          <StatusMessage tone="success" role="status">
+            Paired. Your watch is ready.
+          </StatusMessage>
         ) : code && left > 0 ? (
-          <div role="status" className="grid justify-items-center gap-2 rounded-lg border border-brand/40 bg-brand/5 p-4 text-center">
+          <Card variant="inset" role="status" className="items-center gap-2 text-center">
             <p className="text-sm text-muted-foreground">Type this code on your watch</p>
-            <p className="font-mono text-4xl font-bold tracking-[0.15em] tabular-nums" aria-label={`Pairing code ${code.code.split("").join(" ")}`}>
+            <p className="font-mono text-3xl font-semibold tracking-[0.2em] text-foreground tabular-nums" aria-label={`Pairing code ${code.code.split("").join(" ")}`}>
               {code.code}
             </p>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className={`${caption} tabular-nums`}>
               Works once · expires in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
             </p>
-            <Button type="button" variant="ghost" size="sm" onClick={() => signOut(code.deviceId)} disabled={pending}>
+            <Button type="button" variant="ghost" onClick={() => signOut(code.deviceId)} disabled={pending}>
               Cancel
             </Button>
-          </div>
+          </Card>
         ) : (
-          <form onSubmit={pair} className="grid gap-3">
-            {code && <p className="text-sm text-destructive">That code expired. Make a new one.</p>}
+          <form onSubmit={pair} className="grid gap-4">
+            {code && <p className={fieldErrorText}>That code expired. Make a new one.</p>}
             <div className="grid gap-1.5">
               <Label htmlFor="watch-name">Watch name</Label>
               <Input id="watch-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
@@ -125,45 +129,46 @@ export function WatchPairing({ email, devices }: { email: string | null; devices
                 required
               />
             </div>
-            <Button type="submit" className="h-11 bg-brand text-brand-foreground hover:bg-brand/90" disabled={pending || !password}>
+            <Button type="submit" size="lg" className="w-full" disabled={pending || !password}>
               {pending ? "Getting a code…" : "Get pairing code"}
             </Button>
           </form>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className={fieldErrorText}>
             {error}
           </p>
         )}
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4" aria-labelledby="watches-h">
-        <h2 id="watches-h" className="font-semibold">
-          Your watches and keys
-        </h2>
+      <section className={cardSection} aria-labelledby="watches-h">
+        <SectionHeader id="watches-h" title="Your watches and keys" />
         {paired.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No watches paired or Shortcut keys yet.</p>
+          <EmptyState icon={Watch} compact>
+            No watches paired or Shortcut keys yet.
+          </EmptyState>
         ) : (
-          <ul className="divide-y">
+          <ul className="-my-2 divide-y divide-border/70">
             {paired.map((d) => (
-              <li key={d.id} className="flex items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{d.name}</p>
-                  <p className="text-xs text-muted-foreground">
+              <li key={d.id} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+                <IconTile>{d.kind === "shortcut" ? <Zap /> : <Watch />}</IconTile>
+                <div className="min-w-0 flex-1 basis-32">
+                  <p className="truncate text-[15px] leading-5 font-medium">{d.name}</p>
+                  <p className={caption}>
                     {d.kind === "shortcut" ? "Key made" : "Paired"} <LocalTime iso={d.paired_at} /> · last used <LocalTime iso={d.last_seen_at} />
                   </p>
                 </div>
                 {confirming === d.id ? (
-                  <div className="flex gap-1">
-                    <Button type="button" size="sm" variant="destructive" onClick={() => signOut(d.id)} disabled={pending}>
+                  <div className="flex shrink-0 gap-2">
+                    <Button type="button" size="sm" variant="destructive-solid" onClick={() => signOut(d.id)} disabled={pending}>
                       Sign out
                     </Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(null)}>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(null)}>
                       Keep
                     </Button>
                   </div>
                 ) : (
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(d.id)} aria-label={`Sign out ${d.name}`}>
+                  <Button type="button" size="icon-sm" variant="destructive" onClick={() => setConfirming(d.id)} aria-label={`Sign out ${d.name}`}>
                     <Trash2 aria-hidden />
                   </Button>
                 )}
@@ -171,7 +176,7 @@ export function WatchPairing({ email, devices }: { email: string | null; devices
             ))}
           </ul>
         )}
-        <p className="text-xs text-muted-foreground">Signing a watch or key out stops it at once. Its logged workouts stay.</p>
+        <p className={caption}>Signing a watch or key out stops it at once. Its logged workouts stay.</p>
       </section>
     </>
   );

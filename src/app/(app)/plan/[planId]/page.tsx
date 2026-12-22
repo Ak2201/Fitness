@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CalendarDays, CircleAlert, Dumbbell, Footprints, RefreshCw } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionHeader } from "@/components/layout/SectionHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { CardioPlanCard } from "@/components/training/CardioPlanCard";
 import { DayTypeTargets } from "@/components/training/DayTypeTargets";
@@ -12,6 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatGrid, StatTile } from "@/components/ui/stat";
 import { requireUser } from "@/lib/auth/session";
 import { bodyWeightDelta, formatBodyWeight } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
@@ -81,51 +84,52 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
   const targetW = plan.target_weight_kg !== null ? Number(plan.target_weight_kg) : null;
 
   const macros = [
-    { label: "Protein", g: plan.protein_g, kcal: plan.protein_g * KCAL_PER_G.protein, color: "bg-sky-500" },
-    { label: "Fat", g: plan.fat_g, kcal: plan.fat_g * KCAL_PER_G.fat, color: "bg-amber-500" },
-    { label: "Carbs", g: plan.carb_g, kcal: plan.carb_g * KCAL_PER_G.carbs, color: "bg-emerald-500" },
+    { label: "Protein", g: plan.protein_g, kcal: plan.protein_g * KCAL_PER_G.protein, color: "bg-macro-protein" },
+    { label: "Fat", g: plan.fat_g, kcal: plan.fat_g * KCAL_PER_G.fat, color: "bg-macro-fat" },
+    { label: "Carbs", g: plan.carb_g, kcal: plan.carb_g * KCAL_PER_G.carbs, color: "bg-macro-carbs" },
   ];
   const macroKcal = macros.reduce((s, m) => s + m.kcal, 0) || 1;
 
   return (
-    <div className="grid gap-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted-foreground">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader
+        title="Your plan"
+        overline={
+          <>
             {GOAL_LABELS[goal].label} · created {fmtDate(plan.created_at.slice(0, 10))}
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight">Your plan</h1>
-        </div>
-        <Badge variant="outline">v{plan.version}</Badge>
-      </div>
+          </>
+        }
+        actions={<Badge variant="outline">v{plan.version}</Badge>}
+      />
 
       {/* Headline numbers */}
-      <section className="rounded-2xl bg-primary px-5 py-5 text-primary-foreground">
-        <p className="text-sm opacity-80">Daily calorie target</p>
-        <p className="mt-1 text-4xl font-semibold tabular-nums">
-          {fmt(plan.calorie_target)} <span className="text-lg font-normal opacity-80">kcal</span>
-        </p>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {macros.map((m) => (
-            <div key={m.label} className="rounded-xl bg-primary-foreground/10 px-3 py-2">
-              <p className="text-xs opacity-80">{m.label}</p>
-              <p className="text-lg font-semibold tabular-nums">{m.g} g</p>
-            </div>
-          ))}
+      <Card variant="hero" className="gap-4">
+        <div className="grid gap-1">
+          <p className="text-[13px] leading-[18px] text-muted-foreground">Daily calorie target</p>
+          <p>
+            <span className="type-hero">{fmt(plan.calorie_target)}</span> <span className="type-unit">kcal</span>
+          </p>
         </div>
-        <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-primary-foreground/20" aria-hidden>
+        <StatGrid cols={3}>
           {macros.map((m) => (
-            <div key={m.label} className={m.color} style={{ width: `${(m.kcal / macroKcal) * 100}%` }} />
+            <StatTile key={m.label} label={m.label} value={m.g} unit="g" />
           ))}
+        </StatGrid>
+        <div className="grid gap-2">
+          <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+            {macros.map((m) => (
+              <div key={m.label} className={m.color} style={{ width: `${(m.kcal / macroKcal) * 100}%` }} />
+            ))}
+          </div>
+          <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">
+            {macros.map((m) => `${m.label} ${Math.round((m.kcal / macroKcal) * 100)}%`).join(" · ")}
+          </p>
         </div>
-        <p className="mt-2 text-xs opacity-80">
-          {macros.map((m) => `${m.label} ${Math.round((m.kcal / macroKcal) * 100)}%`).join(" · ")}
-        </p>
-      </section>
+      </Card>
 
       {/* Safety flags: shown openly, never silently clamped */}
       {flags.map((f) => (
-        <Alert key={f} variant={f === "BELOW_SAFE_MINIMUM" || f === "UNDER_18" ? "destructive" : "default"}>
+        <Alert key={f} variant={f === "BELOW_SAFE_MINIMUM" || f === "UNDER_18" ? "destructive" : "warning"}>
           <CircleAlert aria-hidden />
           <AlertTitle>{SAFETY_FLAG_MESSAGES[f].title}</AlertTitle>
           <AlertDescription>{SAFETY_FLAG_MESSAGES[f].body}</AlertDescription>
@@ -168,22 +172,22 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CalendarDays className="size-4" aria-hidden /> Timeline
+              <CalendarDays className="size-4 text-muted-foreground" aria-hidden /> Timeline
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <div className="flex items-center justify-between text-sm">
-              <div>
-                <p className="text-muted-foreground">Start</p>
-                <p className="text-lg font-semibold tabular-nums">{w(startW)}</p>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <div className="min-w-0">
+                <p className="text-[13px] leading-[18px] text-muted-foreground">Start</p>
+                <p className="type-stat">{w(startW)}</p>
               </div>
-              <ArrowRight className="size-5 text-muted-foreground" aria-hidden />
-              <div className="text-right">
-                <p className="text-muted-foreground">Target</p>
-                <p className="text-lg font-semibold tabular-nums">
+              <ArrowRight className="size-5 shrink-0 text-subtle" aria-hidden />
+              <div className="min-w-0 text-right">
+                <p className="text-[13px] leading-[18px] text-muted-foreground">Target</p>
+                <p className="type-stat">
                   {w(targetW)}
                   {plan.target_body_fat_pct !== null && (
-                    <span className="ml-1 text-sm font-normal text-muted-foreground">
+                    <span className="type-unit ml-1">
                       ({Number(plan.target_body_fat_pct)}% BF)
                     </span>
                   )}
@@ -230,12 +234,10 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
       {loaded && week ? (
         <>
           <section className="grid gap-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold">Weekly schedule</h2>
-              <p className="text-sm text-muted-foreground">
-                {SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}
-              </p>
-            </div>
+            <SectionHeader
+              title="Weekly schedule"
+              action={<p className="min-w-0 truncate text-sm text-muted-foreground">{SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}</p>}
+            />
             <WeekList days={week} />
             <p className="text-sm text-muted-foreground">
               Add weight when you hit the top of the rep range on every set. Every {loaded.program.deload_every_weeks}th
@@ -248,7 +250,7 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
             plan.training_day_carb_g !== null &&
             plan.rest_day_carb_g !== null && (
               <section className="grid gap-3">
-                <h2 className="text-lg font-semibold">Training vs rest days</h2>
+                <SectionHeader title="Training vs rest days" />
                 <DayTypeTargets
                   training={{ calories: plan.training_day_calories, carbG: plan.training_day_carb_g }}
                   rest={{ calories: plan.rest_day_calories, carbG: plan.rest_day_carb_g }}
@@ -259,7 +261,7 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
             )}
 
           <section className="grid gap-3">
-            <h2 className="text-lg font-semibold">Cardio plan</h2>
+            <SectionHeader title="Cardio plan" />
             <CardioPlanCard plan={loaded.program.cardio_plan} />
           </section>
         </>
@@ -267,13 +269,13 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
         <GenerateScheduleForm planId={plan.id} />
       )}
 
-      <p className="text-center text-sm text-muted-foreground">{DISCLAIMER}</p>
+      <p className="text-center text-[13px] leading-[18px] text-muted-foreground">{DISCLAIMER}</p>
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Link href="/dashboard" className={cn(buttonVariants(), "h-12")}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link href="/dashboard" className={buttonVariants({ size: "lg" })}>
           Go to Today <ArrowRight aria-hidden />
         </Link>
-        <Link href="/onboarding" className={cn(buttonVariants({ variant: "outline" }), "h-12")}>
+        <Link href="/onboarding" className={buttonVariants({ variant: "outline", size: "lg" })}>
           <RefreshCw aria-hidden /> Update my plan
         </Link>
       </div>
@@ -283,12 +285,12 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
 
 function Step({ label, value, note, strong }: { label: string; value: string; note?: string; strong?: boolean }) {
   return (
-    <li className={cn("flex items-start justify-between gap-4", strong && "border-t pt-3")}>
-      <div>
-        <p className={cn(strong ? "font-semibold" : "font-medium")}>{label}</p>
-        {note && <p className="text-muted-foreground">{note}</p>}
+    <li className={cn("flex items-start justify-between gap-4", strong && "border-t border-border/70 pt-3")}>
+      <div className="min-w-0">
+        <p className={cn("text-[15px] leading-5", strong ? "font-semibold" : "font-medium")}>{label}</p>
+        {note && <p className="text-[13px] leading-[18px] text-muted-foreground">{note}</p>}
       </div>
-      <p className={cn("shrink-0 tabular-nums", strong ? "text-base font-semibold" : "font-medium")}>{value}</p>
+      <p className={cn("shrink-0 text-[15px] leading-5 tabular-nums", strong ? "font-semibold" : "font-medium")}>{value}</p>
     </li>
   );
 }

@@ -162,11 +162,11 @@ export function ShortcutGuides({ baseUrl }: { baseUrl: string }) {
           Add <b>Repeat with Each</b> over that Dictionary Value. Inside the repeat, add:
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             <li>
-              Three <b>Get Dictionary Value</b> actions on the Repeat Item: <Code>start</Code>, <Code>end</Code> and <Code>kcal</Code>.
+              <b>Get Dictionary Value</b> actions on the Repeat Item: <Code>start</Code>, <Code>end</Code>, <Code>minutes</Code> and <Code>kcal</Code>.
             </li>
             <li>
-              <b>Log Workout</b>: Type <b>Traditional Strength Training</b>, Start Date = start, End Date = end, Calories = kcal. Keep this type even for cardio days, so the
-              app recognises the workout when it comes back from Health.
+              <b>Log Workout</b>: Type <b>Traditional Strength Training</b>, Start Date = start, End Date = end (if it asks for a Duration instead, use minutes),
+              Calories = kcal. Keep this type even for cardio days, so the app recognises the workout when it comes back from Health.
             </li>
             <li>
               <b>Get Contents of URL</b>: <Url baseUrl={baseUrl} path="/api/shortcuts/health/saved" />, Method <b>POST</b>, the same Authorization header, Request Body{" "}
@@ -175,7 +175,7 @@ export function ShortcutGuides({ baseUrl }: { baseUrl: string }) {
           </ul>
         </li>
         <li className="text-muted-foreground">
-          Only workouts finished in the last 3 days are offered. Workouts from the FitPlan watch app are left out (the watch saves them itself), and so are imported ones. The
+          Only workouts finished in the last 3 days are offered. Workouts started on the FitPlan watch app are left out (the watch saves them itself), and so are imported ones. The
           calories are an estimate from the workout&apos;s length and your weight; if you wear an Apple Watch at the gym, you can leave Calories empty, as the Watch already
           measures your energy. Nothing is counted twice: when this sync or a full Health export brings a saved workout back, a strength workout starting within 3 minutes of a
           gym session in the app is treated as that session.

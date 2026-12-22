@@ -26,7 +26,7 @@ describe("ShortcutGuides: FitPlan Sync saves phone workouts to Apple Health", ()
     render(<ShortcutGuides baseUrl="https://fitplan.example" />);
     const guide = within(document.getElementById("health-sync")!);
     expect(guide.getByText(/within 3 minutes of a\s+gym session/)).toBeTruthy();
-    expect(guide.getByText(/watch app are left out/)).toBeTruthy();
+    expect(guide.getByText(/started on the FitPlan watch app are left out/)).toBeTruthy();
   });
 
   it("keeps the existing guide titles", () => {

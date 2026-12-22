@@ -2,6 +2,7 @@
 
 import { estimateActivityKcal, metFor } from "@/lib/activity/met";
 import { requireUser } from "@/lib/auth/session";
+import { dropGymOverlaps, gymLookupWindow } from "@/lib/health/healthSave";
 import { getUserToday } from "@/lib/time/server";
 import { makeActivitySchema, makeImportBatchSchema } from "@/lib/validation/activity";
 import { idSchema } from "@/lib/validation/workout";
@@ -78,11 +79,17 @@ export async function importHealthBatch(input: unknown): Promise<ImportResult> {
   if (!parsed.success) return { ok: false, error: "Some imported data didn't look right, so this batch was skipped." };
   const b = parsed.data;
 
+  // Phase 16: a strength workout at a gym session's time is that session, saved to Health by the watch app or the
+  // FitPlan Sync Shortcut (whose source isn't "FitPlan"): leave it out so it's never counted twice.
+  const gym = await gymSessionStarts(supabase, b.workouts);
+  if (!gym.ok) return failed("import.gymSessions", gym.code);
+  const workouts = dropGymOverlaps(b.workouts, gym.starts);
+
   let workoutsAdded = 0;
-  if (b.workouts.length) {
-    const needsEstimate = b.workouts.some((w) => w.calories === null);
+  if (workouts.length) {
+    const needsEstimate = workouts.some((w) => w.calories === null);
     const kg = needsEstimate ? await currentWeightKg(supabase) : null;
-    const rows = b.workouts.map((w) => {
+    const rows = workouts.map((w) => {
       const met = metFor(w.type, "moderate");
       const estimated = w.calories === null;
       return {
@@ -129,4 +136,27 @@ export async function importHealthBatch(input: unknown): Promise<ImportResult> {
   }
 
   return { ok: true, workoutsAdded, daysOfEnergy: b.dailyEnergy.length, weighInsAdded };
+}
+
+/** Start times of the user's gym sessions near a batch's strength workouts (RLS keeps it to their own rows). */
+async function gymSessionStarts(
+  supabase: Supabase,
+  workouts: readonly { type: string; startedAt: string }[],
+): Promise<{ ok: true; starts: string[] } | { ok: false; code: string | undefined }> {
+  const window = gymLookupWindow(workouts);
+  if (!window) return { ok: true, starts: [] };
+  const starts: string[] = [];
+  const PAGE = 1000; // Supabase returns at most 1,000 rows a request
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("workout_logs")
+      .select("started_at")
+      .gte("started_at", window.from)
+      .lte("started_at", window.to)
+      .order("started_at")
+      .range(from, from + PAGE - 1);
+    if (error) return { ok: false, code: error.code };
+    for (const r of data ?? []) if (r.started_at) starts.push(r.started_at);
+    if (!data || data.length < PAGE) return { ok: true, starts };
+  }
 }

@@ -81,6 +81,7 @@ describe("importWorkoutBatch", () => {
       finished_at: "2024-01-15T14:05:00.000Z",
       duration_seconds: 3900,
       import_batch: BATCH,
+      logged_from: "import", // never offered to the Apple Health save
     });
     const exRows = call(find("workout_exercises", "insert"), "insert")![0] as Record<string, unknown>[];
     expect(exRows.map((e) => [e.workout_log_id, e.position, e.exercise_slug, e.target_sets])).toEqual([

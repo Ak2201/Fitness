@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import type { PickerExercise } from "@/components/workout/ExercisePicker";
 import { WorkoutEditor } from "@/components/workout/WorkoutEditor";
+import { UserPlateSettings } from "@/components/workout/UserPlateSettings";
 import { requireUser } from "@/lib/auth/session";
 import { getUserTimeZone, getUserToday } from "@/lib/time/server";
 import { EXERCISES } from "@/lib/training/library";
@@ -18,7 +19,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default function EditWorkoutPage({ params }: PageProps<"/workout/history/[id]/edit">) {
   return (
     <Suspense fallback={<PageSkeleton variant="logger" />}>
-      <EditContent params={params} />
+      {/* Your plates and bars for the plate calculator (More → Workout settings). */}
+      <UserPlateSettings>
+        <EditContent params={params} />
+      </UserPlateSettings>
     </Suspense>
   );
 }

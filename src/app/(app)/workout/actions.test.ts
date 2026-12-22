@@ -319,6 +319,13 @@ describe("finishWorkout", () => {
     expect(update.duration_seconds).toBeGreaterThanOrEqual(3599);
     expect(update.duration_seconds).toBeLessThan(3700);
   });
+
+  it("clears a pending rest-over push (Phase 16)", async () => {
+    const started = new Date(Date.now() - 3600_000).toISOString();
+    respond = (op) => (op.table === "workout_sets" ? { count: 5 } : op.table === "workout_logs" && call(op, "select") ? { data: { started_at: started } } : {});
+    await redirectOf(workout.finishWorkout({ workoutId: WORKOUT }));
+    expect(call(find("rest_alerts", "delete"), "eq")).toEqual(["user_id", "user-1"]);
+  });
 });
 
 describe("saveWeighIn", () => {

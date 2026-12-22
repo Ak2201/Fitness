@@ -16,6 +16,7 @@ import { prependWarmups, warmupSets, type WarmupSet } from "@/lib/workouts/warmu
 import { getUnits } from "@/lib/units/queries";
 import { addedExerciseRest } from "@/lib/workouts/liveLogger";
 import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
+import { clearRestAlert } from "@/lib/rest-alerts/store.server"; // Phase 16: rest-over push
 import { planSuperset, ungroupOrder } from "@/lib/workouts/supersets";
 import { pinNoteSchema, restTimesSchema, supersetWithSchema } from "@/lib/validation/liveWorkout";
 import {
@@ -126,18 +127,22 @@ export async function deleteSet(input: unknown): Promise<ActionResult> {
 export async function finishWorkout(input: unknown): Promise<ActionResult> {
   const parsed = finishWorkoutSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const done = await finishWorkoutFor(supabase, parsed.data);
   if (!done.ok) return done;
+  // Phase 16: no rest-over push after the workout is finished (never fails the finish).
+  await clearRestAlert(supabase, userId);
   redirect(`/workout/history/${parsed.data.workoutId}?done=1`);
 }
 
 export async function discardWorkout(input: unknown): Promise<ActionResult> {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const done = await discardWorkoutFor(supabase, parsed.data.id);
   if (!done.ok) return done;
+  // Phase 16: no rest-over push after the workout is discarded (never fails the discard).
+  await clearRestAlert(supabase, userId);
   redirect("/workout");
 }
 

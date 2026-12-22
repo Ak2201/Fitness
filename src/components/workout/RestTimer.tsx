@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatRest } from "@/lib/training/format";
 import { cn } from "@/lib/utils";
 import { beep } from "@/lib/workouts/beep";
+import { useRestAlert } from "./RestTimerAlert";
 
 export interface RestState {
   endsAt: number;
@@ -26,6 +27,7 @@ export function RestTimer({
   onClose,
   sound = true,
   vibration = true,
+  alertPush = false,
 }: {
   rest: RestState | null;
   onAdjust: (seconds: number) => void;
@@ -33,6 +35,8 @@ export function RestTimer({
   /** Workout settings: beep and/or vibrate when the rest is over. */
   sound?: boolean;
   vibration?: boolean;
+  /** Workout settings: also send a push when rest ends, for when the phone is locked (see RestTimerAlert). */
+  alertPush?: boolean;
 }) {
   const [now, setNow] = useState<number | null>(null);
   const buzzed = useRef<number | null>(null);
@@ -61,6 +65,7 @@ export function RestTimer({
 
   const left = rest && now !== null ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : null;
   const done = left === 0;
+  useRestAlert(rest, done, alertPush);
 
   useEffect(() => {
     if (!done || !rest || buzzed.current === rest.endsAt) return;

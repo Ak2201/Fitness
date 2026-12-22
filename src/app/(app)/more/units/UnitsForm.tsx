@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { segmentedItem, segmentedList } from "@/components/ui/segmented";
 import { StatusMessage } from "@/components/ui/status";
+import type { LengthUnit } from "@/lib/progress/measurements";
 import type { DistanceUnit, Units, WeightUnit } from "@/lib/units";
 import { caption, cardSection } from "../styles";
 import { saveUnits } from "./actions";
@@ -31,16 +32,17 @@ function Choice<T extends string>({ legend, hint, value, options, onChange }: { 
   );
 }
 
-export function UnitsForm({ initial }: { initial: Units }) {
+export function UnitsForm({ initial, initialLength = "cm" }: { initial: Units; initialLength?: LengthUnit }) {
   const [weight, setWeight] = useState<WeightUnit>(initial.weight);
   const [distance, setDistance] = useState<DistanceUnit>(initial.distance);
+  const [length, setLength] = useState<LengthUnit>(initialLength);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
   const save = () =>
     start(async () => {
       setMessage(null);
-      const r = await saveUnits({ weightUnit: weight, distanceUnit: distance });
+      const r = await saveUnits({ weightUnit: weight, distanceUnit: distance, lengthUnit: length });
       setMessage(r.ok ? { ok: true, text: "Saved. Workout screens now use these units." } : { ok: false, text: r.error });
     });
 
@@ -64,6 +66,16 @@ export function UnitsForm({ initial }: { initial: Units }) {
         options={[
           { value: "km", label: "Kilometres (km)" },
           { value: "mi", label: "Miles (mi)" },
+        ]}
+      />
+      <Choice
+        legend="Body measurements"
+        hint="For the tape on Progress → Body (waist, arms and so on). Saved measurements stay the same."
+        value={length}
+        onChange={setLength}
+        options={[
+          { value: "cm", label: "Centimetres (cm)" },
+          { value: "in", label: "Inches (in)" },
         ]}
       />
       {message && (

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
+import { parseLengthUnit } from "@/lib/progress/measurements";
 import { getUnits } from "@/lib/units/queries";
 import { pageGrid } from "../styles";
 import { UnitsForm } from "./UnitsForm";
@@ -26,5 +27,6 @@ export default function UnitsPage() {
 
 async function UnitsContent() {
   const { supabase, userId } = await requireUser();
-  return <UnitsForm initial={await getUnits(supabase, userId)} />;
+  const [units, { data: lengths }] = await Promise.all([getUnits(supabase, userId), supabase.from("profiles").select("length_unit").eq("id", userId).maybeSingle()]);
+  return <UnitsForm initial={units} initialLength={parseLengthUnit(lengths?.length_unit)} />;
 }

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
+import { parseLengthUnit } from "@/lib/progress/measurements";
 import { getUnits } from "@/lib/units/queries";
 import { getUserToday } from "@/lib/time/server";
 import { Measurements } from "./Measurements";
@@ -24,12 +25,13 @@ export default function BodyPage() {
 
 async function BodyContent() {
   const { supabase, userId } = await requireUser();
-  const [today, { data: measurements }, { data: photos }, { data: weights }, units] = await Promise.all([
+  const [today, { data: measurements }, { data: photos }, { data: weights }, units, { data: lengths }] = await Promise.all([
     getUserToday(),
     supabase.from("body_measurements").select("*").order("measured_on", { ascending: false }).limit(365),
     supabase.from("progress_photos").select("id, taken_on, pose, storage_path, width, height").order("taken_on", { ascending: false }).limit(150),
     supabase.from("body_metrics").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(730),
     getUnits(supabase, userId),
+    supabase.from("profiles").select("length_unit").eq("id", userId).maybeSingle(),
   ]);
 
   // Private bucket: short-lived links (10 minutes), made fresh on every visit.
@@ -50,6 +52,7 @@ async function BodyContent() {
     <>
       <Measurements
         today={today}
+        unit={parseLengthUnit(lengths?.length_unit)}
         rows={(measurements ?? []).map((m) => ({
           id: m.id,
           date: m.measured_on,
@@ -59,6 +62,9 @@ async function BodyContent() {
           arm: num(m.arm_cm),
           thigh: num(m.thigh_cm),
           neck: num(m.neck_cm),
+          shoulders: num(m.shoulders_cm),
+          forearm: num(m.forearm_cm),
+          calf: num(m.calf_cm),
         }))}
       />
       <Photos photos={photoViews} userId={userId} today={today} unit={units.weight} weights={(weights ?? []).map((w) => ({ date: w.measured_on, weightKg: Number(w.weight_kg) }))} />

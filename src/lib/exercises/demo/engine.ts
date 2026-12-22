@@ -306,8 +306,11 @@ function drawScene(out: Shape[], s: SceneItem, j: Joints) {
  * A square view box around everything the figure reaches during its loop (plus a margin), for small thumbnails where
  * the full scene would leave the figure tiny.
  */
+const boundsCache = new Map<string, { x: number; y: number; w: number; h: number }>();
 export function demoBounds(spec: Pick<DemoSpec, "family">): { x: number; y: number; w: number; h: number } {
   const f = familyOf(spec);
+  const cached = boundsCache.get(f.id);
+  if (cached) return cached;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -324,5 +327,7 @@ export function demoBounds(spec: Pick<DemoSpec, "family">): { x: number; y: numb
   const side = Math.max(maxX - minX, maxY - minY) + 16;
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
-  return { x: round(cx - side / 2), y: round(cy - side / 2), w: round(side), h: round(side) };
+  const box = { x: round(cx - side / 2), y: round(cy - side / 2), w: round(side), h: round(side) };
+  boundsCache.set(f.id, box);
+  return box;
 }

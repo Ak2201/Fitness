@@ -13,8 +13,9 @@ import { ListGroup } from "@/components/ui/list";
 import { StatusMessage } from "@/components/ui/status";
 import { CustomExerciseActions } from "@/components/workout/CustomExerciseActions";
 import { CustomExerciseForm, type EditableExercise } from "@/components/workout/CustomExerciseForm";
-import { initials } from "@/components/workout/ExerciseCard";
+import { ExerciseDemoThumb } from "@/components/exercise-demo/ExerciseDemo";
 import { Sheet } from "@/components/workout/Sheet";
+import { demoForExercise } from "@/lib/exercises/demo/mapping";
 import { EXERCISES, type Level } from "@/lib/training/library";
 import { exerciseFacets, filterExercises, type FilterableExercise } from "@/lib/workouts/exerciseFilter";
 
@@ -22,12 +23,14 @@ const label = (s: string) => s.replace(/_/g, " ");
 
 /** One of your custom exercises, as the page passes it in. */
 export type BrowserCustomExercise = EditableExercise & { archived: boolean };
+/** Demo details for your custom exercises, by slug: the movement pattern and a signed link to your picture. */
+export type CustomDemoInfo = Readonly<Record<string, { pattern: string | null; imageUrl: string | null }>>;
 
 type Item = FilterableExercise & { level?: Level; instructions?: readonly string[]; edit?: EditableExercise };
 
 const LIBRARY: Item[] = EXERCISES.map((e) => ({ ...e }));
 
-export function ExerciseBrowser({ custom = [] }: { custom?: readonly BrowserCustomExercise[] }) {
+export function ExerciseBrowser({ custom = [], demos = {} }: { custom?: readonly BrowserCustomExercise[]; demos?: CustomDemoInfo }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState<string | null>(null);
@@ -51,10 +54,15 @@ export function ExerciseBrowser({ custom = [] }: { custom?: readonly BrowserCust
   const row = (e: Item) => (
     <li key={e.slug}>
       <details className="group">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-muted-foreground" aria-hidden>
-            {initials(e.name)}
-          </span>
+        <summary
+          data-demo-host
+          className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden"
+        >
+          <ExerciseDemoThumb
+            spec={demoForExercise({ slug: e.slug, name: e.name, equipment: e.equipment, pattern: demos[e.slug]?.pattern })}
+            imageUrl={demos[e.slug]?.imageUrl}
+            className="size-12 shrink-0"
+          />
           <div className="min-w-0 flex-1">
             <p className="text-[15px] leading-5 font-medium break-words">{e.name}</p>
             <p className="text-[13px] leading-[18px] text-muted-foreground capitalize">

@@ -22,6 +22,8 @@ import { useShowRpe } from "./rpePref";
 import { PlatesSheet } from "./PlatesSheet";
 import { useWarmupOptions } from "./PlateSettings";
 import { Sheet } from "./Sheet";
+// Phase 16: animated "How to" demo.
+import { ExerciseHowTo } from "@/components/exercise-demo/ExerciseHowTo";
 
 /** One set row. Text fields hold what's on screen (in the user's units); targets are stored values (kg, m, s). */
 export interface Row {
@@ -634,6 +636,8 @@ export function ExerciseCard({
             </Link>
           </h2>
           <div className="flex shrink-0 items-center gap-1">
+            {/* Phase 16: how-to demo sheet */}
+            {!editing && <ExerciseHowTo slug={ex.slug} name={ex.name} equipment={ex.equipment} className={iconButton} />}
             {canWarmUp && (
               <button
                 type="button"

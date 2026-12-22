@@ -7,6 +7,9 @@ import { chipClasses, chipRowScroll } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { exerciseFacets, filterExercises } from "@/lib/workouts/exerciseFilter";
 import { cn } from "@/lib/utils";
+// Phase 16: demo thumbnails.
+import { ExerciseDemoThumb } from "@/components/exercise-demo/ExerciseDemo";
+import { demoForExercise } from "@/lib/exercises/demo/mapping";
 import { CustomExerciseForm } from "./CustomExerciseForm";
 import { Sheet } from "./Sheet";
 
@@ -91,6 +94,7 @@ export function ExercisePicker({
       <li key={e.slug}>
         <button
           type="button"
+          data-demo-host
           onClick={() => tap(e.slug)}
           aria-pressed={onPickMany ? selected : undefined}
           className={cn(
@@ -98,13 +102,14 @@ export function ExercisePicker({
             selected && "bg-brand-soft hover:bg-brand-soft",
           )}
         >
-          <span
-            className={cn(
-              "grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-muted-foreground uppercase tabular-nums",
-              selected && "bg-foreground text-background",
+          {/* Phase 16: demo thumbnail (decorative); the letter stays for screen readers, the order number shows when chosen. */}
+          <span className="relative size-10 shrink-0">
+            <ExerciseDemoThumb spec={demoForExercise(e)} className="size-10" />
+            {selected ? (
+              <span className="absolute inset-0 grid place-items-center rounded-lg bg-foreground text-xs font-semibold text-background tabular-nums">{order + 1}</span>
+            ) : (
+              <span className="sr-only">{e.name.charAt(0)}</span>
             )}
-          >
-            {selected ? order + 1 : e.name.charAt(0)}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] leading-5 font-medium">{e.name}</span>

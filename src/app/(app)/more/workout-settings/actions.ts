@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
 import { workoutSettingsInputSchema } from "@/lib/workouts/settings";
 import { normaliseWorkoutSettings } from "@/lib/workouts/settingsEdit";
+import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -12,8 +13,11 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 export async function saveWorkoutSettings(input: unknown): Promise<ActionResult> {
   const parsed = workoutSettingsInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check your settings." };
-  const settings = normaliseWorkoutSettings(parsed.data);
   const { supabase, userId } = await requireUser();
+  // Phase 16: the avoid list has its own screen (More → Workout settings → Exercises to avoid) and is saved there;
+  // keep the stored list so a form opened before a change there can't put the old list back.
+  const stored = await getWorkoutSettings(supabase, userId);
+  const settings = normaliseWorkoutSettings({ ...parsed.data, avoidExercises: stored.avoidExercises });
   const { error } = await supabase.from("profiles").update({ workout_settings: settings }).eq("id", userId);
   if (error) {
     logFailure("workout-settings", "save", error);

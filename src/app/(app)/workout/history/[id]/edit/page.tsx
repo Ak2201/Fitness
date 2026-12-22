@@ -7,7 +7,9 @@ import { WorkoutEditor } from "@/components/workout/WorkoutEditor";
 import { UserPlateSettings } from "@/components/workout/UserPlateSettings";
 import { requireUser } from "@/lib/auth/session";
 import { getUserTimeZone, getUserToday } from "@/lib/time/server";
+import { markAvoided } from "@/lib/training/avoid";
 import { EXERCISES } from "@/lib/training/library";
+import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
 import { getUnits } from "@/lib/units/queries";
 import { durationMinutesOf, localParts, MAX_DURATION_SECONDS } from "@/lib/workouts/editTimes";
 import { getCustomExercises, getExerciseHistory, getExerciseInfo, getWorkoutWithSets } from "@/lib/workouts/queries";
@@ -48,10 +50,14 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
   const [{ history, bests }, info] = await Promise.all([getExerciseHistory(supabase, slugs, id, 4, workout.started_at), getExerciseInfo(supabase, slugs)]);
   const exercises = buildLoggerExercises({ rows: rows ?? [], saved: sets, history, bests, info });
 
-  const library: PickerExercise[] = [
-    ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
-    ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
-  ];
+  // Phase 16: exercises on the avoid list get an "Avoided" badge in the picker.
+  const library: PickerExercise[] = markAvoided(
+    [
+      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
+      ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
+    ],
+    (await getWorkoutSettings(supabase, userId)).avoidExercises,
+  );
 
   const elapsed = Math.round((Date.parse(workout.finished_at) - Date.parse(workout.started_at)) / 1000);
   const seconds = workout.duration_seconds ?? (elapsed > 0 && elapsed <= MAX_DURATION_SECONDS ? elapsed : 3600);

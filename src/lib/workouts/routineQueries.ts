@@ -1,11 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { markAvoided } from "@/lib/training/avoid";
 import { EXERCISES } from "@/lib/training/library";
 import { getUnits } from "@/lib/units/queries";
 import type { Database } from "@/types/database";
 import { getAllCustomExercises } from "./queries";
 import type { SetType } from "./records";
 import { parseRoutineSets, performedExercises, type RoutineExercise } from "./routines";
+import { getWorkoutSettings } from "./settingsQueries";
 import { asTrackingType, type TrackingType } from "./tracking";
 
 type Client = SupabaseClient<Database>;
@@ -115,11 +117,19 @@ export async function getPerformed(supabase: Client, workoutId: string) {
 export async function getEditorData(supabase: Client, userId: string) {
   // Archived custom exercises stay in the list (flagged) so routines that still use them keep their name and
   // tracking type; the picker hides flagged ones.
-  const [custom, { folders }, units] = await Promise.all([getAllCustomExercises(supabase), getRoutineLibrary(supabase), getUnits(supabase, userId)]);
-  const library = [
-    ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, archived: Boolean(c.archived_at) })),
-    ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
-  ];
+  const [custom, { folders }, units, settings] = await Promise.all([
+    getAllCustomExercises(supabase),
+    getRoutineLibrary(supabase),
+    getUnits(supabase, userId),
+    getWorkoutSettings(supabase, userId), // Phase 16: avoided exercises are badged in the picker
+  ]);
+  const library = markAvoided(
+    [
+      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, archived: Boolean(c.archived_at) })),
+      ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
+    ],
+    settings.avoidExercises,
+  );
   const types: Record<string, TrackingType> = Object.fromEntries([
     ...EXERCISES.map((e) => [e.slug, e.trackingType] as const),
     ...custom.map((c) => [c.slug, asTrackingType(c.tracking_type)] as const),

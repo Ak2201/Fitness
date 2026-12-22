@@ -6,6 +6,7 @@ import type { PickerExercise } from "@/components/workout/ExercisePicker";
 import { WorkoutLogger } from "@/components/workout/WorkoutLogger";
 import { UserPlateSettings } from "@/components/workout/UserPlateSettings";
 import { requireUser } from "@/lib/auth/session";
+import { markAvoided } from "@/lib/training/avoid";
 import { EXERCISES } from "@/lib/training/library";
 import { getUnits } from "@/lib/units/queries";
 import { getCustomExercises, getExerciseHistory, getExerciseInfo, getExercisePrefs, getRecentExerciseSlugs, getWorkoutWithSets } from "@/lib/workouts/queries";
@@ -52,10 +53,14 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
   ]);
   const exercises = buildLoggerExercises({ rows: rows ?? [], saved: sets, history, bests, info, prefs });
 
-  const library: PickerExercise[] = [
-    ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
-    ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
-  ];
+  // Phase 16: exercises on the avoid list get an "Avoided" badge in the picker.
+  const library: PickerExercise[] = markAvoided(
+    [
+      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
+      ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
+    ],
+    settings.avoidExercises,
+  );
 
   return (
     <WorkoutLogger

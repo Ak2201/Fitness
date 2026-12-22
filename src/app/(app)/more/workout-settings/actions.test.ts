@@ -5,19 +5,22 @@ import { DEFAULT_WORKOUT_SETTINGS } from "@/lib/workouts/settings";
 type Op = { table: string; calls: [string, unknown[]][] };
 const ops: Op[] = [];
 let updateError: { code: string } | null = null;
+let stored: Record<string, unknown> | null = null;
 
 const fake = {
   from(table: string) {
     const op: Op = { table, calls: [] };
     ops.push(op);
     const b: Record<string, unknown> = {};
-    for (const m of ["update", "eq"]) {
+    for (const m of ["update", "eq", "select"]) {
       b[m] = (...args: unknown[]) => {
         op.calls.push([m, args]);
         return b;
       };
     }
     b.then = (resolve: (v: unknown) => void) => resolve({ data: null, error: updateError });
+    // The stored settings read (Phase 16: the avoid list is kept from the database).
+    b.maybeSingle = async () => ({ data: { workout_settings: stored }, error: null });
     return b;
   },
 };
@@ -29,12 +32,14 @@ vi.mock("@/lib/log", () => ({ logFailure: (...a: unknown[]) => logFailure(...a) 
 
 const { saveWorkoutSettings } = await import("./actions");
 
-const payload = () => ops[0]?.calls.find(([m]) => m === "update")?.[1][0] as { workout_settings: Record<string, unknown> } | undefined;
+const updates = () => ops.filter((o) => o.calls.some(([m]) => m === "update"));
+const payload = () => updates()[0]?.calls.find(([m]) => m === "update")?.[1][0] as { workout_settings: Record<string, unknown> } | undefined;
 const valid = () => structuredClone(DEFAULT_WORKOUT_SETTINGS);
 
 beforeEach(() => {
   ops.length = 0;
   updateError = null;
+  stored = null;
   revalidatePath.mockReset();
   logFailure.mockReset();
 });
@@ -43,13 +48,19 @@ describe("saveWorkoutSettings", () => {
   it("writes the whole settings object to the user's own profile row, extra keys dropped", async () => {
     const r = await saveWorkoutSettings({ ...valid(), defaultRestSeconds: 120, firstDayOfWeek: "sun", id: "user-2", user_id: "user-2", hacked: true });
     expect(r).toEqual({ ok: true });
-    expect(ops).toHaveLength(1);
-    expect(ops[0].table).toBe("profiles");
-    expect(ops[0].calls).toContainEqual(["eq", ["id", "user-1"]]);
+    expect(updates()).toHaveLength(1);
+    expect(updates()[0].table).toBe("profiles");
+    expect(updates()[0].calls).toContainEqual(["eq", ["id", "user-1"]]);
     const s = payload()!.workout_settings;
     expect(s).toEqual({ ...DEFAULT_WORKOUT_SETTINGS, defaultRestSeconds: 120, firstDayOfWeek: "sun" });
     expect(Object.keys(payload()!)).toEqual(["workout_settings"]);
     expect(revalidatePath).toHaveBeenCalledWith("/workout", "layout");
+  });
+
+  it("keeps the stored avoid list (it's saved on its own screen), whatever the form sends", async () => {
+    stored = { avoidExercises: ["barbell-back-squat"] };
+    await saveWorkoutSettings({ ...valid(), avoidExercises: [] });
+    expect(payload()!.workout_settings.avoidExercises).toEqual(["barbell-back-squat"]);
   });
 
   it("tidies plates (heaviest first, unique) and bars (unique, order kept) on the server", async () => {

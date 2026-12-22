@@ -23,6 +23,7 @@ export const PATTERNS = [
   // Not used by the program generator's session templates: logged by choice.
   "carry",
   "cardio",
+  "mobility",
 ] as const;
 export type Pattern = (typeof PATTERNS)[number];
 

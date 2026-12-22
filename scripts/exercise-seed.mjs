@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const SEED_MIGRATION = "supabase/migrations/20261209000100_exercise_seed_tracking.sql";
+export const SEED_MIGRATION = "supabase/migrations/20261223000100_exercise_library_2.sql";
 
 const str = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const arr = (a) => (a.length ? `array[${a.map(str).join(", ")}]::text[]` : "'{}'::text[]");

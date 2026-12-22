@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { CircleAlert, Sparkles } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { explainWeek } from "./actions";
@@ -12,13 +12,12 @@ export function ExplainWeek({ weekStart, available }: { weekStart: string; avail
   const [pending, start] = useTransition();
   if (!available) return null;
   return (
-    <section className="grid gap-2 rounded-xl border bg-card p-4" aria-label="Coach summary">
+    <section className="grid gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card" aria-label="Coach summary">
       {text ? (
-        <p className="whitespace-pre-line text-sm">{text}</p>
+        <p className="text-sm whitespace-pre-line">{text}</p>
       ) : (
         <Button
-          variant="outline"
-          className="h-11"
+          variant="tonal"
           disabled={pending}
           onClick={() =>
             start(async () => {
@@ -33,11 +32,12 @@ export function ExplainWeek({ weekStart, available }: { weekStart: string; avail
         </Button>
       )}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="flex items-start gap-1 text-[13px] leading-[18px] font-medium text-danger-text">
+          <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           {error}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">Written by AI from the numbers above.</p>
+      <p className="text-[13px] leading-[18px] text-muted-foreground">Written by AI from the numbers above.</p>
     </section>
   );
 }

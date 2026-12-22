@@ -1,14 +1,18 @@
 "use client";
 
 import { formatBodyWeight, type WeightUnit } from "@/lib/units";
-import { Camera, Columns2, Lock, Trash2, X } from "lucide-react";
+import { Camera, CircleAlert, Columns2, Lock, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
+import { NativeSelect } from "@/components/ui/select";
+import { StatusMessage } from "@/components/ui/status";
 import { shortDate } from "@/components/progress/ChartTooltip";
 import { fitWithin, groupPhotosByDay } from "@/lib/progress/photos";
 import { createClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
 import { deletePhoto, recordPhoto } from "./actions";
 
 export interface PhotoView {
@@ -105,20 +109,21 @@ export function Photos({
   const newest = days[0]?.date ?? null;
 
   return (
-    <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="photos-h">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 id="photos-h" className="text-lg font-semibold">
+    <section className="grid gap-4 rounded-2xl border border-border/70 bg-card p-4 shadow-card" aria-labelledby="photos-h">
+      <div className="flex items-start justify-between gap-3">
+        <div className="grid min-w-0 gap-1">
+          <h2 id="photos-h" className="text-base font-semibold">
             Progress photos
           </h2>
-          <p className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Lock className="size-3" aria-hidden /> Private to you. Location data is removed before upload.
+          <p className="flex items-start gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
+            <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Private to you. Location data is removed before upload.
           </p>
         </div>
         {days.length >= 2 && (
           <Button
             size="sm"
             variant="outline"
+            className="relative after:absolute after:-inset-1 aria-pressed:border-transparent aria-pressed:bg-foreground aria-pressed:text-background"
             onClick={() => {
               setComparing((c) => !c);
               setBefore(oldest);
@@ -132,56 +137,49 @@ export function Photos({
       </div>
 
       {comparing && (
-        <div className="grid gap-3 rounded-lg bg-muted/40 p-3">
-          <div className="flex flex-wrap gap-2 text-sm">
-            <label className="grid gap-1">
+        <div className="grid gap-3 rounded-xl bg-surface-2 p-3">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="grid min-w-0 gap-1.5 text-sm font-medium">
               Before
-              <select value={before ?? ""} onChange={(e) => setBefore(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-2">
+              <NativeSelect value={before ?? ""} onChange={(e) => setBefore(e.target.value)} className="font-normal">
                 {days.map((d) => (
                   <option key={d.date} value={d.date}>
                     {shortDate(d.date)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
-            <label className="grid gap-1">
+            <label className="grid min-w-0 gap-1.5 text-sm font-medium">
               After
-              <select value={after ?? ""} onChange={(e) => setAfter(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-2">
+              <NativeSelect value={after ?? ""} onChange={(e) => setAfter(e.target.value)} className="font-normal">
                 {days.map((d) => (
                   <option key={d.date} value={d.date}>
                     {shortDate(d.date)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
-            <div role="radiogroup" aria-label="Pose to compare" className="flex items-end gap-1">
-              {POSES.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={comparePose === p}
-                  onClick={() => setComparePose(p)}
-                  className={cn("h-10 rounded-lg border px-3", comparePose === p && "border-primary bg-primary/5")}
-                >
-                  {POSE_LABEL[p]}
-                </button>
-              ))}
-            </div>
+          </div>
+          <div role="radiogroup" aria-label="Pose to compare" className={segmentedList}>
+            {POSES.map((p) => (
+              <button key={p} type="button" role="radio" aria-checked={comparePose === p} onClick={() => setComparePose(p)} className={segmentedItem(comparePose === p)}>
+                {POSE_LABEL[p]}
+              </button>
+            ))}
           </div>
           <div className="grid grid-cols-2 gap-2">
             {[before, after].map((day, i) => {
               const p = pick(day);
               const kg = day ? weightNear(day) : undefined;
               return (
-                <figure key={i} className="grid gap-1">
+                <figure key={i} className="grid min-w-0 gap-1.5">
                   {p?.url ? (
                     /* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from private storage */
-                    <img src={p.url} alt={`${POSE_LABEL[comparePose]} photo, ${day ? shortDate(day) : ""}`} className="aspect-[3/4] w-full rounded-lg object-cover" />
+                    <img src={p.url} alt={`${POSE_LABEL[comparePose]} photo, ${day ? shortDate(day) : ""}`} className="aspect-[3/4] w-full rounded-xl bg-surface-3 object-cover" />
                   ) : (
-                    <div className="grid aspect-[3/4] place-items-center rounded-lg border border-dashed text-xs text-muted-foreground">No {comparePose} photo</div>
+                    <div className="grid aspect-[3/4] place-items-center rounded-xl border border-dashed border-border-strong/50 px-2 text-center text-[13px] leading-[18px] text-muted-foreground">No {comparePose} photo</div>
                   )}
-                  <figcaption className="text-center text-xs text-muted-foreground tabular-nums">
+                  <figcaption className="text-center text-[13px] leading-[18px] text-muted-foreground tabular-nums">
                     {i === 0 ? "Before" : "After"} · {day ? shortDate(day) : "–"}
                     {kg !== undefined && ` · ${formatBodyWeight(kg, unit)}`}
                   </figcaption>
@@ -192,20 +190,18 @@ export function Photos({
         </div>
       )}
 
-      <div className="grid gap-2 rounded-lg bg-muted/40 p-3">
-        <div className="flex flex-wrap items-end gap-2 text-sm">
-          <div role="radiogroup" aria-label="Pose" className="flex gap-1">
-            {POSES.map((p) => (
-              <button key={p} type="button" role="radio" aria-checked={pose === p} onClick={() => setPose(p)} className={cn("h-10 rounded-lg border bg-background px-3", pose === p && "border-primary bg-primary/5")}>
-                {POSE_LABEL[p]}
-              </button>
-            ))}
-          </div>
-          <label className="grid gap-1">
-            <span className="sr-only">Date taken</span>
-            <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-2" aria-label="Date taken" />
-          </label>
+      <div className="grid gap-3 rounded-xl bg-surface-2 p-3">
+        <div role="radiogroup" aria-label="Pose" className={segmentedList}>
+          {POSES.map((p) => (
+            <button key={p} type="button" role="radio" aria-checked={pose === p} onClick={() => setPose(p)} className={segmentedItem(pose === p)}>
+              {POSE_LABEL[p]}
+            </button>
+          ))}
         </div>
+        <label className="grid min-w-0 gap-1">
+          <span className="sr-only">Date taken</span>
+          <Input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} aria-label="Date taken" />
+        </label>
         <input
           ref={input}
           type="file"
@@ -217,27 +213,35 @@ export function Photos({
             if (f) upload(f);
           }}
         />
-        <Button type="button" className="h-11" disabled={pending} onClick={() => input.current?.click()}>
+        <Button type="button" size="lg" disabled={pending} onClick={() => input.current?.click()}>
           <Camera aria-hidden /> {pending ? "Uploading…" : `Add ${POSE_LABEL[pose].toLowerCase()} photo`}
         </Button>
-        <p className="text-xs text-muted-foreground">Same spot, light and time of day each time makes changes easier to see. Every 2–4 weeks is plenty.</p>
+        <p className="text-[13px] leading-[18px] text-muted-foreground">Same spot, light and time of day each time makes changes easier to see. Every 2–4 weeks is plenty.</p>
       </div>
 
       {days.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No photos yet.</p>
+        <EmptyState icon={Camera} compact>
+          No photos yet.
+        </EmptyState>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="grid gap-4">
           {days.map((d) => (
-            <li key={d.date}>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">{shortDate(d.date)}</p>
+            <li key={d.date} className="grid gap-2">
+              <p className="type-overline text-muted-foreground">{shortDate(d.date)}</p>
               <div className="grid grid-cols-3 gap-2">
                 {d.photos.map((p) => (
-                  <button key={p.id} type="button" onClick={() => setOpen(p)} className="overflow-hidden rounded-lg" aria-label={`Open ${p.pose} photo from ${shortDate(p.takenOn)}`}>
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setOpen(p)}
+                    className="overflow-hidden rounded-xl bg-surface-2 transition-transform duration-(--dur-fast) active:scale-[0.98]"
+                    aria-label={`Open ${p.pose} photo from ${shortDate(p.takenOn)}`}
+                  >
                     {p.url ? (
                       /* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from private storage */
                       <img src={p.url} alt="" className="aspect-[3/4] w-full object-cover" loading="lazy" />
                     ) : (
-                      <div className="aspect-[3/4] w-full bg-muted" />
+                      <div className="aspect-[3/4] w-full bg-surface-2" />
                     )}
                   </button>
                 ))}
@@ -247,11 +251,17 @@ export function Photos({
         </ul>
       )}
 
-      {message && (
-        <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-400" : "text-sm text-destructive"}>
-          {message.text}
-        </p>
-      )}
+      {message &&
+        (message.ok ? (
+          <StatusMessage tone="success" role="status">
+            {message.text}
+          </StatusMessage>
+        ) : (
+          <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-danger-soft p-3.5 text-sm">
+            <CircleAlert className="mt-px size-[18px] shrink-0 text-danger-text" aria-hidden />
+            <span className="min-w-0">{message.text}</span>
+          </p>
+        ))}
 
       {open && (
         <div role="dialog" aria-modal="true" aria-label={`${POSE_LABEL[open.pose]} photo, ${shortDate(open.takenOn)}`} className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4">
@@ -261,7 +271,7 @@ export function Photos({
           )}
           <div className="absolute top-4 right-4 flex gap-2">
             {confirmDelete ? (
-              <button type="button" onClick={() => remove(open.id)} disabled={pending} className="h-11 rounded-full bg-red-600 px-4 text-sm font-medium text-white">
+              <button type="button" onClick={() => remove(open.id)} disabled={pending} className="h-11 rounded-full bg-destructive px-4 text-sm font-semibold text-destructive-foreground disabled:opacity-45">
                 Delete permanently
               </button>
             ) : (

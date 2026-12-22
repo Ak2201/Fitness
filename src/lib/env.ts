@@ -44,6 +44,15 @@ export function checkServerEnv(env: Env, deployed: boolean): EnvReport {
   else if (vapid < 3) errors.push("Reminders are half configured: set all of NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and CRON_SECRET.");
   if (present(env.CRON_SECRET) && env.CRON_SECRET!.trim().length < 32) errors.push("CRON_SECRET must be at least 32 characters.");
 
+  // Strava (Phase 16): all three or none; the token secret seals stored tokens like WATCH_KEY_SECRET.
+  const strava = [env.STRAVA_CLIENT_ID, env.STRAVA_CLIENT_SECRET, env.STRAVA_TOKEN_SECRET].filter(present).length;
+  if (strava === 0) warnings.push("STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET and STRAVA_TOKEN_SECRET are not set: Strava is turned off.");
+  else if (strava < 3) errors.push("Strava is half configured: set all of STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET and STRAVA_TOKEN_SECRET.");
+  else {
+    if (!/^\d{1,12}$/.test(env.STRAVA_CLIENT_ID!.trim())) errors.push("STRAVA_CLIENT_ID must be the numeric client id of the Strava API application.");
+    if (Buffer.from(env.STRAVA_TOKEN_SECRET!.trim(), "base64").length !== 32) errors.push("STRAVA_TOKEN_SECRET must be 32 bytes, base64 (openssl rand -base64 32).");
+  }
+
   return { errors, warnings };
 }
 

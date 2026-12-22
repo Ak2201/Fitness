@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
 import { getUserToday } from "@/lib/time/server";
+import { scheduleStravaAutoUpload } from "@/lib/strava/after.server";
 import { customSlug, patternForMuscle } from "@/lib/workouts/custom";
 import { insertWorkout, rowsFor, saveRows } from "@/lib/workouts/begin.server";
 import { deleteSetFor, discardWorkoutFor, finishWorkoutFor, saveSetFor, startWorkoutFor } from "@/lib/workouts/service.server";
@@ -126,9 +127,11 @@ export async function deleteSet(input: unknown): Promise<ActionResult> {
 export async function finishWorkout(input: unknown): Promise<ActionResult> {
   const parsed = finishWorkoutSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
-  const { supabase } = await requireUser();
+  const { supabase, userId } = await requireUser();
   const done = await finishWorkoutFor(supabase, parsed.data);
   if (!done.ok) return done;
+  // Strava (Phase 16): with auto-upload on, send it after the response (fire and forget; failures are only logged).
+  await scheduleStravaAutoUpload(supabase, userId, parsed.data.workoutId);
   redirect(`/workout/history/${parsed.data.workoutId}?done=1`);
 }
 

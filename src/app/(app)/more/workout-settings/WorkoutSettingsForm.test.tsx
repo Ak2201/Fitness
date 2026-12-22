@@ -108,3 +108,62 @@ describe("WorkoutSettingsForm", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Couldn't save that.");
   });
 });
+
+describe("WorkoutSettingsForm: Phase 16 options", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    // jsdom has no service worker; remove the fake one a test put on navigator.
+    delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+  });
+
+  it("turns on the lock-screen rest alert, says how it works and sends it", async () => {
+    render(<WorkoutSettingsForm initial={initial()} unit="kg" />);
+    expect(screen.queryByTestId("rest-alert-device")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: /Rest alert on lock screen/ }));
+    const box = screen.getByTestId("rest-alert-device");
+    expect(box.textContent).toMatch(/within about 10–20 seconds/);
+    expect(box.textContent).toMatch(/only in the app added to your Home Screen/);
+    // jsdom can't show notifications at all.
+    expect(await within(box).findByText("This browser can't show notifications.")).toBeTruthy();
+    save();
+    await screen.findByRole("status");
+    expect(sent().restAlertPush).toBe(true);
+  });
+
+  it("offers the notifications set-up when this device isn't subscribed yet", async () => {
+    vi.stubGlobal("PushManager", function PushManager() {});
+    vi.stubGlobal("Notification", { permission: "default" });
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { getRegistration: async () => ({ pushManager: { getSubscription: async () => null } }) },
+    });
+    render(<WorkoutSettingsForm initial={{ ...initial(), restAlertPush: true }} unit="kg" />);
+    const link = await screen.findByRole("link", { name: "Turn on notifications" });
+    expect(link.getAttribute("href")).toBe("/more/reminders");
+    expect(screen.getByText("Notifications aren't on for this device yet.")).toBeTruthy();
+  });
+
+  it("says when this device is ready", async () => {
+    vi.stubGlobal("PushManager", function PushManager() {});
+    vi.stubGlobal("Notification", { permission: "granted" });
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { getRegistration: async () => ({ pushManager: { getSubscription: async () => ({ endpoint: "https://push.example/x" }) } }) },
+    });
+    render(<WorkoutSettingsForm initial={{ ...initial(), restAlertPush: true }} unit="kg" />);
+    expect(await screen.findByText("Notifications are on for this device.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Turn on notifications" })).toBeNull();
+  });
+
+  it("chooses the number entry and links to exercises to avoid", async () => {
+    render(<WorkoutSettingsForm initial={{ ...initial(), avoidExercises: ["barbell-back-squat", "dips"] }} unit="kg" />);
+    expect(screen.getByRole("radio", { name: "Phone keyboard" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "FitPlan keypad" }));
+    const avoid = screen.getByRole("link", { name: /Exercises to avoid/ });
+    expect(avoid.getAttribute("href")).toBe("/more/workout-settings/avoid");
+    expect(avoid.textContent).toContain("2 left out of suggestions and swaps");
+    save();
+    await screen.findByRole("status");
+    expect(sent()).toMatchObject({ keypad: "app", restAlertPush: false, avoidExercises: ["barbell-back-squat", "dips"] });
+  });
+});

@@ -1,15 +1,13 @@
 "use client";
 
 import { Check, Link2, Plus, Search } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
-import { createCustomExercise } from "@/app/(app)/workout/actions";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { chipClasses, chipRowScroll } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/select";
-import { EQUIPMENT, MUSCLES } from "@/lib/training/library";
-import { TRACKING_LABELS, TRACKING_TYPES, type TrackingType } from "@/lib/workouts/tracking";
+import { exerciseFacets, filterExercises } from "@/lib/workouts/exerciseFilter";
 import { cn } from "@/lib/utils";
+import { CustomExerciseForm } from "./CustomExerciseForm";
 import { Sheet } from "./Sheet";
 
 export interface PickerExercise {
@@ -18,6 +16,8 @@ export interface PickerExercise {
   primaryMuscle: string;
   equipment: string;
   custom?: boolean;
+  /** Archived custom exercises are listed only so existing rows keep their names; the picker never offers them. */
+  archived?: boolean;
 }
 
 const label = (s: string) => s.replace(/_/g, " ");
@@ -57,18 +57,9 @@ export function ExercisePicker({
   const [creating, setCreating] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
 
-  const muscles = useMemo(() => MUSCLES.filter((m) => exercises.some((e) => e.primaryMuscle === m)), [exercises]);
-  const kit = useMemo(() => EQUIPMENT.filter((m) => exercises.some((e) => e.equipment === m)), [exercises]);
+  const { muscles, equipment: kit } = useMemo(() => exerciseFacets(exercises), [exercises]);
   const needle = q.trim().toLowerCase();
-  const filtered = useMemo(
-    () =>
-      exercises
-        .filter((e) => !exclude.has(e.slug))
-        .filter((e) => !muscle || e.primaryMuscle === muscle)
-        .filter((e) => !equipment || e.equipment === equipment)
-        .filter((e) => !needle || e.name.toLowerCase().includes(needle) || label(e.equipment).includes(needle) || label(e.primaryMuscle).includes(needle)),
-    [exercises, exclude, muscle, equipment, needle],
-  );
+  const filtered = useMemo(() => filterExercises(exercises, { query: q, muscle, equipment, exclude }), [exercises, exclude, muscle, equipment, q]);
   const recentList = useMemo(() => {
     if (needle) return [];
     const bySlug = new Map(filtered.map((e) => [e.slug, e]));
@@ -76,7 +67,7 @@ export function ExercisePicker({
   }, [filtered, recent, needle]);
   const list = useMemo(() => {
     const shown = new Set(recentList.map((e) => e.slug));
-    return filtered.filter((e) => !shown.has(e.slug)).slice(0, 80);
+    return filtered.filter((e) => !shown.has(e.slug));
   }, [filtered, recentList]);
 
   const close = () => {
@@ -141,12 +132,15 @@ export function ExercisePicker({
     <Sheet open={open} onClose={close} title={title}>
       {creating ? (
         <CustomExerciseForm
-          initialName={q}
-          workoutId={workoutId}
-          onDone={(slug) => {
-            setCreating(false);
-            if (!workoutId) onPick(slug);
-            else close();
+          mode={{
+            kind: "create",
+            initialName: q,
+            workoutId,
+            onDone: (slug) => {
+              setCreating(false);
+              if (!workoutId) onPick(slug);
+              else close();
+            },
           }}
           onCancel={() => setCreating(false)}
         />
@@ -209,106 +203,5 @@ export function ExercisePicker({
         </>
       )}
     </Sheet>
-  );
-}
-
-function CustomExerciseForm({
-  initialName,
-  workoutId,
-  onDone,
-  onCancel,
-}: {
-  initialName: string;
-  workoutId?: string;
-  onDone: (slug: string) => void;
-  onCancel: () => void;
-}) {
-  const [name, setName] = useState(initialName);
-  const [primaryMuscle, setMuscle] = useState<string>("chest");
-  const [equipment, setEquipment] = useState<string>("dumbbell");
-  const [mechanic, setMechanic] = useState<"compound" | "isolation">("isolation");
-  const [trackingType, setTrackingType] = useState<TrackingType>("weight_reps");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    start(async () => {
-      const r = await createCustomExercise({ name, primaryMuscle, equipment, mechanic, trackingType, workoutId });
-      if (r.ok && r.id) onDone(r.id);
-      else if (!r.ok) setError(r.error);
-    });
-  };
-
-  return (
-    <form onSubmit={submit} className="grid gap-4">
-      <label className="grid gap-1.5 text-sm font-medium">
-        Name
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required className="font-normal" />
-      </label>
-      <label className="grid gap-1.5 text-sm font-medium">
-        Main muscle
-        <NativeSelect value={primaryMuscle} onChange={(e) => setMuscle(e.target.value)} className="font-normal capitalize">
-          {MUSCLES.map((m) => (
-            <option key={m} value={m}>
-              {label(m)}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
-      <label className="grid gap-1.5 text-sm font-medium">
-        Equipment
-        <NativeSelect value={equipment} onChange={(e) => setEquipment(e.target.value)} className="font-normal capitalize">
-          {EQUIPMENT.map((m) => (
-            <option key={m} value={m}>
-              {label(m)}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
-      <label className="grid gap-1.5 text-sm font-medium">
-        How it&apos;s measured
-        <NativeSelect value={trackingType} onChange={(e) => setTrackingType(e.target.value as TrackingType)} className="font-normal">
-          {TRACKING_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {TRACKING_LABELS[t].name} ({TRACKING_LABELS[t].example})
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
-      <fieldset className="grid gap-1.5">
-        <legend className="text-sm font-medium">Type</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {(["compound", "isolation"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMechanic(m)}
-              aria-pressed={mechanic === m}
-              className={cn(
-                "min-h-11 min-w-0 rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors duration-(--dur-fast) active:scale-[0.98]",
-                mechanic === m ? "border-brand bg-brand-soft text-foreground" : "border-border-strong/40 bg-card hover:bg-surface-2",
-              )}
-            >
-              {m === "compound" ? "Compound (many joints)" : "Isolation (one joint)"}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      {error && (
-        <p role="alert" className="text-sm font-medium text-danger-text">
-          {error}
-        </p>
-      )}
-      <div className="flex gap-3">
-        <Button type="button" variant="outline" size="lg" className="min-w-0 flex-1" onClick={onCancel}>
-          Back
-        </Button>
-        <Button type="submit" size="lg" className="min-w-0 flex-[2]" disabled={pending}>
-          {pending ? "Saving…" : workoutId ? "Create and add" : "Create"}
-        </Button>
-      </div>
-    </form>
   );
 }

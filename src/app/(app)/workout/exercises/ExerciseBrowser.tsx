@@ -1,31 +1,96 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye, EyeOff, Plus, Search } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Chip, chipRowScroll } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { ListGroup } from "@/components/ui/list";
+import { StatusMessage } from "@/components/ui/status";
+import { CustomExerciseActions } from "@/components/workout/CustomExerciseActions";
+import { CustomExerciseForm, type EditableExercise } from "@/components/workout/CustomExerciseForm";
 import { initials } from "@/components/workout/ExerciseCard";
-import { EXERCISES, MUSCLES, type Muscle } from "@/lib/training/library";
+import { Sheet } from "@/components/workout/Sheet";
+import { EXERCISES, type Level } from "@/lib/training/library";
+import { exerciseFacets, filterExercises, type FilterableExercise } from "@/lib/workouts/exerciseFilter";
 
 const label = (s: string) => s.replace(/_/g, " ");
 
-export function ExerciseBrowser() {
+/** One of your custom exercises, as the page passes it in. */
+export type BrowserCustomExercise = EditableExercise & { archived: boolean };
+
+type Item = FilterableExercise & { level?: Level; instructions?: readonly string[]; edit?: EditableExercise };
+
+const LIBRARY: Item[] = EXERCISES.map((e) => ({ ...e }));
+
+export function ExerciseBrowser({ custom = [] }: { custom?: readonly BrowserCustomExercise[] }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
-  const [muscle, setMuscle] = useState<Muscle | null>(null);
+  const [muscle, setMuscle] = useState<string | null>(null);
+  const [equipment, setEquipment] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return EXERCISES.filter(
-      (e) =>
-        (!muscle || e.primaryMuscle === muscle || e.secondaryMuscles.includes(muscle)) &&
-        (!q || e.name.toLowerCase().includes(q) || label(e.equipment).includes(q)),
-    );
-  }, [query, muscle]);
+  const mine: Item[] = useMemo(() => custom.map((c) => ({ ...c, custom: true, edit: c })), [custom]);
+  const all = useMemo(() => [...mine, ...LIBRARY], [mine]);
+  const { muscles, equipment: kit } = useMemo(() => exerciseFacets(all), [all]);
 
-  const usedMuscles = MUSCLES.filter((m) => EXERCISES.some((e) => e.primaryMuscle === m));
+  const filter = { query, muscle, equipment, includeSecondary: true };
+  const results = filterExercises(all, filter);
+  const yours = results.filter((e) => e.custom);
+  const library = results.filter((e) => !e.custom);
+  const archived = filterExercises(mine, { ...filter, archived: "only" });
+  const archivedTotal = custom.filter((c) => c.archived).length;
+  const filtering = Boolean(query.trim() || muscle || equipment);
+
+  const row = (e: Item) => (
+    <li key={e.slug}>
+      <details className="group">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-muted-foreground" aria-hidden>
+            {initials(e.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] leading-5 font-medium break-words">{e.name}</p>
+            <p className="text-[13px] leading-[18px] text-muted-foreground capitalize">
+              {label(e.primaryMuscle)} · {label(e.equipment)}
+            </p>
+          </div>
+          {e.custom ? (
+            <Badge variant="secondary">{e.archived ? "archived" : "yours"}</Badge>
+          ) : (
+            e.level && (
+              <Badge variant="outline" className="capitalize">
+                {e.level}
+              </Badge>
+            )
+          )}
+          <ChevronDown className="size-4 shrink-0 text-subtle transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="grid gap-2 border-t border-border/70 bg-surface-2 px-4 py-3 text-sm">
+          {e.instructions && e.instructions.length > 0 && (
+            <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+              {e.instructions.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+          )}
+          {e.secondaryMuscles && e.secondaryMuscles.length > 0 && (
+            <p className="text-muted-foreground capitalize">Also works: {e.secondaryMuscles.map(label).join(", ")}</p>
+          )}
+          <Link href={`/workout/exercises/${e.slug}`} className="flex min-h-11 w-fit items-center gap-1 font-medium text-brand-text hover:underline">
+            Your progress and history <ChevronRight className="size-4" aria-hidden />
+          </Link>
+          {e.edit && <CustomExerciseActions exercise={e.edit} archived={Boolean(e.archived)} compact onMessage={setNotice} />}
+        </div>
+      </details>
+    </li>
+  );
 
   return (
     <div className="grid gap-4">
@@ -43,54 +108,95 @@ export function ExerciseBrowser() {
         </div>
       </div>
 
-      <div className={chipRowScroll} role="group" aria-label="Filter by muscle">
-        {[null, ...usedMuscles].map((m) => (
-          <Chip key={m ?? "all"} selected={muscle === m} onClick={() => setMuscle(m)} className="capitalize">
-            {m ? label(m) : "All"}
-          </Chip>
-        ))}
+      <div className="grid gap-1">
+        <div className={chipRowScroll} role="group" aria-label="Filter by muscle">
+          {[null, ...muscles].map((m) => (
+            <Chip key={m ?? "all"} selected={muscle === m} onClick={() => setMuscle(m)} className="capitalize">
+              {m ? label(m) : "All"}
+            </Chip>
+          ))}
+        </div>
+        <div className={chipRowScroll} role="group" aria-label="Filter by equipment">
+          {[null, ...kit].map((m) => (
+            <Chip key={m ?? "all"} selected={equipment === m} onClick={() => setEquipment(m)} className="capitalize">
+              {m ? label(m) : "All equipment"}
+            </Chip>
+          ))}
+        </div>
       </div>
 
-      <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums" aria-live="polite">
-        {results.length} exercise{results.length === 1 ? "" : "s"}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums" aria-live="polite">
+          {results.length} exercise{results.length === 1 ? "" : "s"}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {filtering && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setQuery("");
+                setMuscle(null);
+                setEquipment(null);
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="tonal"
+            onClick={() => {
+              setNotice(null);
+              setCreating(true);
+            }}
+          >
+            <Plus aria-hidden /> Create exercise
+          </Button>
+        </div>
+      </div>
 
-      {results.length > 0 && (
-        <ListGroup>
-          {results.map((e) => (
-            <li key={e.slug}>
-              <details className="group">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-muted-foreground" aria-hidden>
-                    {initials(e.name)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[15px] leading-5 font-medium">{e.name}</p>
-                    <p className="text-[13px] leading-[18px] text-muted-foreground capitalize">
-                      {label(e.primaryMuscle)} · {label(e.equipment)}
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="capitalize">
-                    {e.level}
-                  </Badge>
-                  <ChevronDown className="size-4 shrink-0 text-subtle transition-transform duration-(--dur-fast) group-open:rotate-180" aria-hidden />
-                </summary>
-                <div className="border-t border-border/70 bg-surface-2 px-4 py-3 text-sm">
-                  <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-                    {e.instructions.map((s) => (
-                      <li key={s}>{s}</li>
-                    ))}
-                  </ol>
-                  {e.secondaryMuscles.length > 0 && <p className="mt-2 text-muted-foreground capitalize">Also works: {e.secondaryMuscles.map(label).join(", ")}</p>}
-                  <Link href={`/workout/exercises/${e.slug}`} className="mt-1 flex min-h-11 w-fit items-center gap-1 font-medium text-brand-text hover:underline">
-                    Your progress and history <ChevronRight className="size-4" aria-hidden />
-                  </Link>
-                </div>
-              </details>
-            </li>
-          ))}
-        </ListGroup>
+      {notice && (
+        <StatusMessage tone="success" role="status">
+          {notice}
+        </StatusMessage>
       )}
+
+      {yours.length > 0 && <ListGroup label="Your exercises">{yours.map(row)}</ListGroup>}
+
+      {library.length > 0 && <ListGroup label={yours.length > 0 ? "Library" : undefined}>{library.map(row)}</ListGroup>}
+
+      {results.length === 0 && <EmptyState icon={Search}>No exercises match. Try another word or clear the filters.</EmptyState>}
+
+      {archivedTotal > 0 && (
+        <div className="grid gap-2">
+          <Button type="button" variant="outline" aria-pressed={showArchived} onClick={() => setShowArchived((s) => !s)} className="w-fit">
+            {showArchived ? <EyeOff aria-hidden /> : <Eye aria-hidden />} Show archived ({archivedTotal})
+          </Button>
+          {showArchived &&
+            (archived.length > 0 ? (
+              <ListGroup label="Archived">{archived.map(row)}</ListGroup>
+            ) : (
+              <p className="text-[13px] leading-[18px] text-muted-foreground">No archived exercises match these filters.</p>
+            ))}
+        </div>
+      )}
+
+      <Sheet open={creating} onClose={() => setCreating(false)} title="Create exercise">
+        <CustomExerciseForm
+          mode={{
+            kind: "create",
+            initialName: query.trim(),
+            onDone: () => {
+              setCreating(false);
+              setNotice("Exercise created. Find it under Your exercises.");
+              router.refresh();
+            },
+          }}
+          cancelLabel="Cancel"
+          onCancel={() => setCreating(false)}
+        />
+      </Sheet>
     </div>
   );
 }

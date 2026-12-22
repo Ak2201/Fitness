@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EQUIPMENT, EXERCISES_BY_SLUG, MUSCLES } from "@/lib/training/library";
+import { noPrimaryInSecondary, secondaryMusclesSchema } from "@/lib/validation/exercises";
 import { keepFieldsFor, TRACKING_FIELDS, TRACKING_TYPES, type SetValues, type TrackingType } from "@/lib/workouts/tracking";
 
 export const SET_TYPES = ["warmup", "normal", "drop", "failure"] as const;
@@ -77,14 +78,17 @@ export const warmupSchema = z.object({ id: z.uuid(), workingKg: z.number().posit
 export const exerciseNoteSchema = z.object({ id: z.uuid(), notes: z.string().trim().max(300, "Keep notes under 300 characters") });
 export const restSchema = z.object({ id: z.uuid(), restSeconds: z.number().int().min(0).max(600), remember: z.boolean() });
 
-export const customExerciseSchema = z.object({
-  name: z.string().trim().min(2, "Name is too short").max(80, "Name is too long"),
-  primaryMuscle: z.enum(MUSCLES, { error: "Choose a muscle" }),
-  equipment: z.enum(EQUIPMENT, { error: "Choose equipment" }),
-  mechanic: z.enum(["compound", "isolation"]),
-  trackingType: z.enum(TRACKING_TYPES, { error: "Choose how it's measured" }).default("weight_reps"),
-  workoutId: z.uuid().optional(),
-});
+export const customExerciseSchema = z
+  .object({
+    name: z.string().trim().min(2, "Name is too short").max(80, "Name is too long"),
+    primaryMuscle: z.enum(MUSCLES, { error: "Choose a muscle" }),
+    secondaryMuscles: secondaryMusclesSchema,
+    equipment: z.enum(EQUIPMENT, { error: "Choose equipment" }),
+    mechanic: z.enum(["compound", "isolation"]),
+    trackingType: z.enum(TRACKING_TYPES, { error: "Choose how it's measured" }).default("weight_reps"),
+    workoutId: z.uuid().optional(),
+  })
+  .superRefine(noPrimaryInSecondary);
 export type CustomExerciseInput = z.infer<typeof customExerciseSchema>;
 
 const isRealDate = (s: string) => {

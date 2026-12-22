@@ -1,4 +1,4 @@
-import { allowedForLevel, EXERCISES, type Exercise, type Level } from "./library";
+import { allowedForLevel, PROGRAM_EXERCISES, type Exercise, type Level } from "./library";
 import { SESSION_TEMPLATES, type SessionType } from "./templates";
 
 const LEVEL_RANK: Record<Level, number> = { beginner: 0, intermediate: 1, advanced: 2 };
@@ -27,7 +27,7 @@ export function selectSessionExercises(
   variant: 0 | 1,
   count: number,
   level: Level,
-  library: readonly Exercise[] = EXERCISES,
+  library: readonly Exercise[] = PROGRAM_EXERCISES,
 ): Exercise[] {
   const slots = SESSION_TEMPLATES[type].slice(0, count);
   const used = new Set<string>();

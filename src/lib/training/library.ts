@@ -23,6 +23,7 @@ export const PATTERNS = [
   // Not used by the program generator's session templates: logged by choice.
   "carry",
   "cardio",
+  "mobility",
 ] as const;
 export type Pattern = (typeof PATTERNS)[number];
 
@@ -91,6 +92,14 @@ export type Exercise = z.infer<typeof exerciseSchema>;
  * the generator uses (main lift first).
  */
 export const EXERCISES: readonly Exercise[] = z.array(exerciseSchema).parse(raw);
+
+/**
+ * How many library entries (from the top) the program generator draws from. The library grew in Phase 15 with
+ * exercises you can pick yourself; keeping the generator on the original set means existing programs and the
+ * A/B variety stay exactly as they were. New entries are always appended after these.
+ */
+export const PROGRAM_EXERCISE_COUNT = 90;
+export const PROGRAM_EXERCISES: readonly Exercise[] = EXERCISES.slice(0, PROGRAM_EXERCISE_COUNT);
 
 export const EXERCISES_BY_SLUG: ReadonlyMap<string, Exercise> = new Map(EXERCISES.map((e) => [e.slug, e]));
 

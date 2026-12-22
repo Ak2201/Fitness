@@ -4,11 +4,13 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
+import { CustomExerciseActions } from "@/components/workout/CustomExerciseActions";
 import { ExerciseTabs } from "@/components/workout/ExerciseTabs";
 import { requireUser } from "@/lib/auth/session";
 import { EXERCISES_BY_SLUG } from "@/lib/training/library";
 import { getUnits } from "@/lib/units/queries";
 import { exerciseSlugSchema } from "@/lib/validation/workout";
+import { customFromRow } from "@/lib/workouts/custom";
 import { EXERCISE_TABS, exerciseRecords, toPastSessions, type ExerciseTab } from "@/lib/workouts/exerciseDetail";
 import { exercisePoints } from "@/lib/workouts/exerciseStats";
 import { getExerciseSessions } from "@/lib/workouts/statsQueries";
@@ -42,7 +44,7 @@ async function ExerciseContent({
   const lib = EXERCISES_BY_SLUG.get(slug);
   const custom = lib
     ? null
-    : (await supabase.from("exercises").select("name, primary_muscle, secondary_muscles, equipment, instructions, tracking_type").eq("slug", slug).maybeSingle()).data;
+    : (await supabase.from("exercises").select("slug, name, primary_muscle, secondary_muscles, equipment, mechanic, instructions, tracking_type, archived_at").eq("slug", slug).maybeSingle()).data;
   if (!lib && !custom) notFound();
   const ex = lib
     ? { name: lib.name, muscle: lib.primaryMuscle, secondary: lib.secondaryMuscles, equipment: lib.equipment, instructions: lib.instructions, type: lib.trackingType }
@@ -71,6 +73,7 @@ async function ExerciseContent({
             {label(ex.equipment)}
           </Badge>
           {!lib && <Badge variant="outline">your exercise</Badge>}
+          {custom?.archived_at && <Badge variant="outline">archived</Badge>}
         </p>
         {ex.secondary.length > 0 && (
           <p className="text-[13px] leading-[18px] text-muted-foreground">
@@ -78,6 +81,9 @@ async function ExerciseContent({
           </p>
         )}
         <p className="text-[13px] leading-[18px] text-muted-foreground">Logged as: {TRACKING_LABELS[ex.type].name.toLowerCase()}</p>
+        {custom && (
+          <CustomExerciseActions exercise={customFromRow(custom)} archived={Boolean(custom.archived_at)} compact />
+        )}
       </div>
       <ExerciseTabs
         initialTab={tab}

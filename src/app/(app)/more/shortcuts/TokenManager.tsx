@@ -153,12 +153,11 @@ export function TokenManager({ tokens }: { tokens: TokenRow[] }) {
             type="checkbox"
             checked={canRead}
             onChange={(e) => setCanRead(e.target.checked)}
-            aria-describedby="key-can-read-hint"
             className="mt-0.5 size-5 shrink-0 rounded-[6px] accent-(--brand)"
           />
           <span className="grid gap-0.5">
             <span className="font-medium text-foreground">Can read my data</span>
-            <span id="key-can-read-hint" className={caption}>
+            <span className={caption}>
               Lets the key fetch your workouts, weight, food and activity through the API. Off for Shortcuts that only log.
             </span>
           </span>

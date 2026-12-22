@@ -34,6 +34,7 @@ All requests are `GET` with the header `Authorization: Bearer <your key>`.
 - Only `from`: from `from` up to today (UTC).
 - `from` must be on or before `to`, and one request covers at most **366 days**. Ask for longer periods in pieces.
 - Dates must be real calendar dates written `YYYY-MM-DD` (`2026-02-30` is refused).
+- "Today" is the UTC date, so early in the morning east of Greenwich the default ends yesterday. Pass `to` to be exact.
 
 ### Response
 
@@ -102,8 +103,8 @@ Keep the key out of scripts you share: read it from an environment variable inst
 ## 4. Rate limit
 
 Each key can make **120 requests an hour**. The limit is shared with any Shortcuts using the same key (logging weight,
-food or Health sync), so give scripts their own key. Requests that get `401` because of a malformed header don't count;
-every request that reaches the database does, including ones answered with `403`.
+food or Health sync), so give scripts their own key. Successful requests count; requests refused before any data is
+read (a malformed header, bad dates, a write-only key) don't.
 
 ## 5. Privacy
 

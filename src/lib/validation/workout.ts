@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { EQUIPMENT, EXERCISES_BY_SLUG, MUSCLES } from "@/lib/training/library";
 import { noPrimaryInSecondary, secondaryMusclesSchema } from "@/lib/validation/exercises";
+import { placeInputSchema } from "@/lib/workouts/places";
 import { keepFieldsFor, TRACKING_FIELDS, TRACKING_TYPES, type SetValues, type TrackingType } from "@/lib/workouts/tracking";
 
 export const SET_TYPES = ["warmup", "normal", "drop", "failure"] as const;
@@ -65,6 +66,8 @@ export const finishWorkoutSchema = z.object({
   notes: z.string().trim().max(500, "Keep notes under 500 characters").optional(),
   /** The title you give the workout as you finish (unchanged when left out). */
   name: z.string().trim().min(1, "Give the workout a name").max(40, "Keep the name under 40 characters").optional(),
+  /** Where you trained (Phase 16); empty = no place, left out = unchanged. */
+  place: placeInputSchema.optional(),
 });
 
 export const addExerciseSchema = z.object({ workoutId: z.uuid(), exerciseSlug: exerciseSlugSchema });
@@ -115,6 +118,8 @@ export const editWorkoutSchema = z.object({
     .int("Whole minutes only")
     .min(1, "A workout lasts at least a minute")
     .max(1440, "A workout can't last more than 24 hours"),
+  /** Where you trained (Phase 16); empty = clear it, left out = unchanged. */
+  place: placeInputSchema.optional(),
 });
 export type EditWorkoutInput = z.input<typeof editWorkoutSchema>;
 

@@ -10,6 +10,7 @@ import { EXERCISES } from "@/lib/training/library";
 import { getUnits } from "@/lib/units/queries";
 import { getCustomExercises, getExerciseHistory, getExerciseInfo, getExercisePrefs, getRecentExerciseSlugs, getWorkoutWithSets } from "@/lib/workouts/queries";
 import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
+import { getRecentPlaces } from "@/lib/workouts/placeQueries";
 import { buildLoggerExercises } from "@/lib/workouts/viewModel";
 
 export const metadata: Metadata = { title: "Workout in progress" };
@@ -35,12 +36,13 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
   const { workout, sets } = data;
   if (workout.finished_at) redirect(`/workout/history/${id}`);
 
-  const [{ data: rows }, custom, units, recent, settings] = await Promise.all([
+  const [{ data: rows }, custom, units, recent, settings, recentPlaces] = await Promise.all([
     supabase.from("workout_exercises").select("*").eq("workout_log_id", id).order("position").order("id"),
     getCustomExercises(supabase),
     getUnits(supabase, userId),
     getRecentExerciseSlugs(supabase),
     getWorkoutSettings(supabase, userId),
+    getRecentPlaces(supabase), // Phase 16: "Where" chips on the finish sheet
   ]);
   const slugs = [...new Set([...(rows ?? []).map((r) => r.exercise_slug), ...sets.map((s) => s.exercise_slug)])];
   // "Previous" from the same routine when that's the setting and this workout came from a routine.
@@ -68,6 +70,7 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
       units={units}
       recent={recent}
       settings={settings}
+      recentPlaces={recentPlaces}
     />
   );
 }

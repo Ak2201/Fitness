@@ -73,6 +73,17 @@ describe("updateWorkoutDetails", () => {
     expect(revalidated).toEqual(expect.arrayContaining(["/workout", "/dashboard", "/progress"]));
   });
 
+  it("saves a trimmed place, clears it when emptied and leaves it alone when not sent", async () => {
+    await updateWorkoutDetails({ ...form, place: "  Home  gym " });
+    expect(call(find("workout_logs", "update"), "update")?.[0]).toEqual({ name: "Push day", notes: "Felt strong", place: "Home gym" });
+    ops.length = 0;
+    await updateWorkoutDetails({ ...form, place: "" });
+    expect(call(find("workout_logs", "update"), "update")?.[0]).toEqual({ name: "Push day", notes: "Felt strong", place: null });
+    ops.length = 0;
+    expect(await updateWorkoutDetails({ ...form, place: "x".repeat(61) })).toMatchObject({ ok: false, fieldErrors: { place: expect.any(String) } });
+    expect(ops).toHaveLength(0);
+  });
+
   it("works out new start, finish, date and duration in the user's time zone", async () => {
     expect(await updateWorkoutDetails({ ...form, date: "2027-01-19", startTime: "18:30", durationMinutes: 75, notes: "" })).toMatchObject({ ok: true });
     expect(call(find("workout_logs", "update"), "update")?.[0]).toEqual({

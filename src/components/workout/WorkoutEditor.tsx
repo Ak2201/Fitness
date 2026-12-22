@@ -18,6 +18,7 @@ import { DeleteWorkout } from "./DeleteWorkout";
 import { ExerciseActions, type ExerciseMenuView } from "./ExerciseActions";
 import { ExerciseCard, type LoggedSet } from "./ExerciseCard";
 import { ExercisePicker, type PickerExercise } from "./ExercisePicker";
+import { PlaceField } from "./PlaceField";
 import { ReorderSheet } from "./ReorderSheet";
 import { addExercisesToWorkout } from "./addExercises";
 
@@ -30,6 +31,10 @@ export interface EditDetails {
   durationMinutes: number;
   /** The user's local today: the latest date that can be chosen. */
   today: string;
+  /** Where you trained (Phase 16); "" when not tagged. */
+  place?: string;
+  /** Places you tagged recently, newest first. */
+  recentPlaces?: readonly string[];
 }
 
 interface EditorProps {
@@ -52,6 +57,7 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
   const router = useRouter();
   const [name, setName] = useState(details.name);
   const [notes, setNotes] = useState(details.notes);
+  const [place, setPlace] = useState(details.place ?? "");
   const [date, setDate] = useState(details.date);
   const [startTime, setStartTime] = useState(details.startTime);
   const [hours, setHours] = useState(String(Math.floor(details.durationMinutes / 60)));
@@ -137,6 +143,7 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
           date,
           startTime,
           durationMinutes,
+          ...(place !== (details.place ?? "") ? { place } : {}), // only when changed ("" clears it)
         });
         if (!r.ok) {
           setError(r.error);
@@ -228,6 +235,7 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
           </div>
           {fieldError("durationMinutes")}
         </fieldset>
+        <PlaceField value={place} onChange={setPlace} recent={details.recentPlaces} error={fieldErrors.place} />
         <label className="grid gap-1.5 text-sm font-medium">
           Notes <span className="font-normal text-muted-foreground">(optional)</span>
           <Textarea

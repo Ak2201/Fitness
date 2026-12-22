@@ -25,6 +25,7 @@ import { OutboxProvider, useOutbox } from "./Outbox";
 import { ReorderSheet } from "./ReorderSheet";
 import { RestTimer, type RestState } from "./RestTimer";
 import { Sheet } from "./Sheet";
+import { PlaceField } from "./PlaceField";
 
 /**
  * Keeps the screen on while a workout is open (Screen Wake Lock, where the browser supports it; silently skipped
@@ -90,6 +91,8 @@ interface LoggerProps {
   recent?: readonly string[];
   /** The user's workout settings (rest rules, sound, vibration, RPE, keep screen on, superset auto-scroll). */
   settings?: WorkoutSettings;
+  /** Places you tagged recently, newest first (Phase 16: "Where" on the finish sheet). */
+  recentPlaces?: readonly string[];
 }
 
 /** The live workout screen. Sets save through an outbox, so logging keeps working without signal. */
@@ -111,6 +114,7 @@ function LoggerBody({
   units = DEFAULT_UNITS,
   recent = [],
   settings = DEFAULT_WORKOUT_SETTINGS,
+  recentPlaces = [],
 }: LoggerProps) {
   const router = useRouter();
   const outbox = useOutbox();
@@ -180,6 +184,8 @@ function LoggerBody({
   const [reorderError, setReorderError] = useState<string | null>(null);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [notes, setNotes] = useState("");
+  const [place, setPlace] = useState(""); // Phase 16: where you trained
+  const [placeError, setPlaceError] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   // After Finish, the server redirects and Next keeps this page mounted but hidden (its effects are
@@ -276,14 +282,16 @@ function LoggerBody({
           workoutId,
           notes,
           name: title.trim() || name,
+          ...(place.trim() ? { place } : {}),
         });
       } catch {
         setError("No connection. Your sets are safe; finish when you have signal.");
         return;
       }
-      if (r && !r.ok)
+      if (r && !r.ok) {
         setError(r.error); // success redirects
-      else saveRest(workoutId, null);
+        setPlaceError(r.fieldErrors?.place);
+      } else saveRest(workoutId, null);
     });
 
   // Confirmation is shown in the page (browser confirm() pop-ups are blocked in some browsers and
@@ -481,6 +489,7 @@ function LoggerBody({
           Title
           <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} className="font-normal" />
         </label>
+        <PlaceField value={place} onChange={setPlace} recent={recentPlaces} error={placeError} />
         <label className="grid gap-1.5 text-sm font-medium">
           Notes <span className="font-normal text-muted-foreground">(optional)</span>
           <Textarea

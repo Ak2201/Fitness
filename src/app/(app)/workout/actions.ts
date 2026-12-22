@@ -14,6 +14,7 @@ import { parseTargets } from "@/lib/workouts/viewModel";
 import { isSameSet } from "@/lib/workouts/reorder";
 import { prependWarmups, warmupSets, type WarmupSet } from "@/lib/workouts/warmup";
 import { getUnits } from "@/lib/units/queries";
+import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
 import {
   addExerciseSchema,
   customExerciseSchema,
@@ -294,17 +295,25 @@ export async function addWarmupSets(input: unknown): Promise<WarmupResult> {
   const { supabase, userId } = await requireUser();
   const { data: row } = await supabase.from("workout_exercises").select("id, workout_log_id, exercise_slug, target_sets, targets").eq("id", parsed.data.id).maybeSingle();
   if (!row) return { ok: false, error: "That exercise is no longer in this workout." };
-  const [{ data: workout }, { count }, info, units] = await Promise.all([
+  const [{ data: workout }, { count }, info, units, settings] = await Promise.all([
     supabase.from("workout_logs").select("finished_at").eq("id", row.workout_log_id).maybeSingle(),
     supabase.from("workout_sets").select("id", { count: "exact", head: true }).eq("workout_log_id", row.workout_log_id).eq("exercise_slug", row.exercise_slug),
     getExerciseInfo(supabase, [row.exercise_slug]),
     getUnits(supabase, userId),
+    getWorkoutSettings(supabase, userId),
   ]);
   if (!workout || workout.finished_at) return { ok: false, error: "Warm-ups can only be added during a workout." };
   if ((count ?? 0) > 0) return { ok: false, error: "Add warm-ups before logging sets for this exercise." };
   const ex = info(row.exercise_slug);
   if (!ex || ex.trackingType !== "weight_reps") return { ok: false, error: "Warm-ups are for exercises with weight and reps." };
-  const sets = warmupSets(parsed.data.workingKg, { unit: units.weight, equipment: ex.equipment });
+  // The user's own warm-up steps, plates and bars (More → Workout settings); recomputed here, never taken from the client.
+  const sets = warmupSets(parsed.data.workingKg, {
+    unit: units.weight,
+    equipment: ex.equipment,
+    steps: settings.warmupSteps,
+    plates: settings.plates[units.weight],
+    bars: settings.bars[units.weight],
+  });
   if (sets.length === 0) return { ok: false, error: "That weight is too light to need warm-up sets." };
   const next = prependWarmups(parseTargets(row.targets), row.target_sets, sets);
   if (!next) return { ok: false, error: "That would be more than 20 sets for this exercise." };

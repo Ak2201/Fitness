@@ -51,6 +51,32 @@ describe("warmupSets", () => {
     }
   });
 
+  it("your own steps: order doesn't matter, warm-ups still go up in weight", () => {
+    const steps = [
+      { percent: 70, reps: 2 },
+      { percent: 50, reps: 5 },
+      { percent: 0, reps: 12 },
+    ];
+    expect(warmupSets(100, { unit: "kg", equipment: "barbell", steps })).toEqual([
+      { weightKg: 20, reps: 12 },
+      { weightKg: 50, reps: 5 },
+      { weightKg: 70, reps: 2 },
+    ]);
+  });
+
+  it("your own plates and bars: rounds to pairs of your smallest plate, empty bar is your first bar", () => {
+    // Smallest plate 5 kg → 10 kg steps; first bar 15 kg.
+    expect(warmupSets(100, { unit: "kg", equipment: "barbell", plates: [20, 10, 5], bars: [15, 20] })).toEqual([
+      { weightKg: 15, reps: 10 },
+      { weightKg: 45, reps: 8 }, // 40 → 15 + 3 × 10
+      { weightKg: 65, reps: 5 },
+      { weightKg: 85, reps: 3 },
+    ]);
+    // lb: 35 lb bar, 2.5 lb smallest plate → 5 lb steps.
+    const sets = warmupSets(200 * KG_PER_LB, { unit: "lb", equipment: "barbell", plates: [45, 2.5], bars: [35] });
+    expect(sets.map((s) => Math.round((s.weightKg / KG_PER_LB) * 4) / 4)).toEqual([35, 80, 120, 160]);
+  });
+
   it("custom steps", () => {
     expect(warmupSets(100, { unit: "kg", equipment: "machine", steps: [{ percent: 50, reps: 5 }] })).toEqual([{ weightKg: 50, reps: 5 }]);
   });

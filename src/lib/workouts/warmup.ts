@@ -29,20 +29,25 @@ export interface WarmupOptions {
   /** Equipment name (custom exercises store it as text). */
   equipment: Equipment | (string & {});
   steps?: readonly WarmupStep[];
+  /** The user's plates in their unit (any order); defaults to the standard set. */
+  plates?: readonly number[];
+  /** The user's bars in their unit; the first is the empty bar. Defaults to the standard bars. */
+  bars?: readonly number[];
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Warm-up sets for a working weight, rounded to what can be loaded in the user's unit: on a bar,
- * the bar plus pairs of the smallest plate (2.5 kg / 5 lb steps); otherwise 2.5 kg / 5 lb steps.
+ * the bar plus pairs of the smallest plate (2.5 kg / 5 lb steps with standard plates, or the user's own plates and bars); otherwise 2.5 kg / 5 lb steps.
  * Every warm-up is lighter than the working weight and heavier than the one before; steps that
  * would round to the same weight are dropped. Returns kg values to store.
  */
-export function warmupSets(workingKg: number, { unit, equipment, steps = DEFAULT_WARMUP_STEPS }: WarmupOptions): WarmupSet[] {
+export function warmupSets(workingKg: number, { unit, equipment, steps = DEFAULT_WARMUP_STEPS, plates: myPlates, bars: myBars }: WarmupOptions): WarmupSet[] {
   if (!Number.isFinite(workingKg) || workingKg <= 0) return [];
   const working = displayWeight(workingKg, unit);
-  const { plates, bars } = PLATE_SETS[unit];
+  const plates = myPlates?.some((p) => p > 0) ? myPlates.filter((p) => p > 0) : PLATE_SETS[unit].plates;
+  const bars = myBars?.length ? myBars : PLATE_SETS[unit].bars;
   const onBar = BAR_EQUIPMENT.has(equipment);
   const step = onBar ? 2 * Math.min(...plates) : unit === "kg" ? 2.5 : 5;
   const floor = onBar ? bars[0] : step;

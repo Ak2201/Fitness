@@ -231,8 +231,7 @@ const MAX_PAGES = 3;
 /**
  * Imports the last 30 days of Strava activities into activity_logs (source 'strava', external id "strava-<id>").
  *
- * NOT MOUNTED: activity_logs still only allows source 'manual' / 'apple_health_import' and Apple-style external ids
- * (see supabase/migrations/20261205000000_activity.sql), so these inserts are refused until a migration allows them.
+ * Source 'strava' and its external ids are allowed by migration 20261224000100; started from More → Connections.
  * The mapping and dedupe are tested in activity.test.ts.
  */
 export async function importRecentStrava(supabase: Client, userId: string, deps: StravaDeps = {}): Promise<StravaOutcome<{ added: number; skipped: number; partial: boolean }>> {

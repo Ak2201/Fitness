@@ -88,7 +88,7 @@ describe("POST /api/ai/workout-review", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ text: "Solid session. This is not medical advice." });
     expect(getInput).toHaveBeenCalledWith({ fake: true }, "user-1", ID);
-    expect(takeQuota).toHaveBeenCalledWith({ fake: true }, "coach");
+    expect(takeQuota).toHaveBeenCalledWith({ fake: true }, "workout_review");
 
     const params = create.mock.calls[0][0];
     expect(params).toMatchObject({ model: "claude-opus-5-5", betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });

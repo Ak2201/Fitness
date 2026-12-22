@@ -70,3 +70,19 @@ describe("Strava connections and exercise images", () => {
     expect(blocked).toBe(true);
   });
 });
+
+describe("Phase 16 follow-ups", () => {
+  it("token-only functions can't be called by signed-in sessions", async () => {
+    for (const fn of ["shortcut_health_pending(text)", "shortcut_health_mark_saved(text, uuid[])", "api_read(text, text, date, date)"]) {
+      const r = await db.query<{ ok: boolean }>(`select has_function_privilege('authenticated', 'public.${fn}', 'execute') as ok`);
+      expect(r.rows[0].ok, fn).toBe(false);
+    }
+  });
+
+  it("Strava activities need a strava- id; manual entries never have one", async () => {
+    await as(A, (tx) => tx.query("insert into public.activity_logs (performed_on, type, duration_min, calories, source, external_id) values (current_date, 'running', 30, 300, 'strava', 'strava-123')"));
+    await expectError(A, "insert into public.activity_logs (performed_on, type, duration_min, calories, source, external_id) values (current_date, 'running', 30, 300, 'strava', 'ah-0123456789abcdef')", [], /check constraint/);
+    await expectError(A, "insert into public.activity_logs (performed_on, type, duration_min, calories, source) values (current_date, 'running', 30, 300, 'strava')", [], /check constraint/);
+    await expectError(A, "insert into public.activity_logs (performed_on, type, duration_min, calories, source, external_id) values (current_date, 'running', 30, 300, 'manual', 'strava-9')", [], /check constraint/);
+  });
+});

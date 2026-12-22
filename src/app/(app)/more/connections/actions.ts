@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
-import { disconnectStrava, sendWorkoutToStrava, setStravaAutoUpload } from "@/lib/strava/service.server";
+import { disconnectStrava, importRecentStrava, sendWorkoutToStrava, setStravaAutoUpload } from "@/lib/strava/service.server";
 import { getUserTimeZone } from "@/lib/time/server";
 
 /** Strava actions. Every number sent to Strava is worked out on the server from the user's rows; the client sends ids only. */
-export type StravaActionResult = { ok: true; activityId?: number } | { ok: false; error: string };
+export type StravaActionResult = { ok: true; activityId?: number; added?: number; skipped?: number; partial?: boolean } | { ok: false; error: string };
 
 const autoUploadSchema = z.object({ on: z.boolean() });
 const workoutSchema = z.object({ workoutId: z.uuid() });
@@ -38,4 +38,14 @@ export async function sendWorkoutToStravaAction(input: unknown): Promise<StravaA
   if (!r.ok) return { ok: false, error: r.error };
   revalidatePath(`/workout/history/${parsed.data.workoutId}`);
   return { ok: true, activityId: r.activityId };
+}
+
+/** Pull the last 30 days of Strava activities into Activity (deduped; workouts this app sent are skipped). */
+export async function importStravaAction(): Promise<StravaActionResult> {
+  const { supabase, userId } = await requireUser();
+  const r = await importRecentStrava(supabase, userId);
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidatePath("/activity");
+  revalidatePath("/dashboard");
+  return { ok: true, added: r.added, skipped: r.skipped, partial: r.partial };
 }

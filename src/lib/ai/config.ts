@@ -8,6 +8,7 @@ export const QUOTAS = {
   coach: { perHour: 20, perDay: 100 },
   adaptive_explain: { perHour: 5, perDay: 10 },
   weekly_summary: { perHour: 5, perDay: 10 },
+  workout_review: { perHour: 5, perDay: 20 },
 } as const;
 export type AiFeature = keyof typeof QUOTAS;
 
@@ -19,10 +20,6 @@ export const AI_NOT_CONFIGURED = "AI isn't set up yet. Add ANTHROPIC_API_KEY to 
 export const AI_DECLINED = "The AI couldn't help with that one. Try rephrasing, or log it manually.";
 export const AI_FAILED = "The AI service didn't respond. Please try again in a moment.";
 
-/**
- * "Ask coach about this workout" (feature workout_review, Phase 16). The database only accepts the feature names in
- * ai_usage_feature_check, which doesn't list workout_review yet, so reviews are metered under the coach quota.
- * When a migration adds 'workout_review' to that check, add it to QUOTAS and point this at it.
- */
-export const WORKOUT_REVIEW_QUOTA: AiFeature = "coach";
+/** "Ask coach about this workout" (Phase 16) has its own quota (allowed by migration 20261224000100). */
+export const WORKOUT_REVIEW_QUOTA: AiFeature = "workout_review";
 export const WORKOUT_REVIEW_LIMIT = "You've asked the coach a lot for now. Try again later.";

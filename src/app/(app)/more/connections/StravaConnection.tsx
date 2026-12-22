@@ -8,7 +8,7 @@ import { StatusMessage } from "@/components/ui/status";
 import type { StravaStatus } from "@/lib/strava/service.server";
 import { cn } from "@/lib/utils";
 import { caption, cardSection } from "../styles";
-import { disconnectStravaAction, setStravaAutoUploadAction } from "./actions";
+import { disconnectStravaAction, importStravaAction, setStravaAutoUploadAction } from "./actions";
 
 type Connection = StravaStatus["connection"];
 const OFFLINE = "No connection. Try again when you have signal.";
@@ -44,6 +44,7 @@ export function StravaConnection({ connection }: { connection: Connection }) {
         </div>
         <p>Send finished workouts to your Strava account, one at a time or automatically.</p>
         <WhatIsSent />
+
         {/* A plain link, not a form: the server redirects to Strava, and no prefetch should start the flow. */}
         <a href="/api/strava/connect" className={cn(buttonVariants({ variant: "default", size: "lg" }), "w-full")}>
           <Link2 aria-hidden /> Connect Strava
@@ -68,6 +69,22 @@ export function StravaConnection({ connection }: { connection: Connection }) {
       }
     });
   };
+
+  const importActivities = () =>
+    start(async () => {
+      setMessage(null);
+      try {
+        const r = await importStravaAction();
+        if (!r.ok) setMessage({ ok: false, text: r.error });
+        else
+          setMessage({
+            ok: true,
+            text: `${r.added ? `Added ${r.added} ${r.added === 1 ? "activity" : "activities"}` : "No new activities"} from the last 30 days.${r.partial ? " Try again later for the rest." : ""}`,
+          });
+      } catch {
+        setMessage({ ok: false, text: OFFLINE });
+      }
+    });
 
   const disconnect = () =>
     start(async () => {
@@ -116,6 +133,10 @@ export function StravaConnection({ connection }: { connection: Connection }) {
       </label>
 
       <WhatIsSent />
+
+      <Button variant="secondary" onClick={importActivities} disabled={pending}>
+        Import my last 30 days of activities
+      </Button>
 
       {message && (
         <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"}>

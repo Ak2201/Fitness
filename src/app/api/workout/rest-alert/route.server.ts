@@ -25,10 +25,10 @@ export async function handleRestAlert(request: Request, user: User): Promise<Res
 
   const parsed = restAlertScheduleSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: "Invalid rest alert." }, 400);
-  const endpoint = parsed.data.endpoint ?? null;
-  if (endpoint !== null && !(await isOwnPushEndpoint(user.supabase, user.userId, endpoint))) {
-    return json({ error: "Turn on notifications for this device in More → Reminders." }, 400);
-  }
+  // Only one of the user's own subscriptions can be targeted; anything else (expired, someone else's) falls back to all
+  // of the user's devices rather than losing the alert.
+  const sent = parsed.data.endpoint ?? null;
+  const endpoint = sent !== null && (await isOwnPushEndpoint(user.supabase, user.userId, sent)) ? sent : null;
 
   const settings = await getWorkoutSettings(user.supabase, user.userId);
   if (!settings.restAlertPush) {

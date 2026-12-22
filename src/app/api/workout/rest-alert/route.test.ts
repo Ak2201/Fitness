@@ -74,11 +74,13 @@ describe("PUT/DELETE /api/workout/rest-alert", () => {
     );
   });
 
-  it("refuses an endpoint that isn't one of the user's subscriptions (someone else's, or never saved)", async () => {
+  it("never targets an endpoint that isn't one of the user's subscriptions: it falls back to all their devices", async () => {
     db = fakeDb({ restAlertPush: true }, [{ user_id: "u2", endpoint: "https://push.example/theirs" }]);
-    for (const endpoint of ["https://push.example/theirs", "https://push.example/unknown"])
-      expect((await handleRestAlert(req("PUT", { seconds: 90, endpoint }), user())).status).toBe(400);
-    expect(db.upsert).not.toHaveBeenCalled();
+    for (const endpoint of ["https://push.example/theirs", "https://push.example/unknown"]) {
+      db.upsert.mockClear();
+      expect((await handleRestAlert(req("PUT", { seconds: 90, endpoint }), user())).status).toBe(200);
+      expect(Object.entries(db.upsert.mock.calls[0][0])).toEqual(expect.arrayContaining([["endpoint", null]]));
+    }
   });
 
   it("rejects malformed endpoints before touching the database", async () => {

@@ -8,6 +8,7 @@ import { PlateauHintsProvider } from "@/components/workout/PlateauHint";
 import { UserPlateSettings } from "@/components/workout/UserPlateSettings";
 import { requireUser } from "@/lib/auth/session";
 import { markAvoided } from "@/lib/training/avoid";
+import { keptAvoided } from "@/lib/training/avoidSwap";
 import { getPlateauHints } from "@/lib/training/plateauQueries.server";
 import { getUserToday } from "@/lib/time/server";
 import { EXERCISES } from "@/lib/training/library";
@@ -66,6 +67,13 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
     trackingType: (slug) => info(slug)?.trackingType ?? "weight_reps",
   });
 
+  // Phase 17: plan-session exercises on the avoid list that had no similar swap get a small note.
+  let avoided: string[] = [];
+  if (workout.session_id && settings.avoidExercises.length > 0) {
+    const { data: sessionRows } = await supabase.from("program_exercises").select("exercise_slug").eq("session_id", workout.session_id);
+    avoided = keptAvoided({ workoutSlugs: slugs, sessionSlugs: (sessionRows ?? []).map((r) => r.exercise_slug), avoid: settings.avoidExercises });
+  }
+
   // Phase 16: exercises on the avoid list get an "Avoided" badge in the picker.
   const library: PickerExercise[] = markAvoided(
     [
@@ -76,7 +84,7 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
   );
 
   return (
-    <PlateauHintsProvider hints={plateauHints}>
+    <PlateauHintsProvider hints={plateauHints} avoided={avoided}>
       <WorkoutLogger
         workoutId={id}
         name={workout.name}

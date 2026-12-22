@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, TrendingUp, X } from "lucide-react";
+import { Ban, ChevronDown, TrendingUp, X } from "lucide-react";
 import { createContext, useContext, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DISCLAIMER } from "@/lib/config";
 import type { PlateauHint as Hint } from "@/lib/training/plateau";
@@ -11,11 +11,33 @@ import { cn } from "@/lib/utils";
  * Plateau hints for the live logger (Phase 16). The log page computes them on the server and wraps the logger in
  * <PlateauHintsProvider>; each exercise card renders <PlateauHint slug>. "Not now" hides one exercise's hint for two
  * weeks on this device (localStorage holds the slug and an expiry time, nothing else).
+ * Phase 17: `avoided` lists plan exercises on the avoid list that had no similar swap; they get a small note (always
+ * shown, not dismissible: it's a fact about the workout, not a tip).
  */
-const Ctx = createContext<Readonly<Record<string, Hint>>>({});
+const Ctx = createContext<{ hints: Readonly<Record<string, Hint>>; avoided: readonly string[] }>({ hints: {}, avoided: [] });
 
-export function PlateauHintsProvider({ hints, children }: { hints: Readonly<Record<string, Hint>>; children: ReactNode }) {
-  return <Ctx.Provider value={hints}>{children}</Ctx.Provider>;
+export function PlateauHintsProvider({
+  hints,
+  avoided = [],
+  children,
+}: {
+  hints: Readonly<Record<string, Hint>>;
+  avoided?: readonly string[];
+  children: ReactNode;
+}) {
+  return <Ctx.Provider value={{ hints, avoided }}>{children}</Ctx.Provider>;
+}
+
+function AvoidListNote() {
+  return (
+    <p
+      className="mt-2 flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] leading-[18px] text-muted-foreground"
+      data-testid="avoid-list-note"
+    >
+      <Ban className="mt-px size-4 shrink-0 text-warning-text" aria-hidden />
+      <span>On your avoid list. There was no similar exercise to swap in; use Replace exercise in the exercise menu to pick another.</span>
+    </p>
+  );
 }
 
 const listeners = new Set<() => void>();
@@ -38,7 +60,17 @@ function readStore(): string | null {
 const SERVER = "__server__";
 
 export function PlateauHint({ slug }: { slug: string }) {
-  const hint = useContext(Ctx)[slug];
+  const { hints, avoided } = useContext(Ctx);
+  const isAvoided = avoided.includes(slug);
+  return (
+    <>
+      {isAvoided && <AvoidListNote />}
+      <PlateauHintLine slug={slug} hint={hints[slug]} />
+    </>
+  );
+}
+
+function PlateauHintLine({ slug, hint }: { slug: string; hint: Hint | undefined }) {
   const state = useSyncExternalStore(
     subscribe,
     () => {
@@ -75,7 +107,10 @@ export function PlateauHint({ slug }: { slug: string }) {
           <span className="min-w-0 flex-1">
             Same best for {hint.stalledSessions} sessions ({hint.weeks} {hint.weeks === 1 ? "week" : "weeks"}). Ideas to move on
           </span>
-          <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-(--dur-fast) motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
+          <ChevronDown
+            className={cn("size-4 shrink-0 transition-transform duration-(--dur-fast) motion-reduce:transition-none", open && "rotate-180")}
+            aria-hidden
+          />
         </button>
         <button
           type="button"
@@ -92,7 +127,8 @@ export function PlateauHint({ slug }: { slug: string }) {
           <p>{hint.tip.text}</p>
           {hint.alternatives.length > 0 && (
             <p>
-              <span className="font-medium">Or swap for a few weeks:</span> {hint.alternatives.map((a) => a.name).join(", ")}. Use Replace exercise in the exercise menu.
+              <span className="font-medium">Or swap for a few weeks:</span> {hint.alternatives.map((a) => a.name).join(", ")}. Use Replace exercise in the
+              exercise menu.
             </p>
           )}
           <p className="text-muted-foreground">{DISCLAIMER}</p>

@@ -22,6 +22,7 @@ import { useShowRpe } from "./rpePref";
 import { PlatesSheet } from "./PlatesSheet";
 import { useWarmupOptions } from "./PlateSettings";
 import { Sheet } from "./Sheet";
+import { KeypadCell } from "./keypad/Keypad";
 
 /** One set row. Text fields hold what's on screen (in the user's units); targets are stored values (kg, m, s). */
 export interface Row {
@@ -1068,8 +1069,12 @@ function SetRow({
           <span className="truncate text-sm text-muted-foreground">—</span>
         )}
         {inputs.map((k) => (
-          <input
+          // A plain <input> unless the app keypad is switched on (Phase 16, keypad/Keypad.tsx).
+          <KeypadCell
             key={k}
+            kind={k}
+            unit={units.weight}
+            onValue={(text) => onChange({ [k]: text } as Partial<Row>)}
             aria-label={labelFor[k]}
             type={k === "duration" ? "text" : "number"}
             inputMode={k === "reps" ? "numeric" : k === "duration" ? "numeric" : "decimal"}

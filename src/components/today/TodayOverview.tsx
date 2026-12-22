@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Dumbbell, Footprints, Moon } from "lucide-react";
+import { ArrowRight, Dumbbell, Footprints, Moon } from "lucide-react";
 import { useTodayWeekday } from "@/components/training/useTodayWeekday";
-import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
+import { ListGroup, ListRow } from "@/components/ui/list";
 import { CARDIO_LABELS } from "@/lib/labels";
 import type { WeekDay } from "@/lib/training/week";
 import { CalorieRing } from "./CalorieRing";
@@ -41,26 +44,24 @@ export function TodayOverview({ base, dayTypes, week, eaten }: Props) {
 
   return (
     <>
-      <Card>
-        <CardContent className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
-          <div className="grid justify-items-center gap-2">
-            <CalorieRing eaten={eaten.kcal} target={target.calories} />
-            <p className="text-sm tabular-nums text-muted-foreground">
-              {eaten.kcal.toLocaleString("en-US")} / {target.calories.toLocaleString("en-US")} kcal eaten
-            </p>
-          </div>
-          <div className="grid gap-4">
-            {dayTypes && today && (
-              <p className="flex items-center gap-1.5 text-sm font-medium">
-                {isTraining ? <Dumbbell className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
-                {isTraining ? "Training day targets" : "Rest day targets"}
-              </p>
-            )}
-            <MacroBar label="Protein" value={eaten.protein} target={target.proteinG} color="bg-sky-500" />
-            <MacroBar label="Carbs" value={eaten.carbs} target={target.carbG} color="bg-emerald-500" />
-            <MacroBar label="Fat" value={eaten.fat} target={target.fatG} color="bg-amber-500" />
-          </div>
-        </CardContent>
+      <Card variant="hero" className="items-center gap-5 sm:flex-row sm:gap-6">
+        <div className="grid shrink-0 justify-items-center gap-2">
+          <CalorieRing eaten={eaten.kcal} target={target.calories} />
+          <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">
+            {eaten.kcal.toLocaleString("en-US")} / {target.calories.toLocaleString("en-US")} kcal eaten
+          </p>
+          {dayTypes && today && (
+            <Badge variant={isTraining ? "brand" : "secondary"} className="h-6 gap-1.5 px-2 text-xs">
+              {isTraining ? <Dumbbell aria-hidden /> : <Moon aria-hidden />}
+              {isTraining ? "Training day targets" : "Rest day targets"}
+            </Badge>
+          )}
+        </div>
+        <div className="grid w-full min-w-0 grid-cols-[repeat(3,minmax(0,1fr))] gap-3 sm:flex-1">
+          <MacroBar label="Protein" value={eaten.protein} target={target.proteinG} tone="protein" />
+          <MacroBar label="Carbs" value={eaten.carbs} target={target.carbG} tone="carbs" />
+          <MacroBar label="Fat" value={eaten.fat} target={target.fatG} tone="fat" />
+        </div>
       </Card>
 
       {today && <TodayWorkout day={today} />}
@@ -68,47 +69,50 @@ export function TodayOverview({ base, dayTypes, week, eaten }: Props) {
   );
 }
 
+const WORKOUT_CARD = "flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card";
+
 function TodayWorkout({ day }: { day: WeekDay }) {
   const s = day.session;
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3">
       {s?.kind === "lifting" ? (
         <Link
           href={`/workout/session/${s.id}`}
-          className="flex items-center gap-3 rounded-xl border bg-card px-4 py-4 transition-colors hover:bg-muted/50"
+          className={`${WORKOUT_CARD} transition-[background-color,transform] duration-(--dur-fast) hover:bg-surface-2 active:scale-[0.98]`}
         >
-          <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <Dumbbell className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-muted-foreground">Today&apos;s workout</p>
-            <p className="font-semibold">{s.name}</p>
-            <p className="text-sm text-muted-foreground">
+          <IconTile tone="brand" size="lg">
+            <Dumbbell />
+          </IconTile>
+          <div className="grid min-w-0 flex-1 gap-0.5">
+            <p className="text-[13px] leading-[18px] text-muted-foreground">Today&apos;s workout</p>
+            <p className="text-base leading-5 font-semibold">{s.name}</p>
+            <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">
               {s.exerciseCount} exercises · ~{s.minutes} min
             </p>
           </div>
-          <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+          {/* The card is the link; this is its "go" mark (the one orange action after the ring). */}
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground" aria-hidden>
+            <ArrowRight className="size-5" />
+          </span>
         </Link>
       ) : (
-        <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-4">
-          <span className="grid size-10 place-items-center rounded-xl bg-muted text-muted-foreground">
-            <Moon className="size-5" aria-hidden />
-          </span>
-          <div>
-            <p className="text-sm text-muted-foreground">Today</p>
-            <p className="font-semibold">{s?.kind === "recovery" ? "Active recovery" : "Rest day"}</p>
+        <div className={WORKOUT_CARD}>
+          <IconTile size="lg">
+            <Moon />
+          </IconTile>
+          <div className="grid min-w-0 gap-0.5">
+            <p className="text-[13px] leading-[18px] text-muted-foreground">Today</p>
+            <p className="text-base leading-5 font-semibold">{s?.kind === "recovery" ? "Active recovery" : "Rest day"}</p>
           </div>
         </div>
       )}
-      {day.cardio.map((c, i) => (
-        <div key={i} className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
-          <Footprints className="size-4 text-muted-foreground" aria-hidden />
-          <span className="font-medium">{CARDIO_LABELS[c.type]}</span>
-          <span className="text-muted-foreground">
-            {c.minutes} min{c.afterLifting ? " after lifting" : ""}
-          </span>
-        </div>
-      ))}
+      {day.cardio.length > 0 && (
+        <ListGroup>
+          {day.cardio.map((c, i) => (
+            <ListRow key={i} icon={<Footprints />} title={CARDIO_LABELS[c.type]} value={`${c.minutes} min${c.afterLifting ? " after lifting" : ""}`} />
+          ))}
+        </ListGroup>
+      )}
     </div>
   );
 }

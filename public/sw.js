@@ -1,8 +1,10 @@
 /* FitPlan service worker: keeps the app's pages and files on the phone so it opens without signal.
  * Rules (see strategyFor): hashed build files and icons come from the cache first; pages and page data
  * come from the network first (4 s), falling back to the last copy; API, auth, sign-in pages, server
- * actions and other sites are never cached. Logging out clears everything (message "clear"). */
-const VERSION = "v3";
+ * actions and other sites are never cached. Logging out clears everything (message "clear").
+ * Pushes: reminders always show; the rest-over alert ("onlyWhenAway") is skipped while the app is open and focused,
+ * because the app beeps itself then (see pushNotification / appInFront). */
+const VERSION = "v4";
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 const PRECACHE = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
@@ -93,6 +95,37 @@ async function networkFirst(request) {
   }
 }
 
+/** Title and options for a push payload (anything unexpected falls back to safe defaults). */
+function pushNotification(data) {
+  const d = data && typeof data === "object" ? data : {};
+  const url = typeof d.url === "string" && d.url.startsWith("/") && !d.url.startsWith("//") ? d.url : "/dashboard";
+  const tag = typeof d.tag === "string" && d.tag ? d.tag : undefined;
+  return {
+    title: typeof d.title === "string" ? d.title : "FitPlan",
+    onlyWhenAway: d.onlyWhenAway === true,
+    options: {
+      body: typeof d.body === "string" ? d.body : "",
+      tag,
+      // A new rest alert replaces the old one and still buzzes (renotify needs a tag, or browsers throw).
+      renotify: Boolean(tag) && d.renotify === true,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url },
+    },
+  };
+}
+
+/** True when one of the app's windows is on screen and focused (so the app's own beep already covered it). */
+function appInFront(windows) {
+  return (windows || []).some((w) => w && w.focused === true && w.visibilityState === "visible");
+}
+
+/** Safari (every iPhone browser, and Safari on Mac) stops pushes to a site whose pushes don't show a notification. */
+function mustShowEveryPush(userAgent) {
+  const ua = typeof userAgent === "string" ? userAgent : "";
+  return /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua);
+}
+
 if (typeof self !== "undefined" && self.addEventListener) {
   self.addEventListener("install", (event) => {
     event.waitUntil(caches.open(STATIC).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -110,7 +143,8 @@ if (typeof self !== "undefined" && self.addEventListener) {
     if (s === "static") event.respondWith(cacheFirst(event.request));
     else if (s === "page") event.respondWith(networkFirst(event.request));
   });
-  // Reminders: the server sends { title, body, url, tag }; tapping opens (or focuses) that page.
+  // Reminders and the rest-over alert: the server sends { title, body, url, tag, renotify?, onlyWhenAway? }; tapping
+  // opens (or focuses) that page.
   self.addEventListener("push", (event) => {
     let data = {};
     try {
@@ -118,15 +152,18 @@ if (typeof self !== "undefined" && self.addEventListener) {
     } catch {
       data = {};
     }
-    const url = typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/dashboard";
+    const n = pushNotification(data);
     event.waitUntil(
-      self.registration.showNotification(typeof data.title === "string" ? data.title : "FitPlan", {
-        body: typeof data.body === "string" ? data.body : "",
-        tag: typeof data.tag === "string" ? data.tag : undefined,
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
-        data: { url },
-      }),
+      (async () => {
+        const wins = n.onlyWhenAway ? await self.clients.matchAll({ type: "window", includeUncontrolled: true }) : [];
+        if (!appInFront(wins)) return self.registration.showNotification(n.title, n.options);
+        // The app is open and focused, and has already beeped. Chrome allows a push with no notification then;
+        // Safari doesn't (it would stop delivering pushes), so there show a silent one and close it at once.
+        if (!mustShowEveryPush(self.navigator && self.navigator.userAgent)) return;
+        await self.registration.showNotification(n.title, { ...n.options, silent: true, renotify: false });
+        const shown = await self.registration.getNotifications(n.options.tag ? { tag: n.options.tag } : undefined);
+        shown.forEach((x) => x.close());
+      })(),
     );
   });
   self.addEventListener("notificationclick", (event) => {
@@ -153,4 +190,4 @@ if (typeof self !== "undefined" && self.addEventListener) {
   });
 }
 
-self.__fitplanSw = { strategyFor, keepsOfflineCopy, VERSION };
+self.__fitplanSw = { strategyFor, keepsOfflineCopy, pushNotification, appInFront, mustShowEveryPush, VERSION };

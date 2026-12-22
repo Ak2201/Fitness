@@ -38,6 +38,15 @@ describe("filterExercises", () => {
     expect(slugs(filterExercises(list, { query: "smith" }))).toEqual([]); // archived stays hidden
   });
 
+  it("puts names that start with or contain the typed phrase first", () => {
+    const more: FilterableExercise[] = [
+      { slug: "incline-barbell-bench-press", name: "Incline Barbell Bench Press", primaryMuscle: "chest", equipment: "barbell" },
+      { slug: "close-grip-bench-press", name: "Close-Grip Bench Press", primaryMuscle: "triceps", equipment: "barbell" },
+      ...list,
+    ];
+    expect(slugs(filterExercises(more, { query: "barbell bench press" }))).toEqual(["barbell-bench-press", "incline-barbell-bench-press", "close-grip-bench-press"]);
+  });
+
   it("drops excluded slugs", () => {
     expect(slugs(filterExercises(list, { muscle: "chest", exclude: new Set(["dumbbell-fly"]) }))).toEqual(["barbell-bench-press"]);
   });

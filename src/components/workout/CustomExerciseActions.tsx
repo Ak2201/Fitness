@@ -13,10 +13,27 @@ import { Sheet } from "./Sheet";
  * Edit, archive or restore one of your custom exercises. Archiving hides it from pickers and the library list; its
  * logged sets, records and charts stay.
  */
-export function CustomExerciseActions({ exercise, archived, compact = false }: { exercise: EditableExercise; archived: boolean; compact?: boolean }) {
+export function CustomExerciseActions({
+  exercise,
+  archived,
+  compact = false,
+  onMessage,
+}: {
+  exercise: EditableExercise;
+  archived: boolean;
+  compact?: boolean;
+  /** Show success messages somewhere that survives the refresh (archiving moves the row to another list). */
+  onMessage?: (text: string) => void;
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [message, setLocalMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const setMessage = (m: { tone: "success" | "error"; text: string } | null) => {
+    if (m?.tone === "success" && onMessage) {
+      setLocalMessage(null);
+      onMessage(m.text);
+    } else setLocalMessage(m);
+  };
   const [pending, start] = useTransition();
 
   const toggleArchive = () => {
@@ -26,7 +43,7 @@ export function CustomExerciseActions({ exercise, archived, compact = false }: {
       if (!r.ok) return setMessage({ tone: "error", text: r.error });
       setMessage({
         tone: "success",
-        text: archived ? "Restored. It's back in your exercise lists." : "Archived. It's hidden from your lists; its history stays.",
+        text: archived ? `${exercise.name} restored. It's back in your exercise lists.` : `${exercise.name} archived. It's hidden from your lists; its history stays.`,
       });
       router.refresh();
     });
@@ -64,7 +81,7 @@ export function CustomExerciseActions({ exercise, archived, compact = false }: {
             exercise,
             onDone: () => {
               setEditing(false);
-              setMessage({ tone: "success", text: "Saved." });
+              setMessage({ tone: "success", text: "Exercise saved." });
               router.refresh();
             },
           }}

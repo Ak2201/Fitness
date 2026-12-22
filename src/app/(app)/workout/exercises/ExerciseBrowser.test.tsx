@@ -66,6 +66,8 @@ describe("ExerciseBrowser", () => {
     await user.click(screen.getByRole("button", { name: "Restore Old Landmine Press" }));
     await waitFor(() => expect(setExerciseArchived).toHaveBeenCalledWith({ slug: "custom-bbbbbbbbbb", archived: false }));
     expect(refresh).toHaveBeenCalled();
+    // The message lives at page level, so it survives the row moving lists after the refresh.
+    expect(await screen.findByText(/Old Landmine Press restored/)).toBeTruthy();
   });
 
   it("archives and edits your own exercise", async () => {

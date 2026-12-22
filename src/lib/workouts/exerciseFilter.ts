@@ -25,11 +25,11 @@ export interface ExerciseFilter {
 
 const words = (s: string) => s.replace(/_/g, " ").toLowerCase();
 
-/** Filters a list by search text, muscle AND equipment, keeping its order. */
+/** Filters a list by search text, muscle AND equipment, keeping its order (best name matches first when searching). */
 export function filterExercises<T extends FilterableExercise>(list: readonly T[], f: ExerciseFilter): T[] {
   const tokens = (f.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const wantArchived = f.archived === "only";
-  return list.filter((e) => {
+  const hits = list.filter((e) => {
     if (Boolean(e.archived) !== wantArchived) return false;
     if (f.exclude?.has(e.slug)) return false;
     if (f.equipment && e.equipment !== f.equipment) return false;
@@ -40,6 +40,14 @@ export function filterExercises<T extends FilterableExercise>(list: readonly T[]
     }
     return true;
   });
+  if (tokens.length === 0) return hits;
+  // With a search, names that start with the typed phrase come first, then names containing it; otherwise list order.
+  const phrase = tokens.join(" ");
+  const rank = (e: T) => {
+    const name = words(e.name);
+    return name.startsWith(phrase) ? 0 : name.includes(phrase) ? 1 : 2;
+  };
+  return hits.map((e, i) => ({ e, i, r: rank(e) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.e);
 }
 
 /** The muscles and equipment that occur in the (non-archived) list, in the library's canonical order: the filter chips. */

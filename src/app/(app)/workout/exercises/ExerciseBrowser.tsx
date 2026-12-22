@@ -34,7 +34,7 @@ export function ExerciseBrowser({ custom = [] }: { custom?: readonly BrowserCust
   const [equipment, setEquipment] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const mine: Item[] = useMemo(() => custom.map((c) => ({ ...c, custom: true, edit: c })), [custom]);
   const all = useMemo(() => [...mine, ...LIBRARY], [mine]);
@@ -86,7 +86,7 @@ export function ExerciseBrowser({ custom = [] }: { custom?: readonly BrowserCust
           <Link href={`/workout/exercises/${e.slug}`} className="flex min-h-11 w-fit items-center gap-1 font-medium text-brand-text hover:underline">
             Your progress and history <ChevronRight className="size-4" aria-hidden />
           </Link>
-          {e.edit && <CustomExerciseActions exercise={e.edit} archived={Boolean(e.archived)} compact />}
+          {e.edit && <CustomExerciseActions exercise={e.edit} archived={Boolean(e.archived)} compact onMessage={setNotice} />}
         </div>
       </details>
     </li>
@@ -147,7 +147,7 @@ export function ExerciseBrowser({ custom = [] }: { custom?: readonly BrowserCust
             type="button"
             variant="tonal"
             onClick={() => {
-              setCreated(false);
+              setNotice(null);
               setCreating(true);
             }}
           >
@@ -156,9 +156,9 @@ export function ExerciseBrowser({ custom = [] }: { custom?: readonly BrowserCust
         </div>
       </div>
 
-      {created && (
+      {notice && (
         <StatusMessage tone="success" role="status">
-          Exercise created. Find it under Your exercises.
+          {notice}
         </StatusMessage>
       )}
 
@@ -189,7 +189,7 @@ export function ExerciseBrowser({ custom = [] }: { custom?: readonly BrowserCust
             initialName: query.trim(),
             onDone: () => {
               setCreating(false);
-              setCreated(true);
+              setNotice("Exercise created. Find it under Your exercises.");
               router.refresh();
             },
           }}

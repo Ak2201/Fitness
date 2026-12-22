@@ -36,6 +36,13 @@ export async function saveProfile(input: unknown): Promise<SaveProfileResult> {
     return { ok: false, error: "Couldn't load your profile. Please try again." };
   }
 
+  // Your plan needs these once they're set, so they can be changed but not emptied.
+  const cleared: Record<string, string> = {};
+  if (current.date_of_birth !== null && next.dateOfBirth === null) cleared.dateOfBirth = "Your plan needs a date of birth. Enter one.";
+  if (current.sex !== null && next.sex === null) cleared.sex = "Your plan needs this. Choose male or female.";
+  if (current.height_cm !== null && next.heightCm === null) cleared.height = "Your plan needs your height. Enter it.";
+  if (Object.keys(cleared).length > 0) return { ok: false, error: "Some details need another look.", fieldErrors: cleared };
+
   const { error } = await supabase
     .from("profiles")
     .update({ display_name: next.displayName, date_of_birth: next.dateOfBirth, sex: next.sex, height_cm: next.heightCm })

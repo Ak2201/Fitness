@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { updateU
 import { ChangePasswordForm } from "./ChangePasswordForm";
 
 beforeEach(() => {
-  verifyCurrentPassword.mockReset().mockResolvedValue(true);
+  verifyCurrentPassword.mockReset().mockResolvedValue("ok");
   updateUser.mockReset().mockResolvedValue({ data: {}, error: null });
 });
 afterEach(cleanup);
@@ -35,12 +35,21 @@ describe("ChangePasswordForm", () => {
   });
 
   it("a wrong current password shows an error and changes nothing", async () => {
-    verifyCurrentPassword.mockResolvedValue(false);
+    verifyCurrentPassword.mockResolvedValue("wrong");
     render(<ChangePasswordForm email="me@example.test" />);
     fill("wrong-one", "new-secret-1", "new-secret-1");
     expect((await screen.findByRole("alert")).textContent).toBe("That isn't your current password.");
     expect(updateUser).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Current password").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("a failed check (offline, rate limit) isn't shown as a wrong password", async () => {
+    verifyCurrentPassword.mockResolvedValue("error");
+    render(<ChangePasswordForm email="me@example.test" />);
+    fill("old-secret", "new-secret-1", "new-secret-1");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't check your password/);
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Current password").getAttribute("aria-invalid")).toBeNull();
   });
 
   it("blocks new passwords that don't match, before checking anything", async () => {

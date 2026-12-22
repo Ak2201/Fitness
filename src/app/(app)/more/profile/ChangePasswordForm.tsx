@@ -44,10 +44,11 @@ export function ChangePasswordForm({ email }: { email: string | null }) {
     if (!email) return setMessage({ ok: false, text: "Couldn't read your email. Log out and back in, then try again." });
     const { currentPassword, newPassword } = parsed.data;
     start(async () => {
-      const right = await verifyCurrentPassword(email, currentPassword);
-      if (!right) {
+      const check = await verifyCurrentPassword(email, currentPassword);
+      if (check !== "ok") {
         clear();
-        setFieldErrors({ currentPassword: "That isn't your current password." });
+        if (check === "wrong") setFieldErrors({ currentPassword: "That isn't your current password." });
+        else setMessage({ ok: false, text: "Couldn't check your password. Check your connection and try again." });
         return;
       }
       const { error } = await createClient().auth.updateUser({ password: newPassword });
@@ -103,7 +104,7 @@ export function ChangePasswordForm({ email }: { email: string | null }) {
         {field("newPassword", "New password", "new-password", "At least 8 characters.")}
         {field("confirmPassword", "Type the new password again", "new-password")}
         <p className="text-sm text-muted-foreground">
-          Other devices are logged out, including a paired Apple Watch and Watch Shortcuts. Set them up again in More → Apple Watch.
+          Other devices may be logged out, including a paired Apple Watch and Watch Shortcuts. If so, set them up again in More → Apple Watch.
         </p>
         {message && (
           <p role={message.ok ? "status" : "alert"} className={cn("text-sm", message.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>

@@ -92,6 +92,15 @@ describe("saveProfile", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it("won't empty a body detail that is already set (the plan needs it), but allows clearing the name", async () => {
+    const r = await saveProfile({ displayName: "", dateOfBirth: "", sex: null, height: null });
+    expect(r).toMatchObject({ ok: false, fieldErrors: { dateOfBirth: expect.any(String), sex: expect.any(String), height: expect.any(String) } });
+    expect(updateOp()).toBeUndefined();
+    current = { display_name: "Sam", date_of_birth: null, sex: null, height_cm: null };
+    expect(await saveProfile({ displayName: "", dateOfBirth: "", sex: null, height: null })).toMatchObject({ ok: true });
+    expect(updatePayload()).toEqual({ display_name: null, date_of_birth: null, sex: null, height_cm: null });
+  });
+
   it("fails cleanly if the profile row can't be read", async () => {
     current = null;
     expect(await saveProfile(input)).toMatchObject({ ok: false });

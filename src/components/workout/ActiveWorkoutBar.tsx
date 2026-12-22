@@ -16,7 +16,7 @@ interface Open {
 }
 
 /**
- * A slim bar above the tab bar on every screen while a workout is open (not on the workout screen
+ * The dock: an ink bar above the tab bar on every screen while a workout is open (not on the workout screen
  * itself): the workout's name, its running time and any rest countdown; tap to go back to it.
  * The open workout is looked up again after each navigation (RLS limits it to your own); without
  * signal the last known one stays shown.
@@ -65,21 +65,20 @@ export function ActiveWorkoutBar() {
   const restLeft = rest && rest.workoutId === open.id ? Math.ceil((rest.endsAt - now) / 1000) : null;
 
   return (
-    <>
-    <div className="h-16" aria-hidden />
-    <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 px-3 pb-2 md:bottom-4 md:left-60">
+    // The dock (see "Bottom stack contract" in globals.css): <main> reserves its height while it is shown.
+    <div data-dock className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+0.5rem)] z-30 md:right-4 md:left-[15.75rem]">
       <Link
         href={`/workout/log/${open.id}`}
-        className="animate-slide-up mx-auto flex max-w-3xl items-center gap-3 rounded-2xl border bg-background/95 px-4 py-2.5 shadow-lg backdrop-blur transition-colors hover:bg-muted"
+        className="animate-slide-up mx-auto flex h-14 max-w-3xl items-center gap-3 rounded-3xl bg-foreground px-4 text-background shadow-raised transition-transform duration-(--dur-fast) active:scale-[0.98]"
         aria-label={`Resume ${open.name} (workout in progress)`}
       >
         <span className="relative flex size-2.5 shrink-0" aria-hidden>
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60 motion-reduce:hidden" />
-          <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
+          <span className="relative inline-flex size-2.5 rounded-full bg-success" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{open.name}</span>
-          <span className="block text-xs text-muted-foreground tabular-nums">
+          <span className="block truncate text-xs text-background/70 tabular-nums">
             {formatElapsed((now - open.startedAt) / 1000)}
             {restLeft !== null && restLeft > 0 && (
               <>
@@ -90,11 +89,10 @@ export function ActiveWorkoutBar() {
             {restLeft !== null && restLeft <= 0 && restLeft > -60 && " · rest done"}
           </span>
         </span>
-        <span className="flex items-center gap-1 text-sm font-medium text-primary">
+        <span className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-brand px-3 text-sm font-semibold text-brand-foreground">
           Resume <ChevronUp className="size-4" aria-hidden />
         </span>
       </Link>
     </div>
-    </>
   );
 }

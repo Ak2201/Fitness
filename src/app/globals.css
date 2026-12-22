@@ -178,7 +178,7 @@
   --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Bottom stack contract (see 4.16) */
-  --tabbar-h: 4rem;
+  --tabbar-h: 0rem; /* 4rem while the phone tab bar is shown: see the rules further down */
   --dock-h: 0rem;
 
   /* Sidebar (desktop) */
@@ -248,12 +248,15 @@
 }
 
 /* Bottom stack contract: tab bar, one dock (active-workout bar or rest timer), sticky action bars, quick log.
-   Everything that sits at the bottom positions itself from these two variables, so nothing overlaps. */
-@media (min-width: 48rem) {
-  :root {
-    --tabbar-h: 0rem;
+   Everything that sits at the bottom positions itself from these two variables, so nothing overlaps.
+   --tabbar-h is only non-zero where the phone tab bar is really on screen (inside the app shell, below md), so
+   sticky bars on screens without it (onboarding) sit at the bottom edge. */
+@media (width < 48rem) {
+  body:has([data-tabbar]) {
+    --tabbar-h: 4rem;
   }
 }
+/* A "dock" is the one floating bar above the tab bar: the active-workout bar or the logger's rest timer. */
 body:has([data-dock]) {
   --dock-h: 4.5rem;
 }

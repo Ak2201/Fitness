@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Profile" };
 
 export default function ProfilePage() {
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
       <Link href="/more" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ChevronLeft className="size-4" aria-hidden /> More
       </Link>
@@ -46,12 +46,12 @@ async function ProfileContent() {
   };
 
   return (
-    <div className="grid gap-5">
-      <section aria-labelledby="email-title" className="flex items-center gap-3 rounded-3xl border bg-card p-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+      <section aria-labelledby="email-title" className="flex min-w-0 items-center gap-3 rounded-3xl border bg-card p-4">
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground" aria-hidden>
           <Mail className="size-5" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 id="email-title" className="text-sm text-muted-foreground">
             Email
           </h2>

@@ -164,6 +164,15 @@ Single user first, but always multi-user safe (auth + RLS).
   `node scripts/make-watch-shortcuts.mjs` → `public/shortcuts/FitPlan.shortcut` (served as an attachment); the Add button copies
   the key first, so setup is one tap, Paste, Add Shortcut.
 
+- Phase 13 (docs/phase-13-plan.md): functions run in Mumbai (`vercel.json` regions bom1, next to Supabase). Profile at
+  /more/profile (`src/lib/validation/profile.ts`; password change checks the current password with a separate client).
+  Muscle recovery map `src/lib/workouts/recovery.ts` + `RecoveryMap` on Workout. Daily score `src/lib/progress/dailyScore.ts`
+  (only parts with data count) on Today; achievements `src/lib/progress/achievements.ts` (computed, never stored) at
+  /progress/achievements. "Close the gap" ideas `src/lib/food/suggest.ts` → /food/add?pick=… (server recomputes on log).
+  Fasting `fasting_logs` (one open fast) + `src/lib/fasting`, /food/fasting; long fasts and under-18s flagged, not blocked.
+  USDA/OFF give fibre/sugar/sodium (`cleanExtra100g`); activity day labels/counts use fixed formatters (no hydration drift).
+  e2e checks new screens never scroll sideways at phone width.
+
 ## Security & privacy
 - RLS on every user table, with policies `to authenticated` keyed on `(select auth.uid())`.
   Every new user table gets a cross-user isolation test in `tests/integration`.

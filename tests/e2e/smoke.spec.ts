@@ -361,6 +361,54 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await expect(page.getByText("No watches paired or Shortcut keys yet.")).toBeVisible();
   expect((await page.request.get("/api/shortcuts/watch/next", { headers: asShortcut })).status()).toBe(401);
 
+  // 12d. Phase 13: recovery map, daily score, achievements, food ideas, fasting and profile
+  await page.goto("/workout");
+  const recovery = page.locator("section[aria-labelledby='recovery-title']");
+  await expect(recovery).toBeVisible();
+  await expect(recovery.getByRole("list", { name: "Recovery by muscle" })).toBeVisible(); // sets were logged earlier
+  if (shots) await recovery.screenshot({ path: `${shots}/recovery.png` });
+  await page.goto("/dashboard");
+  const score = page.locator("section[aria-labelledby='daily-score-h']");
+  await expect(score).toBeVisible();
+  if (shots) await score.screenshot({ path: `${shots}/daily-score.png` });
+  await page.goto("/progress/achievements");
+  await expect(page.getByRole("heading", { level: 1, name: "Achievements" })).toBeVisible();
+  await expect(page.getByText("First workout").first()).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/achievements.png`, fullPage: false });
+  await page.goto("/food");
+  const ideas = page.locator("section[aria-labelledby='gap-ideas-title']:visible");
+  if (await ideas.count()) {
+    const idea = ideas.getByRole("link").first();
+    if (await idea.count()) {
+      await idea.click();
+      await expect(page).toHaveURL(/\/food\/add\?.*pick=/);
+      await expect(page.getByText(/How many|Grams/).first()).toBeVisible(); // the amount picker opened on that food
+    }
+  }
+  await page.goto("/food/fasting");
+  await expect(page.getByRole("heading", { level: 1, name: "Fasting" })).toBeVisible();
+  await page.getByRole("group", { name: "Fasting plan" }).getByRole("button").first().click();
+  await page.getByRole("button", { name: /^Start .*fast$/ }).click();
+  await expect(page.getByRole("timer", { name: "Time fasted" })).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/fasting.png`, fullPage: false });
+  await expect.poll(async () => (await admin!.from("fasting_logs").select("id").eq("user_id", userId!).is("ended_at", null)).data?.length).toBe(1);
+  await page.getByRole("button", { name: /End fast/ }).click();
+  await expect.poll(async () => (await admin!.from("fasting_logs").select("id").eq("user_id", userId!).is("ended_at", null)).data?.length).toBe(0);
+  await page.goto("/more/profile");
+  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
+  await page.getByLabel("Name").fill("E2E Tester");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect.poll(async () => (await admin!.from("profiles").select("display_name").eq("id", userId!).single()).data?.display_name).toBe("E2E Tester");
+  if (shots) await page.screenshot({ path: `${shots}/profile.png`, fullPage: false });
+  // None of the new screens may scroll sideways on a phone (a long email once pushed Profile off-screen).
+  for (const path of ["/more/profile", "/food/fasting", "/progress/achievements", "/workout", "/dashboard", "/food"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${path} scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);
+  }
+
   // 13. Body: save a measurement, upload a photo (resized in the browser, private storage), weekly check-in
   await page.goto("/progress/body");
   await page.getByLabel(/^Waist/).fill("88.5");

@@ -2,7 +2,10 @@
 
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { DayBalance } from "@/lib/activity/balance";
+import { Utensils } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { shortDate, TooltipBox } from "./ChartTooltip";
+import { chartBox, dataTable, DisclosureSummary, legendItem, legendList } from "./Disclosure";
 
 const NEG = "var(--viz-negative)"; // deficit
 const POS = "var(--viz-positive)"; // surplus
@@ -18,22 +21,24 @@ export function BalanceChart({ days, planned }: { days: DayBalance[]; planned: n
 
   return (
     <figure className="grid gap-3">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="Legend">
-        <li className="flex items-center gap-1.5">
+      <ul className={legendList} aria-label="Legend">
+        <li className={legendItem}>
           <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: NEG }} /> Deficit
         </li>
-        <li className="flex items-center gap-1.5">
+        <li className={legendItem}>
           <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: POS }} /> Surplus
         </li>
-        <li className="flex items-center gap-1.5">
+        <li className={legendItem}>
           <span aria-hidden className="inline-block w-4" style={{ borderTop: "2px dashed var(--viz-axis)" }} /> Plan ({fmt(planned)} kcal)
         </li>
       </ul>
 
       {logged.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">Log food to see your daily balance.</p>
+        <EmptyState icon={Utensils} compact>
+          Log food to see your daily balance.
+        </EmptyState>
       ) : (
-        <div className="h-56 w-full" role="img" aria-label={`Daily calorie balance for the last ${days.length} days; ${logged.length} days with food logged.`}>
+        <div className={chartBox} role="img" aria-label={`Daily calorie balance for the last ${days.length} days; ${logged.length} days with food logged.`}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -4 }} barCategoryGap={2}>
               <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
@@ -42,7 +47,7 @@ export function BalanceChart({ days, planned }: { days: DayBalance[]; planned: n
               <ReferenceLine y={0} stroke="var(--viz-axis)" />
               <ReferenceLine y={planned} stroke="var(--viz-axis)" strokeDasharray="4 4" />
               <Tooltip
-                cursor={{ fill: "var(--muted)" }}
+                cursor={{ fill: "var(--surface-2)" }}
                 content={({ active, payload }) => {
                   const d = payload?.[0]?.payload as DayBalance | undefined;
                   if (!active || !d) return null;
@@ -58,13 +63,13 @@ export function BalanceChart({ days, planned }: { days: DayBalance[]; planned: n
                   );
                 }}
               />
-              <Bar dataKey="value" isAnimationActive={false}>
+              <Bar dataKey="value" maxBarSize={28} isAnimationActive={false}>
                 {/* Round only the data end; the end on the zero line stays square. */}
                 {data.map((d) => (
                   <Cell
                     key={d.date}
                     fill={(d.value ?? 0) < 0 ? NEG : POS}
-                    radius={((d.value ?? 0) < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0]) as unknown as number}
+                    radius={((d.value ?? 0) < 0 ? [0, 0, 6, 6] : [6, 6, 0, 0]) as unknown as number}
                   />
                 ))}
               </Bar>
@@ -73,27 +78,27 @@ export function BalanceChart({ days, planned }: { days: DayBalance[]; planned: n
         </div>
       )}
 
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
-        <table className="mt-2 w-full text-left tabular-nums">
-          <thead className="text-muted-foreground">
+      <details className="group">
+        <DisclosureSummary>Show as table</DisclosureSummary>
+        <table className={dataTable}>
+          <thead>
             <tr>
-              <th className="py-1 font-medium">Date</th>
-              <th className="py-1 font-medium">Eaten</th>
-              <th className="py-1 font-medium">Burned</th>
-              <th className="py-1 font-medium">Balance</th>
+              <th>Date</th>
+              <th>Eaten</th>
+              <th>Burned</th>
+              <th>Balance</th>
             </tr>
           </thead>
           <tbody>
             {[...days].reverse().map((d) => (
-              <tr key={d.date} className="border-t">
-                <td className="py-1">{shortDate(d.date)}</td>
-                <td className="py-1">{d.intake === null ? "–" : d.intake.toLocaleString("en-US")}</td>
-                <td className="py-1">
+              <tr key={d.date}>
+                <td>{shortDate(d.date)}</td>
+                <td>{d.intake === null ? "–" : d.intake.toLocaleString("en-US")}</td>
+                <td>
                   {d.burned.toLocaleString("en-US")}
                   {d.basis === "estimate" && <span className="text-muted-foreground"> est.</span>}
                 </td>
-                <td className="py-1">{d.balance === null ? "–" : fmt(d.balance)}</td>
+                <td>{d.balance === null ? "–" : fmt(d.balance)}</td>
               </tr>
             ))}
           </tbody>

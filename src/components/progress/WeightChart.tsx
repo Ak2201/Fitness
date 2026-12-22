@@ -5,8 +5,11 @@ import { CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine, Responsiv
 import { buildWeightSeries, dateFromDay, weightDomain, type Range, type WeightRow } from "@/lib/progress/chartData";
 import type { WeighIn } from "@/lib/progress/weight";
 import { displayBodyWeight, type WeightUnit } from "@/lib/units";
-import { cn } from "@/lib/utils";
+import { Scale } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
 import { shortDate, TooltipBox } from "./ChartTooltip";
+import { chartBox, dataTable, DisclosureSummary, legendItem, legendList } from "./Disclosure";
 
 const S1 = "var(--viz-series-1)"; // weigh-ins
 const S2 = "var(--viz-series-2)"; // 7-day average
@@ -28,38 +31,32 @@ export function WeightChart({ entries, today, targetKg: targetStoredKg, unit = "
 
   return (
     <figure className="grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Legend: always shown for 2+ series; shape repeats the line style so identity isn't colour alone */}
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="Legend">
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block size-2 rounded-full" style={{ background: S1 }} /> Weigh-ins
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block w-4" style={{ borderTop: `2px solid ${S2}` }} /> 7-day average
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block w-4" style={{ borderTop: `2px dashed ${S3}` }} /> Trend
-          </li>
-        </ul>
-        <div role="group" aria-label="Date range" className="flex gap-1 rounded-lg bg-muted p-0.5">
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              aria-pressed={range === r.key}
-              onClick={() => setRange(r.key)}
-              className={cn("rounded-md px-2.5 py-1 text-xs font-medium", range === r.key ? "bg-background shadow-sm" : "text-muted-foreground")}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+      <div role="group" aria-label="Date range" className={segmentedList}>
+        {RANGES.map((r) => (
+          <button key={r.key} type="button" aria-pressed={range === r.key} onClick={() => setRange(r.key)} className={segmentedItem(range === r.key)}>
+            {r.label}
+          </button>
+        ))}
       </div>
+      {/* Legend: always shown for 2+ series; shape repeats the line style so identity isn't colour alone */}
+      <ul className={legendList} aria-label="Legend">
+        <li className={legendItem}>
+          <span aria-hidden className="inline-block size-2 rounded-full" style={{ background: S1 }} /> Weigh-ins
+        </li>
+        <li className={legendItem}>
+          <span aria-hidden className="inline-block w-4" style={{ borderTop: `2px solid ${S2}` }} /> 7-day average
+        </li>
+        <li className={legendItem}>
+          <span aria-hidden className="inline-block w-4" style={{ borderTop: `2px dashed ${S3}` }} /> Trend
+        </li>
+      </ul>
 
       {rows.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">No weigh-ins in this range yet.</p>
+        <EmptyState icon={Scale} compact>
+          No weigh-ins in this range yet.
+        </EmptyState>
       ) : (
-        <div className="h-64 w-full" role="img" aria-label={`Body weight chart: ${rows.length} weigh-ins, latest ${last?.weight} ${unit}, 7-day average ${last?.avg} ${unit}.`}>
+        <div className={chartBox} role="img" aria-label={`Body weight chart: ${rows.length} weigh-ins, latest ${last?.weight} ${unit}, 7-day average ${last?.avg} ${unit}.`}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={rows} margin={{ top: 8, right: 56, bottom: 0, left: -12 }}>
               <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
@@ -68,18 +65,18 @@ export function WeightChart({ entries, today, targetKg: targetStoredKg, unit = "
                 type="number"
                 domain={["dataMin", "dataMax"]}
                 tickFormatter={(t: number) => shortDate(dateFromDay(t))}
-                tick={{ fill: "var(--viz-axis)", fontSize: 12 }}
+                tick={{ fill: "var(--viz-axis)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 minTickGap={24}
               />
-              <YAxis domain={domain} tick={{ fill: "var(--viz-axis)", fontSize: 12 }} axisLine={false} tickLine={false} width={44} unit="" allowDecimals={false} />
+              <YAxis domain={domain} tick={{ fill: "var(--viz-axis)", fontSize: 11 }} axisLine={false} tickLine={false} width={44} unit="" allowDecimals={false} />
               {targetKg !== null && (
                 <ReferenceLine
                   y={targetKg}
                   stroke="var(--viz-axis)"
                   strokeDasharray="2 4"
-                  label={{ value: `Target ${targetKg} ${unit}`, position: "insideBottomRight", fill: "var(--viz-axis)", fontSize: 12 }}
+                  label={{ value: `Target ${targetKg} ${unit}`, position: "insideBottomRight", fill: "var(--viz-axis)", fontSize: 11 }}
                 />
               )}
               <Tooltip
@@ -99,13 +96,13 @@ export function WeightChart({ entries, today, targetKg: targetStoredKg, unit = "
                   );
                 }}
               />
-              <Line dataKey="weight" stroke="none" dot={{ r: 4, fill: S1, stroke: "var(--card)", strokeWidth: 2 }} activeDot={{ r: 6 }} isAnimationActive={false} />
+              <Line dataKey="weight" stroke="none" dot={{ r: 3.5, fill: S1, stroke: "var(--card)", strokeWidth: 2 }} activeDot={{ r: 5 }} isAnimationActive={false} />
               <Line dataKey="avg" stroke={S2} strokeWidth={2} dot={false} isAnimationActive={false}>
                 <LabelList
                   dataKey="avg"
                   content={({ index, x, y }) =>
                     index === rows.length - 1 ? (
-                      <text x={Number(x) + 6} y={Number(y)} dy={4} fontSize={12} fill="var(--foreground)">
+                      <text x={Number(x) + 6} y={Number(y)} dy={4} fontSize={11} fill="var(--foreground)">
                         avg
                       </text>
                     ) : null
@@ -119,22 +116,22 @@ export function WeightChart({ entries, today, targetKg: targetStoredKg, unit = "
       )}
 
       {rows.length > 0 && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
-          <table className="mt-2 w-full text-left tabular-nums">
-            <thead className="text-muted-foreground">
+        <details className="group">
+          <DisclosureSummary>Show as table</DisclosureSummary>
+          <table className={dataTable}>
+            <thead>
               <tr>
-                <th className="py-1 font-medium">Date</th>
-                <th className="py-1 font-medium">Weight</th>
-                <th className="py-1 font-medium">7-day avg</th>
+                <th>Date</th>
+                <th>Weight</th>
+                <th>7-day avg</th>
               </tr>
             </thead>
             <tbody>
               {[...rows].reverse().map((r) => (
-                <tr key={r.date} className="border-t">
-                  <td className="py-1">{shortDate(r.date)}</td>
-                  <td className="py-1">{r.weight} {unit}</td>
-                  <td className="py-1">{r.avg} {unit}</td>
+                <tr key={r.date}>
+                  <td>{shortDate(r.date)}</td>
+                  <td>{r.weight} {unit}</td>
+                  <td>{r.avg} {unit}</td>
                 </tr>
               ))}
             </tbody>

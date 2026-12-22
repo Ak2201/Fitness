@@ -22,3 +22,10 @@ export function DisclosureSummary({ children, className }: { children: ReactNode
 
 /** Classes for the data table behind a chart ("Show as table"). */
 export const dataTable = "mt-1 w-full text-left text-sm tabular-nums [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_td]:py-1.5 [&_th]:py-1.5 [&_th]:font-medium [&_thead]:text-muted-foreground";
+
+/** Chart legend: a static list (`<ul aria-label="Legend">`), one item per series with its swatch. */
+export const legendList = "flex flex-wrap gap-x-4 gap-y-1 text-[13px] leading-[18px] text-muted-foreground";
+export const legendItem = "flex items-center gap-1.5";
+
+/** The plot area of a chart: 220 px on a phone, 280 px from md up. */
+export const chartBox = "h-[220px] w-full md:h-[280px]";

@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
-import { CalendarCheck, Flame, Ruler, Scale } from "lucide-react";
+import { CalendarCheck, ChartColumn, Flame, Ruler, Scale } from "lucide-react";
 import { AdjustmentCard } from "@/components/ai/AdjustmentCard";
 import { BalanceChart } from "@/components/progress/BalanceChart";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionHeader } from "@/components/layout/SectionHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { HubTile } from "@/components/progress/HubTile";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StrengthChart } from "@/components/progress/StrengthChart";
 import { WeighInForm, WeighInList } from "@/components/progress/WeighInForm";
 import { WeightChart } from "@/components/progress/WeightChart";
@@ -26,8 +30,8 @@ export const metadata: Metadata = { title: "Progress" };
 
 export default function ProgressPage() {
   return (
-    <div className="grid gap-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader title="Progress" />
       <Suspense fallback={<PageSkeleton cards={3} />}>
         <ProgressContent />
       </Suspense>
@@ -80,62 +84,77 @@ async function ProgressContent() {
 
   return (
     <>
-      <nav className="grid grid-cols-2 gap-2" aria-label="More progress">
-        <Link href="/progress/week" className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
-          <CalendarCheck className="size-4 text-muted-foreground" aria-hidden /> Weekly check-in
-        </Link>
-        <Link href="/progress/body" className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
-          <Ruler className="size-4 text-muted-foreground" aria-hidden /> Measurements &amp; photos
-        </Link>
-      </nav>
-      <AchievementsLink />
       {goal && <GoalDateCard view={goal} showHistory unit={units.weight} />}
+      <nav className="grid grid-cols-2 gap-3" aria-label="More progress">
+        <HubTile href="/progress/week" icon={<CalendarCheck />} title="Weekly check-in" />
+        <HubTile href="/progress/body" icon={<Ruler />} title={<>Measurements &amp; photos</>} />
+        <AchievementsLink />
+        <HubTile href="/workout/stats" icon={<ChartColumn />} title="Workout statistics" />
+      </nav>
       <AdjustmentCard unit={units.weight} />
-      <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="weight-h">
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="weight-h" className="flex items-center gap-2 text-lg font-semibold">
-            <Scale className="size-5 text-muted-foreground" aria-hidden /> Body weight
-          </h2>
-          {avg && (
-            <p className="text-right text-sm text-muted-foreground">
-              7-day avg <span className="font-semibold text-foreground tabular-nums">{formatBodyWeight(avg.avgKg, units.weight)}</span>
-              <br />
-              Trend <span className="font-medium text-foreground">{trend ? trendText(trend.kgPerWeek, units.weight) : "not enough data yet"}</span>
-            </p>
-          )}
-        </div>
-        <WeightChart entries={weighIns} today={today} targetKg={target} unit={units.weight} />
-        <WeighInForm today={today} unit={units.weight} />
-        <WeighInList entries={rows.slice(0, 30)} unit={units.weight} />
+
+      <section className="grid gap-3" aria-labelledby="weight-h">
+        <SectionHeader id="weight-h" icon={Scale} title="Body weight" />
+        <Card>
+          <CardContent className="grid gap-4">
+            {avg && (
+              <div className="flex items-end justify-between gap-3">
+                <p className="grid min-w-0 gap-1">
+                  <span className="text-[13px] leading-[18px] text-muted-foreground">7-day avg</span>
+                  <span className="type-stat">{formatBodyWeight(avg.avgKg, units.weight)}</span>
+                </p>
+                <p className="min-w-0 text-right text-[13px] leading-[18px] text-muted-foreground">
+                  Trend <span className="block font-medium text-foreground tabular-nums">{trend ? trendText(trend.kgPerWeek, units.weight) : "not enough data yet"}</span>
+                </p>
+              </div>
+            )}
+            <WeightChart entries={weighIns} today={today} targetKg={target} unit={units.weight} />
+            <WeighInForm today={today} unit={units.weight} />
+            <WeighInList entries={rows.slice(0, 30)} unit={units.weight} />
+          </CardContent>
+        </Card>
       </section>
 
-      <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="strength-h">
-        <h2 id="strength-h" className="text-lg font-semibold">Strength (estimated 1RM)</h2>
-        <StrengthChart series={strengthSeries} unit={units.weight} />
-        <p className="text-xs text-muted-foreground">Estimated from your best set each workout (Epley formula; sets over 12 reps aren&apos;t counted).</p>
+      <section className="grid gap-3" aria-labelledby="strength-h">
+        <SectionHeader id="strength-h" title="Strength (estimated 1RM)" />
+        <Card>
+          <CardContent className="grid gap-4">
+            <StrengthChart series={strengthSeries} unit={units.weight} />
+            <p className="text-[13px] leading-[18px] text-muted-foreground">Estimated from your best set each workout (Epley formula; sets over 12 reps aren&apos;t counted).</p>
+          </CardContent>
+        </Card>
       </section>
 
-      <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="balance-h">
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="balance-h" className="flex items-center gap-2 text-lg font-semibold">
-            <Flame className="size-5 text-muted-foreground" aria-hidden /> Calorie balance
-          </h2>
-          {avgBalance !== null && energyPlan && (
-            <p className="text-right text-sm text-muted-foreground">
-              Avg <span className="font-semibold text-foreground tabular-nums">{avgBalance > 0 ? "+" : avgBalance < 0 ? "−" : ""}{Math.abs(avgBalance)} kcal/day</span>
-              <br />
-              Plan {plannedBalance(energyPlan)} kcal/day
+      <section className="grid gap-3" aria-labelledby="balance-h">
+        <SectionHeader id="balance-h" icon={Flame} title="Calorie balance" />
+        <Card>
+          <CardContent className="grid gap-4">
+            {avgBalance !== null && energyPlan && (
+              <div className="flex items-end justify-between gap-3">
+                <p className="grid min-w-0 gap-1">
+                  <span className="text-[13px] leading-[18px] text-muted-foreground">Avg</span>
+                  <span className="type-stat">
+                    {avgBalance > 0 ? "+" : avgBalance < 0 ? "−" : ""}
+                    {Math.abs(avgBalance)} kcal/day
+                  </span>
+                </p>
+                <p className="min-w-0 text-right text-[13px] leading-[18px] text-muted-foreground">
+                  Plan <span className="block font-medium text-foreground tabular-nums">{plannedBalance(energyPlan)} kcal/day</span>
+                </p>
+              </div>
+            )}
+            {energyPlan ? (
+              <BalanceChart days={balanceDays} planned={plannedBalance(energyPlan)} />
+            ) : (
+              <EmptyState icon={Flame} compact>
+                Set up your plan to see your calorie balance.
+              </EmptyState>
+            )}
+            <p className="text-[13px] leading-[18px] text-muted-foreground">
+              Eaten − (BMR + activity). Days with Apple Health active energy use that; other days estimate everyday movement from your plan and add logged activities and gym sessions. Days without food logged are left blank.
             </p>
-          )}
-        </div>
-        {energyPlan ? (
-          <BalanceChart days={balanceDays} planned={plannedBalance(energyPlan)} />
-        ) : (
-          <p className="text-sm text-muted-foreground">Set up your plan to see your calorie balance.</p>
-        )}
-        <p className="text-xs text-muted-foreground">
-          Eaten − (BMR + activity). Days with Apple Health active energy use that; other days estimate everyday movement from your plan and add logged activities and gym sessions. Days without food logged are left blank.
-        </p>
+          </CardContent>
+        </Card>
       </section>
     </>
   );

@@ -13,6 +13,8 @@ export const PLATEAU_MIN_SESSIONS = 4;
 export const PLATEAU_MIN_DAYS = 21;
 /** Recent sessions averaging under this share of the best count as a dip (suggest a lighter week). */
 const DIP_RATIO = 0.95;
+/** Climbing back after a dip (latest stalled session this much above the first) is progress, not a plateau. */
+const RECOVERING_RATIO = 1.05;
 const MAX_ALTERNATIVES = 3;
 
 export interface PlateauSet {
@@ -66,6 +68,36 @@ export function sessionScore(type: TrackingType, sets: readonly PlateauSet[]): n
 
 const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
 
+/** A stored set row with its workout, as the plateau query reads it. */
+export interface PlateauRow {
+  workoutId: string;
+  slug: string;
+  date: string;
+  isDeload: boolean;
+  setType: string;
+  weightKg: number | string | null;
+  reps: number | null;
+}
+
+const SET_TYPES: readonly SetType[] = ["warmup", "normal", "drop", "failure"];
+
+/** Rows (any order) → sessions per exercise, one per workout. */
+export function groupPlateauRows(rows: readonly PlateauRow[]): Map<string, PlateauSession[]> {
+  const bySlug = new Map<string, Map<string, { date: string; isDeload: boolean; sets: PlateauSet[] }>>();
+  for (const r of rows) {
+    const sessions = bySlug.get(r.slug) ?? new Map<string, { date: string; isDeload: boolean; sets: PlateauSet[] }>();
+    const s = sessions.get(r.workoutId) ?? { date: r.date, isDeload: r.isDeload, sets: [] };
+    s.sets.push({
+      setType: SET_TYPES.includes(r.setType as SetType) ? (r.setType as SetType) : "normal",
+      weightKg: r.weightKg === null ? null : Number(r.weightKg),
+      reps: r.reps,
+    });
+    sessions.set(r.workoutId, s);
+    bySlug.set(r.slug, sessions);
+  }
+  return new Map([...bySlug].map(([slug, m]) => [slug, [...m.values()]]));
+}
+
 /** The plateau, or null when the exercise is still improving or there isn't enough history. Any order in, deloads left out. */
 export function detectPlateau(sessions: readonly PlateauSession[], type: TrackingType): Plateau | null {
   const scored = sessions
@@ -82,6 +114,7 @@ export function detectPlateau(sessions: readonly PlateauSession[], type: Trackin
   if (stalled.length < PLATEAU_MIN_SESSIONS) return null;
   const span = dayNumber(stalled[stalled.length - 1].s.date) - dayNumber(stalled[0].s.date);
   if (span < PLATEAU_MIN_DAYS) return null;
+  if (stalled[stalled.length - 1].score >= stalled[0].score * RECOVERING_RATIO) return null;
   return {
     best: scored[bestIndex].score,
     stalledSessions: stalled.length,

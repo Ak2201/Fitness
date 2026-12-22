@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXERCISES_BY_SLUG } from "./library";
-import { detectPlateau, plateauAlternatives, plateauHint, sessionScore, type PlateauSession } from "./plateau";
+import { detectPlateau, groupPlateauRows, plateauAlternatives, plateauHint, sessionScore, type PlateauSession } from "./plateau";
 
 /** Weekly sessions from 2026-09-07, each one working set unless given more. */
 const weekly = (sets: [number | null, number][][], start = "2026-09-07", everyDays = 7): PlateauSession[] =>
@@ -97,5 +97,29 @@ describe("plateauHint", () => {
   it("suggests a back-off set when reps already vary", () => {
     const varied = weekly([[[100, 5]], [[110, 6]], [[115, 3]], [[105, 6]], [[100, 8]], [[112.5, 4]]]);
     expect(plateauHint({ slug: "barbell-back-squat", trackingType: "weight_reps", sessions: varied, avoid: [], exclude: [] })!.tip.kind).toBe("back_off");
+  });
+});
+
+describe("recovering after a dip", () => {
+  it("climbing back towards an old best is progress, not a plateau", () => {
+    const s = weekly([[[100, 5]], [[120, 5]], [[96, 5]], [[102, 5]], [[108, 5]], [[114, 5]]]);
+    expect(detectPlateau(s, "weight_reps")).toBeNull();
+  });
+});
+
+describe("groupPlateauRows", () => {
+  it("groups rows into one session per workout and exercise, with numeric weights", () => {
+    const rows = [
+      { workoutId: "w1", slug: "a", date: "2026-12-01", isDeload: false, setType: "normal", weightKg: "60.5", reps: 8 },
+      { workoutId: "w1", slug: "a", date: "2026-12-01", isDeload: false, setType: "odd", weightKg: 60, reps: 7 },
+      { workoutId: "w2", slug: "a", date: "2026-12-08", isDeload: true, setType: "normal", weightKg: null, reps: 10 },
+      { workoutId: "w1", slug: "b", date: "2026-12-01", isDeload: false, setType: "drop", weightKg: 20, reps: 12 },
+    ];
+    const g = groupPlateauRows(rows);
+    expect(g.get("a")).toEqual([
+      { date: "2026-12-01", isDeload: false, sets: [{ setType: "normal", weightKg: 60.5, reps: 8 }, { setType: "normal", weightKg: 60, reps: 7 }] },
+      { date: "2026-12-08", isDeload: true, sets: [{ setType: "normal", weightKg: null, reps: 10 }] },
+    ]);
+    expect(g.get("b")).toHaveLength(1);
   });
 });

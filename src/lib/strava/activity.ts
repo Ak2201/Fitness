@@ -13,8 +13,15 @@ import type { NewActivity, StravaActivity } from "./api";
  * Strava's calories when it gives them, else the MET estimate used for manual activities.
  */
 
-/** Stored in workout_logs.strava_activity_id while an upload is in flight, so a second tap can't send it twice. */
-export const STRAVA_PENDING = -1;
+/**
+ * While an upload is in flight, workout_logs.strava_activity_id holds a claim: minus the claim time in Unix seconds.
+ * Real Strava ids are positive, so any negative value means "being sent" and blocks a second upload. A claim older than
+ * CLAIM_STALE_SECONDS (the upload was cut off) may be taken over, so a workout can't stay stuck as "sending".
+ */
+export const CLAIM_STALE_SECONDS = 600;
+export const pendingClaim = (now: Date) => -Math.max(1, Math.floor(now.getTime() / 1000));
+export const isPendingStrava = (id: number | null | undefined): id is number => typeof id === "number" && id < 0;
+export const isStaleClaim = (id: number, now: Date) => isPendingStrava(id) && now.getTime() / 1000 + id > CLAIM_STALE_SECONDS;
 export const STRAVA_SPORT_TYPE = "WeightTraining";
 const MAX_EXERCISE_LINES = 20;
 
@@ -53,7 +60,8 @@ export function buildWorkoutActivity(w: WorkoutForStrava, zone: string | undefin
   const lines = shown.map((e) => `${e.name.slice(0, 80)}: ${e.detail}${e.best ? `, best ${e.best}` : ""}`);
   if (w.exercises.length > shown.length) lines.push(`+ ${w.exercises.length - shown.length} more`);
   lines.push("", `Logged with ${APP_NAME}`);
-  return { name: w.name.trim().slice(0, 100) || "Workout", sport_type: STRAVA_SPORT_TYPE, start_date_local: start, elapsed_time: elapsed, description: lines.join("\n") };
+  // Local wall-clock time; written with a "Z" the way Strava itself writes start_date_local.
+  return { name: w.name.trim().slice(0, 100) || "Workout", sport_type: STRAVA_SPORT_TYPE, start_date_local: `${start}Z`, elapsed_time: elapsed, description: lines.join("\n") };
 }
 
 const SPORT_TYPES: [RegExp, ActivityType][] = [

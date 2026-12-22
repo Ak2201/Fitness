@@ -7,6 +7,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { ListGroup, ListRow } from "@/components/ui/list";
 import { requireUser } from "@/lib/auth/session";
 import { getLatestPlan } from "@/lib/plans/queries";
+import { stravaConfig } from "@/lib/strava/config";
 import { LogoutButton } from "@/components/pwa/LogoutButton";
 import { pageGrid } from "./styles";
 
@@ -59,7 +60,7 @@ async function MoreContent() {
         <ListRow href="/activity" icon={<HeartPulse />} title="Activity & Apple Health" />
         <ListRow href="/more/watch" icon={<Watch />} title="Apple Watch" />
         <ListRow href="/more/shortcuts" icon={<Zap />} title="iPhone Shortcuts" />
-        <ListRow href="/more/connections" icon={<Link2 />} title="Connections" />
+        {stravaConfig() && <ListRow href="/more/connections" icon={<Link2 />} title="Connections" />}
         <ListRow href="/more/reminders" icon={<Bell />} title="Reminders" />
       </ListGroup>
 

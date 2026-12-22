@@ -5,7 +5,7 @@ import { getUnits } from "@/lib/units/queries";
 import { getExerciseInfo, getWorkoutWithSets } from "@/lib/workouts/queries";
 import { buildShareCard } from "@/lib/workouts/shareCard";
 import type { Database } from "@/types/database";
-import { buildWorkoutActivity, planImport, STRAVA_PENDING } from "./activity";
+import { buildWorkoutActivity, isPendingStrava, isStaleClaim, pendingClaim, planImport } from "./activity";
 import { createStravaApi, nearLimit, type StravaApi, type StravaFailure } from "./api";
 import { stravaConfig, type StravaConfig } from "./config";
 import { canRead, canUpload, grantedScopes } from "./oauth";
@@ -38,7 +38,11 @@ export const PROBLEM_TEXT: Record<StravaProblem, string> = {
   failed: "Couldn't save that. Please try again.",
 };
 const fail = (problem: StravaProblem): { ok: false; problem: StravaProblem; error: string } => ({ ok: false, problem, error: PROBLEM_TEXT[problem] });
-const fromApi = (reason: StravaFailure): StravaProblem => (reason === "rate_limited" ? "rate_limited" : reason === "unavailable" ? "unavailable" : "reconnect");
+/** For the token refresh: a refused refresh token means the user has to connect again. */
+const fromRefresh = (reason: StravaFailure): StravaProblem => (reason === "rate_limited" ? "rate_limited" : reason === "unavailable" ? "unavailable" : "reconnect");
+/** For API calls: only 401/403 mean "connect again"; another 4xx is a plain failure. */
+const fromCall = (reason: StravaFailure): StravaProblem =>
+  reason === "rate_limited" ? "rate_limited" : reason === "unavailable" ? "unavailable" : reason === "unauthorized" ? "reconnect" : "failed";
 
 function setup(deps: StravaDeps) {
   const config = deps.config === undefined ? stravaConfig() : deps.config;
@@ -89,7 +93,7 @@ async function accessToken(supabase: Client, userId: string, s: NonNullable<Retu
     const fresh = await s.api.refresh(tokens.refreshToken);
     if (!fresh.ok) {
       logFailure("strava", "refresh", { status: fresh.status });
-      return fail(fromApi(fresh.reason));
+      return fail(fromRefresh(fresh.reason));
     }
     tokens = fresh.data;
     const { error } = await supabase
@@ -115,8 +119,9 @@ export async function sendWorkoutToStrava(supabase: Client, userId: string, work
   if (!s) return fail("off");
   const { data: w } = await supabase.from("workout_logs").select("id, finished_at, strava_activity_id").eq("id", workoutId).maybeSingle();
   if (!w || !w.finished_at) return fail("not_finished");
-  if (w.strava_activity_id === STRAVA_PENDING) return fail("sending");
-  if (w.strava_activity_id !== null) return fail("already");
+  const previous = w.strava_activity_id;
+  if (isPendingStrava(previous) && !isStaleClaim(previous, s.now)) return fail("sending");
+  if (previous !== null && !isPendingStrava(previous)) return fail("already");
 
   const ready = await accessToken(supabase, userId, s);
   if (!ready.ok) return ready;
@@ -125,13 +130,10 @@ export async function sendWorkoutToStrava(supabase: Client, userId: string, work
   const activity = await activityFor(supabase, userId, workoutId, zone);
   if (!activity) return fail("invalid");
 
-  const { data: claimed, error: claimError } = await supabase
-    .from("workout_logs")
-    .update({ strava_activity_id: STRAVA_PENDING })
-    .eq("id", workoutId)
-    .is("strava_activity_id", null)
-    .not("finished_at", "is", null)
-    .select("id");
+  // Claim only from the value just read (empty, or a stale claim), so exactly one request wins.
+  const claim = pendingClaim(s.now);
+  const claimQuery = supabase.from("workout_logs").update({ strava_activity_id: claim }).eq("id", workoutId).not("finished_at", "is", null);
+  const { data: claimed, error: claimError } = await (previous === null ? claimQuery.is("strava_activity_id", null) : claimQuery.eq("strava_activity_id", previous)).select("id");
   if (claimError) {
     logFailure("strava", "claim", claimError);
     return fail("failed");
@@ -141,12 +143,12 @@ export async function sendWorkoutToStrava(supabase: Client, userId: string, work
   const created = await s.api.createActivity(ready.accessToken, activity);
   if (!created.ok) {
     logFailure("strava", "upload", { status: created.status });
-    const { error } = await supabase.from("workout_logs").update({ strava_activity_id: null }).eq("id", workoutId).eq("strava_activity_id", STRAVA_PENDING);
+    const { error } = await supabase.from("workout_logs").update({ strava_activity_id: null }).eq("id", workoutId).eq("strava_activity_id", claim);
     if (error) logFailure("strava", "release", error);
-    return fail(fromApi(created.reason));
+    return fail(fromCall(created.reason));
   }
-  const { error: saveError } = await supabase.from("workout_logs").update({ strava_activity_id: created.data.id }).eq("id", workoutId).eq("strava_activity_id", STRAVA_PENDING);
-  // The activity exists on Strava; if the id couldn't be stored the row stays "pending", which still blocks a second upload.
+  const { error: saveError } = await supabase.from("workout_logs").update({ strava_activity_id: created.data.id }).eq("id", workoutId).eq("strava_activity_id", claim);
+  // The activity exists on Strava; if the id couldn't be stored the claim stays until it goes stale (10 minutes).
   if (saveError) logFailure("strava", "store id", saveError);
   return { ok: true, activityId: created.data.id };
 }
@@ -247,7 +249,7 @@ export async function importRecentStrava(supabase: Client, userId: string, deps:
     const r = await s.api.listActivities(ready.accessToken, { after, page, perPage: PAGE_SIZE });
     if (!r.ok) {
       logFailure("strava", "list", { status: r.status });
-      if (page === 1) return fail(fromApi(r.reason));
+      if (page === 1) return fail(fromCall(r.reason));
       partial = true;
       break;
     }
@@ -262,7 +264,7 @@ export async function importRecentStrava(supabase: Client, userId: string, deps:
   const from = new Date(after * 1000 - 86_400_000).toISOString().slice(0, 10);
   const [{ data: known }, { data: uploaded }, { data: weight }] = await Promise.all([
     supabase.from("activity_logs").select("external_id").eq("source", "strava").gte("performed_on", from),
-    supabase.from("workout_logs").select("strava_activity_id").not("strava_activity_id", "is", null),
+    supabase.from("workout_logs").select("strava_activity_id").gt("strava_activity_id", 0).gte("performed_on", from),
     supabase.from("body_metrics").select("weight_kg").order("measured_on", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const plan = planImport(list, {

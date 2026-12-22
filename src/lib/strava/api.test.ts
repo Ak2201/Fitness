@@ -117,6 +117,7 @@ describe("createStravaApi", () => {
     expect((await createStravaApi(config, f.fn).deauthorize("access-1")).ok).toBe(true);
     expect(f.calls[0].url).toBe("https://www.strava.com/oauth/deauthorize");
     expect(new Headers(f.calls[0].init.headers).get("authorization")).toBe("Bearer access-1");
+    expect(form(f.calls[0]).get("access_token")).toBe("access-1");
   });
 
   it("turns 429, 401, 4xx, 5xx, network errors and odd bodies into reasons without throwing", async () => {

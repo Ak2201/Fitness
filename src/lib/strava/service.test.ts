@@ -7,7 +7,7 @@ let respond: (op: Op) => { data?: unknown; error?: { code: string } | null } = (
 
 function builder(op: Op) {
   const b: Record<string, unknown> = {};
-  for (const m of ["select", "insert", "update", "upsert", "delete", "eq", "is", "not", "gte", "in", "order", "limit", "maybeSingle", "single"]) {
+  for (const m of ["select", "insert", "update", "upsert", "delete", "eq", "is", "not", "gt", "gte", "in", "order", "limit", "maybeSingle", "single"]) {
     b[m] = (...args: unknown[]) => {
       op.calls.push([m, args]);
       return b;
@@ -32,12 +32,13 @@ vi.mock("@/lib/workouts/queries", () => ({
 }));
 vi.mock("@/lib/units/queries", () => ({ getUnits: async () => ({ weight: "kg", distance: "km" }) }));
 
-const { sendWorkoutToStrava, autoUploadToStrava, disconnectStrava, getStravaStatus } = await import("./service.server");
+const { sendWorkoutToStrava, autoUploadToStrava, disconnectStrava, getStravaStatus, importRecentStrava } = await import("./service.server");
 const { sealStravaTokens, openStravaTokens } = await import("./tokens");
-const { STRAVA_PENDING } = await import("./activity");
+const { pendingClaim, CLAIM_STALE_SECONDS } = await import("./activity");
 
 const config = { clientId: "12345", clientSecret: "secret", tokenKey: Buffer.alloc(32, 5) };
 const now = new Date("2026-12-22T04:00:00Z");
+const CLAIM = pendingClaim(now);
 const fresh = { accessToken: "access-1", refreshToken: "refresh-1", expiresAt: now.getTime() / 1000 + 3600 };
 let conn: { token_blob: string; scope: string; auto_upload: boolean } | null;
 let workout: { id: string; finished_at: string | null; strava_activity_id: number | null } | null;
@@ -65,7 +66,7 @@ beforeEach(() => {
     const isUpdate = op.calls.some(([m]) => m === "update");
     if (op.table === "strava_connections" && !isUpdate && !op.calls.some(([m]) => m === "delete")) return { data: conn };
     if (op.table === "workout_logs" && !isUpdate) return { data: workout };
-    if (op.table === "workout_logs" && isUpdate && (op.calls.find(([m]) => m === "update")![1][0] as { strava_activity_id: number }).strava_activity_id === STRAVA_PENDING)
+    if (op.table === "workout_logs" && isUpdate && (op.calls.find(([m]) => m === "update")![1][0] as { strava_activity_id: number }).strava_activity_id === CLAIM)
       return { data: claimRows };
     if (op.table === "strava_connections" && isUpdate) return { data: [{ user_id: "user-1" }] };
     return {};
@@ -79,18 +80,20 @@ describe("sendWorkoutToStrava", () => {
     expect(r).toEqual({ ok: true, activityId: 98765432101 });
     const sent = (api as unknown as { createActivity: { mock: { calls: [string, Record<string, unknown>][] } } }).createActivity.mock.calls[0];
     expect(sent[0]).toBe("access-1");
-    expect(sent[1]).toMatchObject({ name: "Push day", sport_type: "WeightTraining", start_date_local: "2026-12-22T07:30:00", elapsed_time: 3600 });
+    expect(sent[1]).toMatchObject({ name: "Push day", sport_type: "WeightTraining", start_date_local: "2026-12-22T07:30:00Z", elapsed_time: 3600 });
     expect(sent[1].description).toContain("Bench press: 1 set, best 80 kg × 8");
-    expect(updates("workout_logs")).toEqual([{ strava_activity_id: STRAVA_PENDING }, { strava_activity_id: 98765432101 }]);
-    const claim = ops.find((o) => o.table === "workout_logs" && o.calls.some(([m, a]) => m === "update" && (a[0] as { strava_activity_id: number }).strava_activity_id === STRAVA_PENDING))!;
+    expect(updates("workout_logs")).toEqual([{ strava_activity_id: CLAIM }, { strava_activity_id: 98765432101 }]);
+    const claim = ops.find((o) => o.table === "workout_logs" && o.calls.some(([m, a]) => m === "update" && (a[0] as { strava_activity_id: number }).strava_activity_id === CLAIM))!;
     expect(claim.calls).toContainEqual(["is", ["strava_activity_id", null]]);
+    const store = ops.filter((o) => o.table === "workout_logs" && o.calls.some(([m]) => m === "update")).at(-1)!;
+    expect(store.calls).toContainEqual(["eq", ["strava_activity_id", CLAIM]]);
   });
 
   it("never uploads twice: already sent, in flight, or claimed by someone else first", async () => {
     const api = fakeApi();
     workout = { id: W, finished_at: "x", strava_activity_id: 5 };
     expect(await sendWorkoutToStrava(fake as never, "user-1", W, undefined, { config, api, now })).toMatchObject({ ok: false, problem: "already" });
-    workout = { id: W, finished_at: "x", strava_activity_id: STRAVA_PENDING };
+    workout = { id: W, finished_at: "x", strava_activity_id: pendingClaim(new Date(now.getTime() - 60_000)) };
     expect(await sendWorkoutToStrava(fake as never, "user-1", W, undefined, { config, api, now })).toMatchObject({ ok: false, problem: "sending" });
     workout = { id: W, finished_at: "x", strava_activity_id: null };
     claimRows = [];
@@ -101,7 +104,22 @@ describe("sendWorkoutToStrava", () => {
   it("releases the claim when Strava refuses, and says when it's rate limited", async () => {
     const api = fakeApi({ createActivity: vi.fn(async () => ({ ok: false, reason: "rate_limited", status: 429, rate: null })) });
     expect(await sendWorkoutToStrava(fake as never, "user-1", W, undefined, { config, api, now })).toMatchObject({ ok: false, problem: "rate_limited" });
-    expect(updates("workout_logs")).toEqual([{ strava_activity_id: STRAVA_PENDING }, { strava_activity_id: null }]);
+    expect(updates("workout_logs")).toEqual([{ strava_activity_id: CLAIM }, { strava_activity_id: null }]);
+  });
+
+  it("takes over a claim that went stale (an upload that was cut off), matching the exact old claim", async () => {
+    const old = pendingClaim(new Date(now.getTime() - (CLAIM_STALE_SECONDS + 5) * 1000));
+    workout = { id: W, finished_at: "x", strava_activity_id: old };
+    expect(await sendWorkoutToStrava(fake as never, "user-1", W, undefined, { config, api: fakeApi(), now })).toMatchObject({ ok: true });
+    const claim = ops.find((o) => o.table === "workout_logs" && o.calls.some(([m, a]) => m === "update" && (a[0] as { strava_activity_id: number }).strava_activity_id === CLAIM))!;
+    expect(claim.calls).toContainEqual(["eq", ["strava_activity_id", old]]);
+  });
+
+  it("a refused upload (4xx) is a plain failure; only 401 asks to reconnect", async () => {
+    const rejected = fakeApi({ createActivity: vi.fn(async () => ({ ok: false, reason: "rejected", status: 400, rate: null })) });
+    expect(await sendWorkoutToStrava(fake as never, "user-1", W, undefined, { config, api: rejected, now })).toMatchObject({ ok: false, problem: "failed" });
+    const unauthorized = fakeApi({ createActivity: vi.fn(async () => ({ ok: false, reason: "unauthorized", status: 401, rate: null })) });
+    expect(await sendWorkoutToStrava(fake as never, "user-1", W, undefined, { config, api: unauthorized, now })).toMatchObject({ ok: false, problem: "reconnect" });
   });
 
   it("refreshes an expiring token and stores the rotated pair sealed", async () => {
@@ -160,5 +178,46 @@ describe("getStravaStatus", () => {
     const select = ops[0].calls.find(([m]) => m === "select")![1][0];
     expect(select).not.toContain("token_blob");
     expect(await getStravaStatus(fake as never, "user-1", { config: null })).toEqual({ enabled: false, connection: null });
+  });
+});
+
+describe("importRecentStrava (not mounted until activity_logs accepts source 'strava')", () => {
+  const run = (over: Record<string, unknown>) => ({ id: 1, name: "Run", sport_type: "Run", start_date: "2026-12-20T01:00:00Z", start_date_local: "2026-12-20T06:30:00Z", elapsed_time: 1800, moving_time: 1800, ...over });
+  const page = (data: unknown[], rate: unknown = null) => ({ ok: true, data, rate });
+
+  it("adds new activities as source 'strava', skipping ones already imported and ones this app uploaded", async () => {
+    respond = (op) => {
+      if (op.table === "strava_connections") return { data: conn };
+      if (op.table === "activity_logs" && op.calls.some(([m]) => m === "select")) return { data: [{ external_id: "strava-2" }] };
+      if (op.table === "workout_logs") return { data: [{ strava_activity_id: 3 }] };
+      if (op.table === "body_metrics") return { data: { weight_kg: 70 } };
+      return {};
+    };
+    const list = vi.fn(async () => page([run({ id: 1 }), run({ id: 2 }), run({ id: 3, sport_type: "WeightTraining" })]));
+    const r = await importRecentStrava(fake as never, "user-1", { config, api: fakeApi({ listActivities: list }), now });
+    expect(r).toEqual({ ok: true, added: 1, skipped: 2, partial: false });
+    const upsert = ops.find((o) => o.table === "activity_logs" && o.calls.some(([m]) => m === "upsert"))!.calls.find(([m]) => m === "upsert")![1];
+    expect(upsert[0]).toEqual([expect.objectContaining({ user_id: "user-1", source: "strava", external_id: "strava-1", type: "running", calories_estimated: true })]);
+    expect(upsert[1]).toEqual({ onConflict: "user_id,external_id", ignoreDuplicates: true });
+    const uploadedQuery = ops.find((o) => o.table === "workout_logs")!;
+    expect(uploadedQuery.calls).toContainEqual(["gt", ["strava_activity_id", 0]]);
+    expect((list.mock.calls[0] as unknown[])[1]).toMatchObject({ page: 1, perPage: 100 });
+  });
+
+  it("stops paging near the rate limit and reports a partial import; fails cleanly when the first page fails", async () => {
+    respond = (op) => (op.table === "strava_connections" ? { data: conn } : op.table === "body_metrics" ? { data: null } : { data: [] });
+    const full = Array.from({ length: 100 }, (_, i) => run({ id: 100 + i }));
+    const near = { shortLimit: 200, shortUsage: 190, dailyLimit: 2000, dailyUsage: 10 };
+    const list = vi.fn(async () => page(full, near));
+    const r = await importRecentStrava(fake as never, "user-1", { config, api: fakeApi({ listActivities: list }), now });
+    expect(r).toMatchObject({ ok: true, partial: true });
+    expect(list).toHaveBeenCalledTimes(1);
+    const limited = vi.fn(async () => ({ ok: false, reason: "rate_limited", status: 429, rate: null }));
+    expect(await importRecentStrava(fake as never, "user-1", { config, api: fakeApi({ listActivities: limited }), now })).toMatchObject({ ok: false, problem: "rate_limited" });
+  });
+
+  it("needs read permission", async () => {
+    conn = { token_blob: sealStravaTokens(fresh, config.tokenKey), scope: "read,activity:write", auto_upload: false };
+    expect(await importRecentStrava(fake as never, "user-1", { config, api: fakeApi(), now })).toMatchObject({ ok: false, problem: "no_scope" });
   });
 });

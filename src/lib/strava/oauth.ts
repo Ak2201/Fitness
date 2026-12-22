@@ -6,7 +6,7 @@ export const STRAVA_AUTHORIZE_URL = "https://www.strava.com/oauth/authorize";
 export const STRAVA_CALLBACK_PATH = "/api/strava/callback";
 
 export function authorizeUrl({ clientId, redirectUri, state }: { clientId: string; redirectUri: string; state: string }): string {
-  const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", approval_prompt: "auto", scope: STRAVA_SCOPE, state });
+  const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", approval_prompt: "force", scope: STRAVA_SCOPE, state });
   return `${STRAVA_AUTHORIZE_URL}?${q}`;
 }
 

@@ -67,7 +67,7 @@ export type StravaActivity = z.infer<typeof activitySummarySchema>;
 export interface NewActivity {
   name: string;
   sport_type: string;
-  /** Local wall-clock time, "YYYY-MM-DDTHH:mm:ss". */
+  /** Local wall-clock time, "YYYY-MM-DDTHH:mm:ssZ" (the Z as Strava writes local times; no zone conversion). */
   start_date_local: string;
   /** Seconds. */
   elapsed_time: number;
@@ -134,7 +134,7 @@ export function createStravaApi(config: StravaConfig, fetchImpl: typeof fetch = 
         },
       ),
 
-    deauthorize: (accessToken: string) => call<true>(`${OAUTH}/deauthorize`, formPost({}, accessToken), () => true),
+    deauthorize: (accessToken: string) => call<true>(`${OAUTH}/deauthorize`, formPost({ access_token: accessToken }, accessToken), () => true),
 
     createActivity: (accessToken: string, activity: NewActivity) =>
       call<{ id: number }>(

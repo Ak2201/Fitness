@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityTypeFor, buildWorkoutActivity, localWallClock, mapStravaActivity, planImport, STRAVA_PENDING } from "./activity";
+import { activityTypeFor, buildWorkoutActivity, CLAIM_STALE_SECONDS, isPendingStrava, isStaleClaim, localWallClock, mapStravaActivity, pendingClaim, planImport } from "./activity";
 import type { StravaActivity } from "./api";
 
 const exercises = [
@@ -21,7 +21,7 @@ describe("buildWorkoutActivity", () => {
 
   it("makes a weight-training activity with the name, local start, time and a short list of exercises", () => {
     const a = buildWorkoutActivity(input, "Asia/Kolkata")!;
-    expect(a).toMatchObject({ name: "Push day", sport_type: "WeightTraining", start_date_local: "2026-12-22T07:30:00", elapsed_time: 3725 });
+    expect(a).toMatchObject({ name: "Push day", sport_type: "WeightTraining", start_date_local: "2026-12-22T07:30:00Z", elapsed_time: 3725 });
     expect(a.description.split("\n")).toEqual(["Bench press: 3 sets, best 80 kg × 8", "Plank: 2 sets", "", "Logged with FitPlan"]);
   });
 
@@ -42,8 +42,16 @@ describe("buildWorkoutActivity", () => {
     expect(buildWorkoutActivity({ ...input, startedAt: "x" }, "UTC")).toBeNull();
   });
 
-  it("uses a pending marker that can never be a real Strava id", () => {
-    expect(STRAVA_PENDING).toBeLessThan(1);
+  it("marks an upload in flight with a negative claim (never a real id) that goes stale after 10 minutes", () => {
+    const t = new Date("2026-12-22T04:00:00Z");
+    const claim = pendingClaim(t);
+    expect(claim).toBe(-Math.floor(t.getTime() / 1000));
+    expect(isPendingStrava(claim)).toBe(true);
+    expect(isPendingStrava(12345)).toBe(false);
+    expect(isPendingStrava(null)).toBe(false);
+    expect(isStaleClaim(claim, new Date(t.getTime() + CLAIM_STALE_SECONDS * 1000))).toBe(false);
+    expect(isStaleClaim(claim, new Date(t.getTime() + (CLAIM_STALE_SECONDS + 1) * 1000))).toBe(true);
+    expect(isStaleClaim(12345, t)).toBe(false);
   });
 });
 

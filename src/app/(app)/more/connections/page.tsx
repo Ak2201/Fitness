@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Connections" };
 const OUTCOMES: Record<string, { tone: "success" | "error" | "warning" | "info"; text: string }> = {
   connected: { tone: "success", text: "Strava is connected." },
   denied: { tone: "info", text: "Strava wasn't connected: access was not allowed." },
-  scope: { tone: "warning", text: "Strava was connected without permission to add activities. Connect again and allow uploads." },
+  scope: { tone: "warning", text: "Strava wasn't connected: permission to add activities was not given. Connect again and allow uploads." },
   expired: { tone: "error", text: "That connection attempt expired or didn't match. Please try again." },
   error: { tone: "error", text: "Couldn't connect to Strava. Please try again." },
   off: { tone: "info", text: "Strava isn't set up on this server yet." },

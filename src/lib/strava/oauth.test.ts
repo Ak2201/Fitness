@@ -29,7 +29,8 @@ describe("authorizeUrl", () => {
     expect(url.searchParams.get("scope")).toBe(STRAVA_SCOPE);
     expect(STRAVA_SCOPE).toBe("activity:write,activity:read");
     expect(url.searchParams.get("state")).toBe("abc.def");
-    expect(url.searchParams.get("approval_prompt")).toBe("auto");
+    // "force" shows the consent screen again on reconnect, so a user who unticked uploads can allow them.
+    expect(url.searchParams.get("approval_prompt")).toBe("force");
   });
 });
 

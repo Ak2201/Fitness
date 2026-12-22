@@ -6,8 +6,8 @@ import { useEffect, useState, useTransition } from "react";
 import { sendWorkoutToStravaAction } from "@/app/(app)/more/connections/actions";
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/ui/status";
+import { isPendingStrava } from "@/lib/strava/activity";
 
-const PENDING = -1; // STRAVA_PENDING in src/lib/strava/activity.ts (kept here so this client file imports no server code)
 const CHECKS = 3;
 const CHECK_MS = 4000;
 
@@ -23,7 +23,7 @@ export function SendToStrava({ workoutId, activityId, canUpload, autoUploading }
   const [checks, setChecks] = useState(0);
   const [pending, start] = useTransition();
   const id = sentId ?? (activityId && activityId > 0 ? activityId : null);
-  const waiting = id === null && (activityId === PENDING || autoUploading) && checks < CHECKS;
+  const waiting = id === null && (isPendingStrava(activityId) || autoUploading) && checks < CHECKS;
 
   useEffect(() => {
     if (!waiting) return;
@@ -67,7 +67,7 @@ export function SendToStrava({ workoutId, activityId, canUpload, autoUploading }
             <span className="sr-only">(opens in a new tab)</span>
           </a>
         </div>
-      ) : waiting || activityId === PENDING ? (
+      ) : waiting || isPendingStrava(activityId) ? (
         <p className="text-sm text-muted-foreground" role="status">
           {waiting ? "Sending to Strava…" : "Still sending to Strava. Check back in a few minutes."}
         </p>

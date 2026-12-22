@@ -29,6 +29,15 @@ describe("ShortcutGuides: FitPlan Sync saves phone workouts to Apple Health", ()
     expect(guide.getByText(/started on the FitPlan watch app are left out/)).toBeTruthy();
   });
 
+  it("offers the ready-made Save to Health Shortcut as a download, with a check-before-first-run note", () => {
+    const { container } = render(<ShortcutGuides baseUrl="https://fitplan.example" />);
+    const link = within(container.querySelector("#health-sync") as HTMLElement).getByRole("link", { name: /Add the ready-made Shortcut/ });
+    expect(link.getAttribute("href")).toBe("/shortcuts/FitPlan-Health.shortcut");
+    expect(link.hasAttribute("download")).toBe(true);
+    expect(link.closest("li")?.textContent).toMatch(/Save phone workouts to Health/);
+    expect(link.closest("li")?.textContent).toMatch(/check the type, date and duration/);
+  });
+
   it("keeps the existing guide titles", () => {
     render(<ShortcutGuides baseUrl="https://fitplan.example" />);
     for (const t of ["Log my weight", "Quick add food", "Sync Apple Watch & Health automatically", "Open a page straight away"]) expect(screen.getAllByText(t).length).toBeGreaterThan(0);

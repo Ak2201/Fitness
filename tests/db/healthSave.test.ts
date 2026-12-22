@@ -75,3 +75,33 @@ describe("Apple Health save through the FitPlan Sync Shortcut", () => {
     expect(await pending(HASH_A)).toEqual([]);
   });
 });
+
+describe("Phase 17: the latest weigh-in comes with the pending workouts", () => {
+  type Row = PendingWorkout & { weightKg: number | null };
+  const rowsFor = async (h: string) => (await pending(h)) as Row[];
+
+  it("null without a weigh-in; the latest one wins; never another user's", async () => {
+    const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const HASH_C = hash("token-c");
+    await db.query("insert into auth.users (id) values ($1)", [C]);
+    await as(C, (tx) => tx.query("insert into public.access_tokens (name, token_hash, prefix) values ('c', $1, 'fp_ccc')", [HASH_C]));
+    await insertWorkout(C, new Date(Date.now() - 3600_000).toISOString());
+    await as(B, (tx) => tx.query("insert into public.body_metrics (measured_on, weight_kg) values (current_date, 99.5)"));
+
+    let rows = await rowsFor(HASH_C);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].weightKg).toBeNull();
+
+    await as(C, (tx) => tx.query("insert into public.body_metrics (measured_on, weight_kg) values (current_date - 10, 84.2), (current_date - 1, 82.4)"));
+    rows = await rowsFor(HASH_C);
+    expect(Number(rows[0].weightKg)).toBe(82.4);
+    expect(toHealthWorkouts(rows, rows[0].weightKg)[0].kcal).toBe(toHealthWorkouts(rows, 82.4)[0].kcal);
+  });
+
+  it("stays token-only: anon may call it, signed-in sessions may not", async () => {
+    const can = async (role: string) =>
+      (await db.query<{ ok: boolean }>(`select has_function_privilege('${role}', 'public.shortcut_health_pending(text)', 'execute') as ok`)).rows[0].ok;
+    expect(await can("anon")).toBe(true);
+    expect(await can("authenticated")).toBe(false);
+  });
+});

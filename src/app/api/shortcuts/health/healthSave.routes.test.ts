@@ -70,6 +70,20 @@ describe("GET/POST /api/shortcuts/health/pending", () => {
     expect(await json(await call(pending.POST, { weightKg: 900 }))).toMatchObject({ status: 400, message: /25–350/ });
   });
 
+  it("uses the latest weigh-in from the app first, then Health's weight, and never echoes the weight", async () => {
+    const withWeight = PENDING.map((p) => ({ ...p, weightKg: 90 }));
+    rpc.mockResolvedValueOnce({ data: withWeight, error: null });
+    const got = await json(await call(pending.GET, undefined, undefined, "GET"));
+    expect(got.workouts[0].kcal).toBe(225); // (3.5 − 1) × 90 kg × 1 h
+    expect(JSON.stringify(got)).not.toMatch(/weight|90/i);
+    rpc.mockResolvedValueOnce({ data: withWeight, error: null });
+    expect((await json(await call(pending.POST, { weightKg: 80 }))).workouts[0].kcal).toBe(225);
+    rpc.mockResolvedValueOnce({ data: PENDING.map((p) => ({ ...p, weightKg: null })), error: null });
+    expect((await json(await call(pending.POST, { weightKg: 80 }))).workouts[0].kcal).toBe(200);
+    rpc.mockResolvedValueOnce({ data: PENDING.map((p) => ({ ...p, weightKg: 9000 })), error: null });
+    expect((await call(pending.GET, undefined, undefined, "GET")).status).toBe(500);
+  });
+
   it("says when there is nothing to save, and reports key problems clearly", async () => {
     rpc.mockResolvedValueOnce({ data: [], error: null });
     expect(await json(await call(pending.GET, undefined, undefined, "GET"))).toMatchObject({ count: 0, workouts: [], message: "Nothing new to save to Apple Health." });

@@ -24,4 +24,15 @@ export const healthSavedSchema = z
   .refine((ids) => ids.length <= 50, "Send at most 50 workouts at a time");
 
 /** What shortcut_health_pending returns (checked, never trusted blindly). */
-export const pendingRowsSchema = z.array(z.object({ id: z.string(), name: z.string().nullish(), startedAt: z.string(), finishedAt: z.string() })).max(500);
+export const pendingRowsSchema = z
+  .array(
+    z.object({
+      id: z.string(),
+      name: z.string().nullish(),
+      startedAt: z.string(),
+      finishedAt: z.string(),
+      // Latest weigh-in (same on every row; absent before migration 20261225000000).
+      weightKg: z.number().min(25).max(350).nullish(),
+    }),
+  )
+  .max(500);

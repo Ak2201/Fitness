@@ -27,6 +27,22 @@ export interface PendingWorkout {
   name?: string | null;
   startedAt: string;
   finishedAt: string;
+  /** The user's latest weigh-in in the app (same on every row), null when there is none. */
+  weightKg?: number | null;
+}
+
+const MIN_KG = 25;
+const MAX_KG = 350;
+const plausibleKg = (kg: number | null | undefined): kg is number => typeof kg === "number" && Number.isFinite(kg) && kg >= MIN_KG && kg <= MAX_KG;
+
+/**
+ * The body weight for the energy estimate: the latest weigh-in in the app first (what the rest of the app uses), then the
+ * weight the Shortcut read from Health, else null (toHealthWorkouts then uses the 70 kg default). Impossible values are skipped.
+ */
+export function pickWeightKg(appKg: number | null | undefined, healthKg: number | null | undefined): number | null {
+  if (plausibleKg(appKg)) return appKg;
+  if (plausibleKg(healthKg)) return healthKg;
+  return null;
 }
 
 export interface HealthWorkout {

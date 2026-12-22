@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { normalizeShortcutWorkouts } from "@/lib/activity/shortcutSync";
 import { estimateActivityKcal, STRENGTH_SESSION_MET } from "@/lib/activity/met";
-import { DEFAULT_WEIGHT_KG, GYM_OVERLAP_MS, HEALTH_WORKOUT_TYPE, dropGymOverlaps, gymLookupWindow, overlapsGymSession, toHealthWorkouts } from "./healthSave";
+import {
+  DEFAULT_WEIGHT_KG,
+  GYM_OVERLAP_MS,
+  HEALTH_WORKOUT_TYPE,
+  dropGymOverlaps,
+  gymLookupWindow,
+  overlapsGymSession,
+  pickWeightKg,
+  toHealthWorkouts,
+} from "./healthSave";
 
 const row = (id: string, startedAt: string, finishedAt: string, name = "Push") => ({ id, name, startedAt, finishedAt });
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -54,6 +63,24 @@ describe("toHealthWorkouts", () => {
 
   it("a workout under a minute still counts as one minute", () => {
     expect(toHealthWorkouts([row(A, "2026-12-01T12:00:00Z", "2026-12-01T12:00:20Z")], 70)[0].minutes).toBe(1);
+  });
+});
+
+describe("pickWeightKg", () => {
+  it("prefers the latest weigh-in in the app, then Health's weight, then nothing (70 kg default later)", () => {
+    expect(pickWeightKg(82.5, 80)).toBe(82.5);
+    expect(pickWeightKg(null, 80)).toBe(80);
+    expect(pickWeightKg(undefined, undefined)).toBeNull();
+    expect(toHealthWorkouts([row(A, "2026-12-01T12:00:00Z", "2026-12-01T13:00:00Z")], pickWeightKg(null, null))[0].kcal).toBe(
+      estimateActivityKcal(STRENGTH_SESSION_MET, DEFAULT_WEIGHT_KG, 60),
+    );
+  });
+
+  it("ignores impossible values instead of trusting them", () => {
+    expect(pickWeightKg(0, 80)).toBe(80);
+    expect(pickWeightKg(Number.NaN, 80)).toBe(80);
+    expect(pickWeightKg(900, null)).toBeNull();
+    expect(pickWeightKg(20, 24)).toBeNull();
   });
 });
 

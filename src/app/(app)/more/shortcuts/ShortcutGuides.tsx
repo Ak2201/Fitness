@@ -1,6 +1,8 @@
 import { ChevronDown } from "lucide-react";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 
+/** Signed "Save workouts to Health" Shortcut built by scripts/make-health-shortcut.mjs. */
+const HEALTH_SHORTCUT_FILE = "/shortcuts/FitPlan-Health.shortcut";
 const Url = ({ baseUrl, path }: { baseUrl: string; path: string }) => <span className="break-all font-mono text-xs">{`${baseUrl}${path}`}</span>;
 const Code = ({ children }: { children: React.ReactNode }) => <span className="rounded bg-surface-2 px-1 font-mono text-xs">{children}</span>;
 const Request = ({ baseUrl, path, fields }: { baseUrl: string; path: string; fields: [string, string, string][] }) => (
@@ -153,6 +155,14 @@ export function ShortcutGuides({ baseUrl }: { baseUrl: string }) {
         {/* Phase 16: save workouts logged on the phone to Apple Health (src/app/api/shortcuts/health/{pending,saved}). */}
         <li>
           <b>Save phone workouts to Health (optional).</b> The next steps ask the app for workouts you logged on your phone that aren&apos;t in Health yet, and save each one.
+          {/* Phase 17: the same steps as a signed file (scripts/make-health-shortcut.mjs); served as a download (next.config.ts). */}
+          <span className="mt-1 block text-muted-foreground">
+            Or skip them:{" "}
+            <a href={HEALTH_SHORTCUT_FILE} download className="font-medium text-brand-text underline underline-offset-2">
+              Add the ready-made Shortcut
+            </a>{" "}
+            (FitPlan Health), paste your key when asked, then open its Health step (the one that logs the workout) once and check the type, date and duration before the first run.
+          </span>
         </li>
         <Request baseUrl={baseUrl} path="/api/shortcuts/health/pending" fields={[["Number", "weightKg", "the Weight Health Samples (optional, for a closer calorie estimate)"]]} />
         <li>

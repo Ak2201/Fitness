@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Play } from "lucide-react";
 import { startWorkout } from "@/app/(app)/workout/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 /** "Start workout", or "Continue" when a workout is already in progress. */
 export function StartWorkoutForm({
@@ -20,9 +19,9 @@ export function StartWorkoutForm({
     return (
       <Link
         href={`/workout/log/${openWorkout.id}`}
-        className={cn(buttonVariants(), "h-12 w-full bg-brand font-semibold text-brand-foreground hover:bg-brand/90")}
+        className={buttonVariants({ size: "xl", className: "w-full min-w-0" })}
       >
-        <Play aria-hidden /> Continue {openWorkout.name}
+        <Play aria-hidden /> <span className="truncate">Continue {openWorkout.name}</span>
       </Link>
     );
   }
@@ -32,7 +31,8 @@ export function StartWorkoutForm({
       <Button
         type="submit"
         variant={variant}
-        className={cn("h-12 w-full font-semibold", variant === "default" && "bg-brand text-brand-foreground hover:bg-brand/90")}
+        size={variant === "default" ? "xl" : "lg"}
+        className="w-full"
       >
         <Play aria-hidden /> {label}
       </Button>

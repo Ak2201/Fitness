@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function LogPage({ params }: PageProps<"/workout/log/[id]">) {
   return (
-    <Suspense fallback={<PageSkeleton hero={false} cards={4} />}>
+    <Suspense fallback={<PageSkeleton variant="logger" />}>
       <LogContent params={params} />
     </Suspense>
   );

@@ -1,10 +1,15 @@
 "use client";
 
-import { ArrowDown, ArrowUp, GripVertical, Link2, Link2Off, Plus, Repeat, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Dumbbell, GripVertical, Link2, Link2Off, Plus, Repeat, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { saveRoutine } from "@/app/(app)/workout/routines/actions";
+import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/select";
+import { StatusMessage } from "@/components/ui/status";
 import { formatRest } from "@/lib/training/format";
 import { DEFAULT_UNITS, type Units } from "@/lib/units";
 import type { SetType } from "@/lib/workouts/records";
@@ -162,42 +167,44 @@ export function RoutineEditor({
   };
 
   const inWorkout = new Set(exercises.map((e) => e.slug));
-  const input = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-center text-base tabular-nums";
+  // Compact set-table cell (the column head is its visible label).
+  const input =
+    "h-11 w-full min-w-0 rounded-sm border-0 bg-surface-2 px-1 text-center text-base font-semibold tabular-nums placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
   return (
-    <div className="grid gap-4 pb-24">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <label className="grid gap-1.5 text-sm font-medium">
         Routine name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Push day" className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Push day" className="font-normal" />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">
           Folder
-          <select value={folderId ?? ""} onChange={(e) => setFolderId(e.target.value || null)} className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal">
+          <NativeSelect value={folderId ?? ""} onChange={(e) => setFolderId(e.target.value || null)} className="font-normal">
             <option value="">No folder</option>
             {folders.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="grid gap-1.5 text-sm font-medium">
           Notes <span className="sr-only">(optional)</span>
-          <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Optional" className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal" />
+          <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Optional" className="font-normal" />
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[13px] leading-[18px] text-muted-foreground">
         Leave weight and reps empty to get targets from your progress when you start (last time plus a little more). Type reps as 8, or a range like 8-12.
       </p>
 
       {exercises.length > 1 && (
-        <Button variant="ghost" size="sm" className="h-9 w-fit justify-self-end" onClick={() => setReordering(true)}>
+        <Button variant="ghost" size="sm" className="relative w-fit justify-self-end after:absolute after:inset-x-0 after:-inset-y-1" onClick={() => setReordering(true)}>
           <GripVertical aria-hidden /> Reorder
         </Button>
       )}
 
-      {exercises.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Add the exercises for this routine.</p>}
+      {exercises.length === 0 && <EmptyState icon={Dumbbell}>Add the exercises for this routine.</EmptyState>}
 
       {exercises.map((e, i) => {
         const t = typeOf(e.slug);
@@ -211,15 +218,15 @@ export function RoutineEditor({
         const g = groups[i];
         let n = 0;
         return (
-          <section key={e.key} aria-label={nameOf(e.slug)} className={cn("grid gap-2 rounded-2xl border bg-card p-3", g !== null && "border-l-4 border-l-violet-500")}>
+          <section key={e.key} aria-label={nameOf(e.slug)} className={cn("grid gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card", g !== null && "border-l-4 border-l-info-text")}>
             {g !== null && (
-              <p className="flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-400">
+              <p className="flex items-center gap-1 text-xs font-semibold text-info-text">
                 <Link2 className="size-3.5" aria-hidden /> Superset {letters.get(g)}
               </p>
             )}
             <div className="flex items-start justify-between gap-2">
-              <h2 className="font-semibold text-brand-text">{nameOf(e.slug)}</h2>
-              <div className="flex shrink-0">
+              <h2 className="min-w-0 self-center text-base font-semibold">{nameOf(e.slug)}</h2>
+              <div className="-mr-2 flex shrink-0">
                 <IconButton label={`Move ${nameOf(e.slug)} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                   <ArrowUp />
                 </IconButton>
@@ -234,38 +241,39 @@ export function RoutineEditor({
                 </IconButton>
               </div>
             </div>
-            <input
+            <Input
               value={e.notes}
               onChange={(ev) => patch(e.key, (x) => ({ ...x, notes: ev.target.value }))}
               maxLength={300}
               placeholder="Notes for this exercise"
               aria-label={`${nameOf(e.slug)} notes`}
-              className="h-9 rounded-lg border border-input bg-background px-3 text-sm"
+              className="h-10"
             />
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <label className="flex items-center gap-1.5">
+              <label className="flex items-center gap-2 font-medium">
                 Rest
-                <select
+                <NativeSelect
                   value={e.restSeconds}
                   onChange={(ev) => patch(e.key, (x) => ({ ...x, restSeconds: Number(ev.target.value) }))}
                   aria-label={`${nameOf(e.slug)} rest timer`}
-                  className="h-9 rounded-lg border border-input bg-background px-2"
+                  className="h-10 font-normal tabular-nums"
+                  wrapperClassName="w-28"
                 >
                   {[...new Set([...REST_CHOICES, e.restSeconds])].sort((a, b) => a - b).map((s) => (
                     <option key={s} value={s}>
                       {s === 0 ? "Off" : formatRest(s)}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
               {(g !== null || i < exercises.length - 1) && (
-                <Button type="button" variant="ghost" size="sm" className="h-9" onClick={() => toggleSuperset(i)}>
+                <Button type="button" variant="ghost" size="sm" className="relative after:absolute after:inset-x-0 after:-inset-y-1" onClick={() => toggleSuperset(i)}>
                   {g !== null ? <Link2Off aria-hidden /> : <Link2 aria-hidden />} {g !== null ? "Remove from superset" : "Superset with next"}
                 </Button>
               )}
             </div>
             <div role="group" aria-label={`${nameOf(e.slug)} sets`} className="grid gap-1.5">
-              <div className="grid items-center gap-2 text-xs font-medium text-muted-foreground" style={{ gridTemplateColumns: `6.5rem repeat(${cols.length}, minmax(0, 1fr)) 2.25rem` }}>
+              <div className="type-overline grid items-center gap-2 text-muted-foreground" style={{ gridTemplateColumns: `6.5rem repeat(${cols.length}, minmax(0, 1fr)) 2.75rem` }}>
                 <span>Set</span>
                 {cols.map((c) => (
                   <span key={c.k} className="text-center">
@@ -277,19 +285,19 @@ export function RoutineEditor({
               {e.sets.map((s) => {
                 const label = s.type === "warmup" ? "W" : String(++n);
                 return (
-                  <div key={s.key} className="grid items-center gap-2" style={{ gridTemplateColumns: `6.5rem repeat(${cols.length}, minmax(0, 1fr)) 2.25rem` }}>
-                    <select
+                  <div key={s.key} className="grid items-center gap-2" style={{ gridTemplateColumns: `6.5rem repeat(${cols.length}, minmax(0, 1fr)) 2.75rem` }}>
+                    <NativeSelect
                       value={s.type}
                       onChange={(ev) => patchSet(e.key, s.key, { type: ev.target.value as SetType })}
                       aria-label={`${nameOf(e.slug)} set ${label} type`}
-                      className="h-10 rounded-lg border border-input bg-background px-1 text-sm"
+                      className="h-11 px-2 pr-7"
                     >
                       {TYPE_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.value === "normal" ? `Set ${label === "W" ? "" : label}`.trim() : o.label}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                     {cols.map((c) => (
                       <input
                           key={c.k}
@@ -314,8 +322,8 @@ export function RoutineEditor({
             </div>
             <Button
               type="button"
-              variant="ghost"
-              className="h-9"
+              variant="secondary"
+              className="w-full"
               disabled={e.sets.length >= 20}
               onClick={() =>
                 patch(e.key, (x) => {
@@ -330,23 +338,23 @@ export function RoutineEditor({
         );
       })}
 
-      <Button className="h-12 bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90" onClick={() => setPicker({ mode: "add" })} disabled={exercises.length >= 30}>
+      <Button variant="tonal" size="lg" onClick={() => setPicker({ mode: "add" })} disabled={exercises.length >= 30}>
         <Plus aria-hidden /> Add exercise
       </Button>
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage tone="error" role="alert" className="rounded-xl">
           {error}
-        </p>
+        </StatusMessage>
       )}
-      <div className="sticky bottom-20 z-10 flex gap-2 rounded-2xl border bg-background/95 p-2 backdrop-blur">
-        <Button variant="ghost" className="h-11 flex-1" onClick={() => router.back()} disabled={pending}>
+      <StickyActionBar>
+        <Button variant="outline" onClick={() => router.back()} disabled={pending}>
           Cancel
         </Button>
-        <Button className="h-11 flex-1 bg-brand font-semibold text-brand-foreground hover:bg-brand/90" onClick={save} disabled={pending || exercises.length === 0}>
+        <Button onClick={save} disabled={pending || exercises.length === 0}>
           {pending ? "Saving…" : "Save routine"}
         </Button>
-      </div>
+      </StickyActionBar>
 
       <ReorderSheet
         open={reordering}
@@ -376,14 +384,8 @@ export function RoutineEditor({
 
 function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-30 [&_svg]:size-4"
-    >
+    <Button type="button" variant="ghost" size="icon-sm" onClick={onClick} disabled={disabled} aria-label={label} className="text-muted-foreground">
       {children}
-    </button>
+    </Button>
   );
 }

@@ -4,6 +4,9 @@ import { Check, Link2, Plus, Search } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { createCustomExercise } from "@/app/(app)/workout/actions";
 import { Button } from "@/components/ui/button";
+import { chipClasses, chipRowScroll } from "@/components/ui/chip";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/select";
 import { EQUIPMENT, MUSCLES } from "@/lib/training/library";
 import { TRACKING_LABELS, TRACKING_TYPES, type TrackingType } from "@/lib/workouts/tracking";
 import { cn } from "@/lib/utils";
@@ -99,29 +102,40 @@ export function ExercisePicker({
           type="button"
           onClick={() => tap(e.slug)}
           aria-pressed={onPickMany ? selected : undefined}
-          className={cn("flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-muted active:scale-[0.99]", selected && "bg-primary/10")}
+          className={cn(
+            "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] active:bg-surface-3",
+            selected && "bg-brand-soft hover:bg-brand-soft",
+          )}
         >
           <span
             className={cn(
-              "grid size-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold uppercase",
-              selected && "bg-primary text-primary-foreground",
+              "grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-muted-foreground uppercase tabular-nums",
+              selected && "bg-foreground text-background",
             )}
           >
             {selected ? order + 1 : e.name.charAt(0)}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">{e.name}</span>
-            <span className="block text-xs text-muted-foreground capitalize">
+            <span className="block truncate text-[15px] leading-5 font-medium">{e.name}</span>
+            <span className="block truncate text-[13px] leading-[18px] text-muted-foreground capitalize">
               {label(e.primaryMuscle)} · {label(e.equipment)}
               {e.custom && " · yours"}
             </span>
           </span>
-          {selected ? <Check className="size-4 text-primary" aria-hidden /> : <Plus className="size-4 text-muted-foreground" aria-hidden />}
+          <span
+            aria-hidden
+            className={cn(
+              "grid size-6 shrink-0 place-items-center rounded-full border transition-colors duration-(--dur-fast)",
+              selected ? "border-transparent bg-brand text-brand-foreground" : "border-border-strong/50 text-muted-foreground",
+            )}
+          >
+            {selected ? <Check className="size-3.5" strokeWidth={3} /> : <Plus className="size-3.5" />}
+          </span>
         </button>
       </li>
     );
   };
-  const chip = (on: boolean) => cn("h-8 shrink-0 rounded-full border px-3 text-sm capitalize", on && "border-primary bg-primary text-primary-foreground");
+  const chip = (on: boolean) => cn(chipClasses({ selected: on }), "capitalize");
 
   return (
     <Sheet open={open} onClose={close} title={title}>
@@ -138,57 +152,57 @@ export function ExercisePicker({
         />
       ) : (
         <>
-          <label className="relative">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
+          <label className="relative block">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 z-10 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search exercises"
               aria-label="Search exercises"
-              className="h-11 w-full rounded-xl border bg-background pr-3 pl-9 text-base"
+              className="pl-10"
             />
           </label>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by muscle">
+          <div className={cn(chipRowScroll, "-my-1.5")} role="group" aria-label="Filter by muscle">
             {[null, ...muscles].map((m) => (
               <button key={m ?? "all"} type="button" onClick={() => setMuscle(m)} aria-pressed={muscle === m} className={chip(muscle === m)}>
                 {m ? label(m) : "All muscles"}
               </button>
             ))}
           </div>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by equipment">
+          <div className={cn(chipRowScroll, "-my-1.5")} role="group" aria-label="Filter by equipment">
             {[null, ...kit].map((m) => (
               <button key={m ?? "all"} type="button" onClick={() => setEquipment(m)} aria-pressed={equipment === m} className={chip(equipment === m)}>
                 {m ? label(m) : "All equipment"}
               </button>
             ))}
           </div>
-          <div className="-mx-2 max-h-[45dvh] overflow-y-auto">
+          <div className="-mx-4 max-h-[45dvh] overflow-y-auto">
             {recentList.length > 0 && (
               <>
-                <h3 className="px-2 pt-1 pb-0.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">Recent</h3>
-                <ul className="grid">{recentList.map(row)}</ul>
-                <h3 className="px-2 pt-2 pb-0.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">All exercises</h3>
+                <h3 className="type-overline px-4 pt-1 pb-1 text-muted-foreground">Recent</h3>
+                <ul className="grid divide-y divide-border/70">{recentList.map(row)}</ul>
+                <h3 className="type-overline px-4 pt-3 pb-1 text-muted-foreground">All exercises</h3>
               </>
             )}
-            <ul className="grid">
+            <ul className="grid divide-y divide-border/70">
               {list.map(row)}
-              {list.length === 0 && recentList.length === 0 && <li className="px-2 py-4 text-sm text-muted-foreground">No exercises match.</li>}
+              {list.length === 0 && recentList.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted-foreground">No exercises match.</li>}
             </ul>
           </div>
           {onPickMany && chosen.length > 0 ? (
-            <div className="flex gap-2">
-              <Button type="button" className="h-11 flex-[2]" onClick={() => commit(false)}>
+            <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 border-t border-border/70 bg-card px-4 pt-3 pb-4">
+              <Button type="button" size="lg" className="min-w-0 flex-[2]" onClick={() => commit(false)}>
                 Add {chosen.length} {chosen.length === 1 ? "exercise" : "exercises"}
               </Button>
               {chosen.length > 1 && (
-                <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => commit(true)}>
+                <Button type="button" variant="outline" size="lg" className="min-w-0 flex-1" onClick={() => commit(true)}>
                   <Link2 aria-hidden /> Superset
                 </Button>
               )}
             </div>
           ) : (
-            <Button type="button" variant="outline" className="h-11" onClick={() => setCreating(true)}>
+            <Button type="button" variant="outline" onClick={() => setCreating(true)}>
               <Plus aria-hidden /> Create a custom exercise
             </Button>
           )}
@@ -226,54 +240,56 @@ function CustomExerciseForm({
       else if (!r.ok) setError(r.error);
     });
   };
-  const select = "h-11 w-full rounded-xl border bg-background px-3 text-base capitalize";
 
   return (
-    <form onSubmit={submit} className="grid gap-3">
+    <form onSubmit={submit} className="grid gap-4">
       <label className="grid gap-1.5 text-sm font-medium">
         Name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required className="h-11 rounded-xl border bg-background px-3 text-base font-normal" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required className="font-normal" />
       </label>
       <label className="grid gap-1.5 text-sm font-medium">
         Main muscle
-        <select value={primaryMuscle} onChange={(e) => setMuscle(e.target.value)} className={select}>
+        <NativeSelect value={primaryMuscle} onChange={(e) => setMuscle(e.target.value)} className="font-normal capitalize">
           {MUSCLES.map((m) => (
             <option key={m} value={m}>
               {label(m)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <label className="grid gap-1.5 text-sm font-medium">
         Equipment
-        <select value={equipment} onChange={(e) => setEquipment(e.target.value)} className={select}>
+        <NativeSelect value={equipment} onChange={(e) => setEquipment(e.target.value)} className="font-normal capitalize">
           {EQUIPMENT.map((m) => (
             <option key={m} value={m}>
               {label(m)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <label className="grid gap-1.5 text-sm font-medium">
         How it&apos;s measured
-        <select value={trackingType} onChange={(e) => setTrackingType(e.target.value as TrackingType)} className={select.replace(" capitalize", "")}>
+        <NativeSelect value={trackingType} onChange={(e) => setTrackingType(e.target.value as TrackingType)} className="font-normal">
           {TRACKING_TYPES.map((t) => (
             <option key={t} value={t}>
               {TRACKING_LABELS[t].name} ({TRACKING_LABELS[t].example})
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <fieldset className="grid gap-1.5">
         <legend className="text-sm font-medium">Type</legend>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {(["compound", "isolation"] as const).map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => setMechanic(m)}
               aria-pressed={mechanic === m}
-              className={cn("h-10 flex-1 rounded-lg border text-sm capitalize", mechanic === m && "border-primary bg-primary text-primary-foreground")}
+              className={cn(
+                "min-h-11 min-w-0 rounded-lg border px-2 py-1.5 text-sm font-medium transition-colors duration-(--dur-fast) active:scale-[0.98]",
+                mechanic === m ? "border-brand bg-brand-soft text-foreground" : "border-border-strong/40 bg-card hover:bg-surface-2",
+              )}
             >
               {m === "compound" ? "Compound (many joints)" : "Isolation (one joint)"}
             </button>
@@ -281,15 +297,15 @@ function CustomExerciseForm({
         </div>
       </fieldset>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm font-medium text-danger-text">
           {error}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" className="h-11 flex-1" onClick={onCancel}>
+      <div className="flex gap-3">
+        <Button type="button" variant="outline" size="lg" className="min-w-0 flex-1" onClick={onCancel}>
           Back
         </Button>
-        <Button type="submit" className="h-11 flex-[2]" disabled={pending}>
+        <Button type="submit" size="lg" className="min-w-0 flex-[2]" disabled={pending}>
           {pending ? "Saving…" : workoutId ? "Create and add" : "Create"}
         </Button>
       </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { shortDate, TooltipBox } from "@/components/progress/ChartTooltip";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
 import { kgToUnit, type WeightUnit } from "@/lib/units";
 import { formatHours, type WeekTotals } from "@/lib/workouts/stats";
 import { cn } from "@/lib/utils";
@@ -36,16 +37,16 @@ export function WeeklyTotalsChart({ weeks, unit }: { weeks: WeekTotals[]; unit: 
 
   return (
     <figure className="grid gap-3">
-      <div role="group" aria-label="Chart metric" className="flex gap-1 rounded-lg bg-muted p-1">
+      <div role="group" aria-label="Chart metric" className={segmentedList}>
         {METRICS.map((m) => (
           <button
             key={m.key}
             type="button"
             aria-pressed={metric === m.key}
             onClick={() => setMetric(m.key)}
-            className={cn("h-8 flex-1 rounded-md text-sm font-medium", metric === m.key ? "bg-background shadow-sm" : "text-muted-foreground")}
+            className={cn(segmentedItem(metric === m.key), "px-1")}
           >
-            {m.label}
+            <span className="truncate">{m.label}</span>
           </button>
         ))}
       </div>
@@ -56,7 +57,7 @@ export function WeeklyTotalsChart({ weeks, unit }: { weeks: WeekTotals[]; unit: 
             <XAxis dataKey="week" tickFormatter={shortDate} tick={{ fill: "var(--viz-axis)", fontSize: 12 }} axisLine={false} tickLine={false} minTickGap={24} />
             <YAxis allowDecimals={metric === "duration"} tick={{ fill: "var(--viz-axis)", fontSize: 12 }} axisLine={false} tickLine={false} width={48} />
             <Tooltip
-              cursor={{ fill: "var(--muted)" }}
+              cursor={{ fill: "var(--surface-2)" }}
               content={({ active, payload }) => {
                 const w = payload?.[0]?.payload as WeekTotals | undefined;
                 if (!active || !w) return null;
@@ -68,13 +69,13 @@ export function WeeklyTotalsChart({ weeks, unit }: { weeks: WeekTotals[]; unit: 
         </ResponsiveContainer>
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
-        <table className="mt-2 w-full text-left tabular-nums">
-          <thead className="text-muted-foreground">
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center text-[13px] font-medium text-muted-foreground hover:text-foreground">Show as table</summary>
+        <table className="mt-1 w-full text-left tabular-nums">
+          <thead className="type-overline text-muted-foreground">
             <tr>
-              <th className="py-1 font-medium">Week of</th>
+              <th className="py-1.5 pr-2 font-semibold">Week of</th>
               {METRICS.map((m) => (
-                <th key={m.key} className="py-1 font-medium">
+                <th key={m.key} className="py-1.5 pr-2 font-semibold">
                   {m.label}
                 </th>
               ))}
@@ -82,10 +83,10 @@ export function WeeklyTotalsChart({ weeks, unit }: { weeks: WeekTotals[]; unit: 
           </thead>
           <tbody>
             {[...weeks].reverse().map((w) => (
-              <tr key={w.week} className="border-t">
-                <td className="py-1">{shortDate(w.week)}</td>
+              <tr key={w.week} className="border-t border-border/70">
+                <td className="py-1.5 pr-2">{shortDate(w.week)}</td>
                 {METRICS.map((m) => (
-                  <td key={m.key} className="py-1">
+                  <td key={m.key} className="py-1.5 pr-2">
                     {text(w, m.key)}
                   </td>
                 ))}

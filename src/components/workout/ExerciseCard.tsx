@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CloudOff, Disc3, Flame, Link2, MoreHorizontal, Plus, Timer, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
+import { Check, ChevronRight, CloudOff, Disc3, Flame, Link2, MoreHorizontal, Plus, Timer, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addWarmupSets, deleteSet } from "@/app/(app)/workout/actions";
@@ -12,6 +12,7 @@ import { markRecords, RECORD_LABELS, type SetType } from "@/lib/workouts/records
 import { distanceColumn, distanceInputText, formatSet, TRACKING_FIELDS, weightColumn, type SetValues, type TrackingType } from "@/lib/workouts/tracking";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 import { warmupSets, type WarmupSet } from "@/lib/workouts/warmup";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ExerciseMenuView } from "./ExerciseActions";
 import { useOutbox } from "./Outbox";
@@ -62,10 +63,10 @@ const TYPE_NAME: Record<SetType, string> = {
   failure: "Failure",
 };
 const TYPE_COLOR: Record<SetType, string> = {
-  warmup: "text-amber-600 dark:text-amber-400",
+  warmup: "text-warning-text",
   normal: "",
-  drop: "text-violet-600 dark:text-violet-400",
-  failure: "text-red-600 dark:text-red-400",
+  drop: "text-info-text",
+  failure: "text-danger-text",
 };
 
 const fmtDate = (iso: string) =>
@@ -574,13 +575,15 @@ export function ExerciseCard({
   const Trend = ex.reason === "reset_after_stall" || ex.reason === "deload" ? TrendingDown : TrendingUp;
   const target =
     fields.reps && ex.repMin !== null ? `${plannedWorking} × ${ex.repMin}–${ex.repMax}` : `${plannedWorking} ${plannedWorking === 1 ? "set" : "sets"}`;
-  const iconButton = "grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted";
+  const iconButton =
+    "relative grid size-9 place-items-center rounded-full text-muted-foreground transition-colors duration-(--dur-fast) after:absolute after:-inset-1 hover:bg-surface-2 hover:text-foreground";
+  const nextIndex = editing ? -1 : rows.findIndex((r) => !isDone(r));
 
   return (
-    <section aria-labelledby={`ex-${ex.slug}`} className={cn("border-b bg-background pt-4 pb-3", supersetLabel && "border-l-4 border-l-violet-500")}>
+    <section aria-labelledby={`ex-${ex.slug}`} className={cn("border-b-8 border-b-surface-2 bg-background pt-4 pb-3", supersetLabel && "border-l-4 border-l-info-text")}>
       <header className="px-4 pb-2">
         {supersetLabel && (
-          <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-400">
+          <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-info-text">
             <Link2 className="size-3.5" aria-hidden /> {supersetLabel}
           </p>
         )}
@@ -588,18 +591,19 @@ export function ExerciseCard({
           <span
             aria-hidden
             className={cn(
-              "grid size-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-muted-foreground transition-colors",
-              complete && "bg-emerald-500 text-white",
+              "grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-muted-foreground transition-colors duration-(--dur-base)",
+              complete && "bg-success text-brand-foreground",
             )}
           >
             {complete ? <Check className="size-5" strokeWidth={3} /> : initials(ex.name)}
           </span>
-          <h2 id={`ex-${ex.slug}`} className="min-w-0 flex-1 text-base leading-tight font-semibold text-brand-text">
-            <Link href={`/workout/exercises/${ex.slug}`} className="hover:underline">
+          <h2 id={`ex-${ex.slug}`} className="min-w-0 flex-1 text-base leading-tight font-semibold text-foreground">
+            <Link href={`/workout/exercises/${ex.slug}`} className="rounded-sm hover:underline">
               {ex.name}
+              <ChevronRight className="ml-0.5 inline size-3.5 align-[-2px] text-subtle" aria-hidden />
             </Link>
           </h2>
-          <div className="flex shrink-0 items-center">
+          <div className="flex shrink-0 items-center gap-1">
             {canWarmUp && (
               <button
                 type="button"
@@ -635,7 +639,7 @@ export function ExerciseCard({
           <button
             type="button"
             onClick={() => onOpenMenu("note")}
-            className={cn("mt-2 block w-full truncate text-left text-sm", ex.notes ? "text-foreground" : "text-muted-foreground")}
+            className={cn("mt-1 block h-10 w-full truncate rounded-sm text-left text-sm", ex.notes ? "text-foreground" : "text-muted-foreground")}
           >
             {ex.notes ?? "Add notes here…"}
           </button>
@@ -643,33 +647,34 @@ export function ExerciseCard({
           ex.notes && <p className="mt-2 text-sm">{ex.notes}</p>
         )}
 
-        <div className="mt-1.5 flex items-center gap-3 text-sm">
+        <div className="mt-1.5 flex min-h-7 items-center gap-3 text-[13px] leading-[18px]">
           {onOpenMenu ? (
-            <button type="button" onClick={() => onOpenMenu("rest")} className="flex items-center gap-1.5 font-medium text-brand-text">
-              <Timer className="size-4" aria-hidden /> Rest: {ex.restSeconds === 0 ? "Off" : formatRest(ex.restSeconds)}
+            <button type="button" onClick={() => onOpenMenu("rest")} className="relative flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-brand-soft px-2 font-medium text-brand-text tabular-nums transition-transform duration-(--dur-fast) after:absolute after:-inset-x-1 after:-inset-y-2 active:scale-[0.98]"
+            >
+              <Timer className="size-3.5" aria-hidden /> Rest: {ex.restSeconds === 0 ? "Off" : formatRest(ex.restSeconds)}
             </button>
           ) : (
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Timer className="size-4" aria-hidden /> Rest: {ex.restSeconds === 0 ? "Off" : formatRest(ex.restSeconds)}
+            <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground tabular-nums">
+              <Timer className="size-3.5" aria-hidden /> Rest: {ex.restSeconds === 0 ? "Off" : formatRest(ex.restSeconds)}
             </span>
           )}
-          <span className="text-muted-foreground">
+          <span className="min-w-0 truncate text-muted-foreground tabular-nums">
             {target}
             {ex.lastDate && ` · last ${fmtDate(ex.lastDate)}`}
           </span>
-          <span className="ml-auto text-muted-foreground tabular-nums">
+          <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">
             {done.length}/{rows.length}
           </span>
         </div>
         {ex.explanation && !editing && (
-          <p className="mt-1.5 flex items-start gap-1.5 text-sm text-muted-foreground">
-            <Trend className="mt-0.5 size-4 shrink-0 text-brand-text" aria-hidden /> <span>{ex.explanation}</span>
+          <p className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
+            <Trend className="mt-px size-4 shrink-0 text-brand-text" aria-hidden /> <span>{ex.explanation}</span>
           </p>
         )}
       </header>
 
-      <div className="px-1">
-        <div className={cn(grid, "items-center gap-1 px-3 pt-1 pb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase")}>
+      <div>
+        <div className={cn(grid, "type-overline items-center px-4 pt-1 pb-1.5 text-muted-foreground")}>
           <span className="text-center">Set</span>
           <span className="truncate">Previous</span>
           {inputs.map((k) => (
@@ -679,7 +684,7 @@ export function ExerciseCard({
           ))}
           {showRpe && <span className="text-center">RPE</span>}
           <span className="flex justify-center" aria-label="Done">
-            <Check className="size-4" strokeWidth={3} aria-hidden />
+            <Check className="size-3.5" strokeWidth={3} aria-hidden />
           </span>
         </div>
         {rows.map((row, i) => (
@@ -694,7 +699,7 @@ export function ExerciseCard({
             inputs={inputs}
             grid={grid}
             showRpe={showRpe}
-            striped={i % 2 === 1}
+            next={i === nextIndex}
             records={records.get(row.key) ?? []}
             waiting={row.savedId === QUEUED && !row.dirty && outbox.isQueued(keyFor(row))}
             onChange={(patch) => update(i, { ...patch, dirty: true, error: null })}
@@ -705,14 +710,10 @@ export function ExerciseCard({
             onAnimationEnd={() => update(i, { justSaved: false })}
           />
         ))}
-        <div className="px-3 pt-2">
-          <button
-            type="button"
-            onClick={addSet}
-            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-muted text-sm font-semibold transition-colors hover:bg-muted/70 active:scale-[0.99]"
-          >
-            <Plus className="size-4" aria-hidden /> Add set
-          </button>
+        <div className="px-4 pt-2">
+          <Button type="button" variant="secondary" className="w-full" onClick={addSet}>
+            <Plus aria-hidden /> Add set
+          </Button>
         </div>
       </div>
 
@@ -725,12 +726,13 @@ export function ExerciseCard({
               onClick={() => typeFor !== null && changeType(typeFor, t)}
               aria-pressed={typeFor !== null && rows[typeFor]?.setType === t}
               className={cn(
-                "flex h-12 items-center gap-3 rounded-xl border px-4 text-left font-medium",
-                typeFor !== null && rows[typeFor]?.setType === t && "border-primary bg-primary/5",
+                "flex h-12 items-center gap-3 rounded-xl border px-4 text-left text-[15px] font-medium transition-colors duration-(--dur-fast) active:scale-[0.98]",
+                typeFor !== null && rows[typeFor]?.setType === t ? "border-brand bg-brand-soft" : "border-border-strong/40 bg-card hover:bg-surface-2",
               )}
             >
               <span className={cn("w-5 text-center font-bold", TYPE_COLOR[t])}>{TYPE_LABEL[t] || "1"}</span>
-              {TYPE_NAME[t]}
+              <span className="flex-1">{TYPE_NAME[t]}</span>
+              {typeFor !== null && rows[typeFor]?.setType === t && <Check className="size-4 text-brand-text" aria-hidden />}
             </button>
           ))}
           <button
@@ -739,7 +741,7 @@ export function ExerciseCard({
               if (typeFor !== null) remove(typeFor);
               setTypeFor(null);
             }}
-            className="flex h-12 items-center gap-3 rounded-xl px-4 font-medium text-destructive hover:bg-destructive/5"
+            className="mt-2 flex h-12 items-center gap-3 rounded-xl px-4 text-[15px] font-medium text-danger-text transition-colors duration-(--dur-fast) hover:bg-danger-soft"
           >
             <Trash2 className="size-5" aria-hidden /> Remove set
           </button>
@@ -757,12 +759,13 @@ export function ExerciseCard({
           />
         )}
         {warmupError && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm font-medium text-danger-text">
             {warmupError}
           </p>
         )}
-        <button
+        <Button
           type="button"
+          size="lg"
           onClick={addWarmups}
           disabled={
             warmupPending ||
@@ -772,10 +775,9 @@ export function ExerciseCard({
                 equipment: ex.equipment,
               }).length === 0)
           }
-          className="h-12 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50"
         >
           {warmupPending ? "Adding…" : "Add warm-up sets"}
-        </button>
+        </Button>
       </Sheet>
       {platesFor !== null && <PlatesSheet open onClose={() => setPlatesFor(null)} weightKg={platesFor} unit={units.weight} />}
     </section>
@@ -791,10 +793,10 @@ function WarmupPreview({ workingKg, sets, units }: { workingKg: number; sets: Wa
       <p className="text-sm text-muted-foreground">
         For a working weight of <span className="font-medium text-foreground">{w(workingKg)}</span>, rounded to weights you can load:
       </p>
-      <ol className="divide-y rounded-xl border text-sm tabular-nums">
+      <ol className="divide-y divide-border/70 rounded-xl bg-surface-2 text-sm tabular-nums">
         {sets.map((s, i) => (
-          <li key={i} className="flex items-center gap-3 px-3 py-2">
-            <span className="w-5 font-bold text-amber-600 dark:text-amber-400">W</span>
+          <li key={i} className="flex items-center gap-3 px-3 py-2.5">
+            <span className="w-5 font-bold text-warning-text">W</span>
             <span className="flex-1">
               {w(s.weightKg)} × {s.reps}
             </span>
@@ -804,7 +806,7 @@ function WarmupPreview({ workingKg, sets, units }: { workingKg: number; sets: Wa
           </li>
         ))}
       </ol>
-      <p className="text-xs text-muted-foreground">They go before your working sets and don&apos;t count toward volume or records.</p>
+      <p className="text-[13px] leading-[18px] text-muted-foreground">They go before your working sets and don&apos;t count toward volume or records.</p>
     </div>
   );
 }
@@ -818,10 +820,10 @@ export interface PendingApi {
 }
 // Fixed columns so "Previous" stays readable on a 375 px phone; RPE only when it's switched on.
 const GRIDS = {
-  one: "grid grid-cols-[2rem_minmax(0,1fr)_6rem_2.75rem]",
-  oneRpe: "grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_2.5rem_2.75rem]",
-  two: "grid grid-cols-[2rem_minmax(0,1fr)_4.25rem_3.5rem_2.75rem]",
-  twoRpe: "grid grid-cols-[2rem_minmax(0,1fr)_3.75rem_3rem_2.5rem_2.75rem]",
+  one: "grid grid-cols-[2.5rem_minmax(0,1fr)_6rem_2.75rem] gap-2",
+  oneRpe: "grid grid-cols-[2.5rem_minmax(0,1fr)_5.5rem_2.75rem_2.75rem] gap-2",
+  two: "grid grid-cols-[2.5rem_minmax(0,1fr)_4.5rem_4rem_2.75rem] gap-2",
+  twoRpe: "grid grid-cols-[2.25rem_minmax(0,1fr)_3.75rem_3rem_2.75rem_2.75rem] gap-1.5",
 };
 const gridFor = (inputs: number, rpe: boolean) => (inputs === 1 ? (rpe ? GRIDS.oneRpe : GRIDS.one) : rpe ? GRIDS.twoRpe : GRIDS.two);
 /** Two letters for the round badge next to an exercise name ("Barbell Bench Press" → "BB"). */
@@ -833,7 +835,7 @@ export function initials(name: string): string {
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
 }
 const FIELD =
-  "h-10 w-full rounded-md border border-transparent bg-muted/70 px-1 text-center text-base font-semibold tabular-nums placeholder:font-medium placeholder:text-muted-foreground/70 focus:border-brand focus:bg-background focus:outline-none";
+  "h-11 w-full min-w-0 rounded-sm border-0 bg-surface-2 px-1 text-center text-base font-semibold text-foreground tabular-nums placeholder:font-medium placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 function SetRow({
   row,
@@ -845,7 +847,7 @@ function SetRow({
   inputs,
   grid,
   showRpe,
-  striped,
+  next,
   records,
   waiting,
   onChange,
@@ -866,8 +868,8 @@ function SetRow({
   inputs: InputKind[];
   grid: string;
   showRpe: boolean;
-  /** Every other row gets a faint band so long tables are easy to follow. */
-  striped: boolean;
+  /** The first set not logged yet: marked with a brand bar so the eye lands on what to do next. */
+  next: boolean;
   records: string[];
   onChange: (patch: Partial<Row>) => void;
   onSave: () => void;
@@ -919,7 +921,7 @@ function SetRow({
     <div className="relative overflow-hidden">
       {/* Only drawn while swiping, so it can never show through a row. */}
       {dx < 0 && (
-        <div className="absolute inset-0 flex items-center justify-end bg-destructive pr-4 text-white" aria-hidden>
+        <div className="absolute inset-0 flex items-center justify-end bg-danger-soft pr-4 text-danger-text" aria-hidden>
           <Trash2 className="size-5" />
         </div>
       )}
@@ -931,29 +933,30 @@ function SetRow({
         style={{ transform: `translateX(${dx}px)`, touchAction: "pan-y" }}
         className={cn(
           grid,
-          "relative items-center gap-1 px-3 py-1 transition-colors",
-          dx === 0 && "transition-transform duration-200",
-          done ? "bg-done" : striped ? "bg-muted/40" : "bg-background",
+          "relative items-center px-4 py-1 transition-colors duration-(--dur-base)",
+          dx === 0 && "transition-transform duration-(--dur-base)",
+          done ? "bg-done" : "bg-background",
           row.justSaved && "animate-row-flash",
         )}
         onAnimationEnd={onAnimationEnd}
       >
+        {next && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-brand" aria-hidden />}
         <button
           type="button"
           onClick={onType}
-          className={cn("relative h-9 rounded-md text-sm font-bold tabular-nums hover:bg-muted", TYPE_COLOR[row.setType])}
+          className={cn("relative h-11 rounded-sm text-sm font-semibold tabular-nums transition-colors duration-(--dur-fast) hover:bg-surface-2", TYPE_COLOR[row.setType])}
           aria-label={`${a11y}: ${TYPE_NAME[row.setType]}. Change set type`}
         >
           {row.setType === "drop" || row.setType === "failure" ? TYPE_LABEL[row.setType] : label}
           {records.length > 0 && (
             <Trophy
-              className="animate-trophy absolute -top-1 -right-1 size-3.5 text-amber-500"
+              className="animate-trophy absolute top-0 right-0 size-3.5 text-brand-text"
               aria-label={records.map((k) => RECORD_LABELS[k as keyof typeof RECORD_LABELS]).join(", ")}
             />
           )}
           {waiting && (
             <CloudOff
-              className="absolute -bottom-1 -right-1 size-3.5 text-sky-600 dark:text-sky-400"
+              className="absolute right-0 bottom-0 size-3.5 text-info-text"
               aria-label="Saved on this phone, uploads when you have signal"
             />
           )}
@@ -962,7 +965,7 @@ function SetRow({
           <button
             type="button"
             onClick={() => onCopyPrevious(previous)}
-            className="h-9 truncate rounded-md px-1 text-left text-sm text-muted-foreground tabular-nums hover:bg-muted hover:text-foreground"
+            className="h-11 min-w-0 truncate rounded-sm text-left text-sm text-muted-foreground tabular-nums transition-colors duration-(--dur-fast) hover:text-foreground"
             aria-label={`${a11y}: last time ${formatSet(type, previous, units)}. Use these values`}
           >
             {formatSet(type, previous, units, { compact: true })}
@@ -989,7 +992,10 @@ function SetRow({
             aria-label={`${a11y} RPE (optional)`}
             value={row.rpe}
             onChange={(e) => onChange({ rpe: e.target.value })}
-            className={cn("h-10 w-full appearance-none rounded-md bg-muted/70 text-center text-sm tabular-nums", done && "bg-transparent")}
+            className={cn(
+              "h-11 w-full min-w-0 appearance-none rounded-sm border-0 bg-surface-2 text-center text-sm font-medium text-foreground tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              done && "bg-transparent",
+            )}
           >
             <option value="">–</option>
             {[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => (
@@ -1007,8 +1013,8 @@ function SetRow({
           title={done ? "Tap to untick" : undefined}
           aria-pressed={done}
           className={cn(
-            "mx-auto grid size-9 place-items-center rounded-lg transition-colors duration-200",
-            done ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground hover:bg-muted/70 dark:bg-muted/80",
+            "grid size-11 place-items-center rounded-lg transition-colors duration-(--dur-base) active:scale-[0.96]",
+            done ? "bg-success text-brand-foreground" : "bg-surface-2 text-muted-foreground hover:bg-surface-3",
             row.justSaved && "animate-set-pop",
           )}
         >
@@ -1016,7 +1022,7 @@ function SetRow({
         </button>
       </div>
       {row.error && (
-        <p role="alert" className="px-11 pt-1 pb-1 text-sm text-destructive">
+        <p role="alert" className="bg-background px-4 pt-1 pb-1 text-[13px] leading-[18px] font-medium text-danger-text">
           {row.error}
         </p>
       )}

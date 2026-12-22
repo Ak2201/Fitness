@@ -8,7 +8,7 @@ import { RecoveryMap } from "./RecoveryMap";
 /** The recovery map with its own loading placeholder, so it never holds up the rest of the Workout tab. */
 export function RecoveryMapSection() {
   return (
-    <Suspense fallback={<Skeleton className="h-72 w-full rounded-3xl" aria-label="Loading muscle recovery" />}>
+    <Suspense fallback={<Skeleton className="h-72 w-full rounded-2xl" aria-label="Loading muscle recovery" />}>
       <RecoveryMapLoader />
     </Suspense>
   );

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RoutineEditor } from "@/components/workout/routines/RoutineEditor";
 import { requireUser } from "@/lib/auth/session";
@@ -26,11 +25,8 @@ async function EditRoutine({ params }: { params: Promise<{ id: string }> }) {
   const [routine, data] = await Promise.all([getRoutine(supabase, id), getEditorData(supabase, userId)]);
   if (!routine) notFound();
   return (
-    <div className="grid gap-4">
-      <Link href={`/workout/routines/${id}`} className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> {routine.name}
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Edit routine</h1>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader back={{ href: `/workout/routines/${id}`, label: routine.name }} title="Edit routine" />
       <RoutineEditor initial={routine} {...data} />
     </div>
   );

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { RoutineEditor } from "@/components/workout/routines/RoutineEditor";
 import { requireUser } from "@/lib/auth/session";
@@ -12,11 +11,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function NewRoutinePage({ searchParams }: PageProps<"/workout/routines/new">) {
   return (
-    <div className="grid gap-4">
-      <Link href="/workout" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> Workout
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">New routine</h1>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader back={{ href: "/workout", label: "Workout" }} title="New routine" />
       <Suspense fallback={<PageSkeleton hero={false} cards={2} />}>
         <NewRoutine searchParams={searchParams} />
       </Suspense>

@@ -1,4 +1,6 @@
 import { Activity, ChevronRight } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconTile } from "@/components/ui/icon-tile";
 import { formatHoursAgo, MUSCLE_LABELS, type MapMuscle, type RecoveryMuscle, type RecoveryResult, type RecoveryStatus } from "@/lib/workouts/recovery";
 import { cn } from "@/lib/utils";
 
@@ -11,14 +13,14 @@ import { cn } from "@/lib/utils";
 const STATUS_TEXT: Record<RecoveryStatus, string> = { fresh: "Ready", recovering: "Recovering", worked: "Worked hard" };
 
 const FILL: Record<RecoveryStatus, string> = {
-  fresh: "fill-emerald-500 stroke-emerald-800 dark:fill-emerald-400 dark:stroke-emerald-100",
-  recovering: "fill-amber-400 stroke-amber-800 dark:fill-amber-300 dark:stroke-amber-50",
-  worked: "fill-rose-500 stroke-rose-900 dark:fill-rose-400 dark:stroke-rose-50",
+  fresh: "fill-success stroke-foreground/45",
+  recovering: "fill-warning stroke-foreground/45",
+  worked: "fill-destructive stroke-foreground/45",
 };
 const SWATCH: Record<RecoveryStatus, string> = {
-  fresh: "bg-emerald-500 border-emerald-800 dark:bg-emerald-400 dark:border-emerald-100",
-  recovering: "bg-amber-400 border-amber-800 dark:bg-amber-300 dark:border-amber-50",
-  worked: "bg-rose-500 border-rose-900 dark:bg-rose-400 dark:border-rose-50 bg-[image:repeating-linear-gradient(45deg,transparent_0_3px,rgb(0_0_0/0.35)_3px_5px)]",
+  fresh: "bg-success",
+  recovering: "bg-warning",
+  worked: "bg-destructive bg-[image:repeating-linear-gradient(45deg,transparent_0_3px,color-mix(in_oklch,var(--foreground)_45%,transparent)_3px_5px)]",
 };
 
 type Shape = { kind: "ellipse"; cx: number; cy: number; rx: number; ry: number } | { kind: "rect"; x: number; y: number; w: number; h: number; r: number } | { kind: "poly"; points: string };
@@ -59,7 +61,7 @@ function ShapeEl({ shape, className, fill }: { shape: Shape; className?: string;
 
 /** The neutral silhouette the muscle shapes sit on. */
 function Silhouette() {
-  const c = "fill-muted stroke-border";
+  const c = "fill-surface-3 stroke-border-strong/40";
   return (
     <g className={c} strokeWidth={1}>
       <circle cx={60} cy={20} r={12} />
@@ -93,7 +95,7 @@ function Figure({ label, layout, byMuscle }: { label: string; layout: [MapMuscle
           );
         })}
       </svg>
-      <figcaption className="text-xs font-medium text-muted-foreground">{label}</figcaption>
+      <figcaption className="type-overline text-muted-foreground">{label}</figcaption>
     </figure>
   );
 }
@@ -117,45 +119,47 @@ export function recoverySummary(result: RecoveryResult): string {
 export function RecoveryMap({ result }: { result: RecoveryResult }) {
   const byMuscle = new Map(result.muscles.map((m) => [m.muscle, m]));
   return (
-    <section aria-labelledby="recovery-title" className="overflow-hidden rounded-3xl border bg-card">
-      <div className="flex items-center gap-3 px-4 pt-3.5 pb-2">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand-text" aria-hidden>
-          <Activity className="size-5" />
-        </span>
+    <section aria-labelledby="recovery-title" className="grid gap-3 overflow-hidden rounded-2xl border border-border/70 bg-card p-4 text-card-foreground shadow-card">
+      <div className="flex items-center gap-3">
+        <IconTile tone="brand" size="lg">
+          <Activity />
+        </IconTile>
         <div className="min-w-0 flex-1">
-          <h2 id="recovery-title" className="font-semibold">
+          <h2 id="recovery-title" className="text-base font-semibold">
             Muscle recovery
           </h2>
-          <p className="text-sm text-muted-foreground">An estimate from your sets in the last 7 days.</p>
+          <p className="text-[13px] leading-[18px] text-muted-foreground">An estimate from your sets in the last 7 days.</p>
         </div>
       </div>
 
       {!result.hasData ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">No strength sets in the last 7 days, so every muscle is ready. Log a workout and your recovery map shows up here.</p>
+        <EmptyState icon={Activity} compact className="[&>p]:max-w-[40ch]">
+          No strength sets in the last 7 days, so every muscle is ready. Log a workout and your recovery map shows up here.
+        </EmptyState>
       ) : (
-        <div className="grid gap-3 px-4 pb-4">
+        <div className="grid gap-3">
           <svg width="0" height="0" className="absolute" aria-hidden focusable="false">
             <defs>
               <pattern id="recovery-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="1.6" height="4" className="fill-black/40" />
+                <rect width="1.6" height="4" className="fill-foreground/45" />
               </pattern>
             </defs>
           </svg>
-          <div className="flex justify-center gap-6">
+          <div className="flex justify-center gap-6 rounded-xl bg-surface-2 p-3">
             <Figure label="Front" layout={FRONT} byMuscle={byMuscle} />
             <Figure label="Back" layout={BACK} byMuscle={byMuscle} />
           </div>
 
-          <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs" aria-label="Colour key">
+          <ul className="flex flex-wrap justify-center gap-2 text-xs font-medium" aria-label="Colour key">
             {(Object.keys(STATUS_TEXT) as RecoveryStatus[]).map((s) => (
-              <li key={s} className="flex items-center gap-1.5">
-                <span className={cn("inline-block size-3 rounded-sm border", SWATCH[s])} aria-hidden />
+              <li key={s} className="flex h-7 items-center gap-1.5 rounded-full bg-surface-2 px-2.5">
+                <span className={cn("inline-block size-2.5 rounded-full", SWATCH[s])} aria-hidden />
                 {STATUS_TEXT[s]}
               </li>
             ))}
           </ul>
 
-          <p className="text-sm" aria-hidden>
+          <p className="text-[13px] leading-[18px] text-muted-foreground" aria-hidden>
             {recoverySummary(result)}
           </p>
 
@@ -169,11 +173,11 @@ export function RecoveryMap({ result }: { result: RecoveryResult }) {
         </div>
       )}
 
-      <details className="group border-t px-4 py-3 text-sm">
-        <summary className="flex cursor-pointer list-none items-center gap-1 font-medium text-brand-text [&::-webkit-details-marker]:hidden">
-          <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden /> How it works
+      <details className="group -mx-4 border-t border-border/70 px-4 pt-2 text-sm">
+        <summary className="-ml-2 flex h-11 w-fit cursor-pointer list-none items-center gap-1.5 rounded-md px-2 font-medium text-foreground transition-colors duration-(--dur-fast) hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 text-muted-foreground transition-transform duration-(--dur-base) group-open:rotate-90" aria-hidden /> How it works
         </summary>
-        <div className="mt-2 grid gap-2 text-muted-foreground">
+        <div className="mt-1 grid gap-2 pb-1 text-muted-foreground">
           <p>
             Each working set counts fully for the main muscle and half for helper muscles. Warm-ups, cardio and timed holds don&apos;t count. That load
             fades over time: by half in about a day for small muscles and a day and a half for big ones.
@@ -181,7 +185,7 @@ export function RecoveryMap({ result }: { result: RecoveryResult }) {
           <p>Ready means at least 90% recovered. Recovering is 50–89%. Worked hard is under 50%. Sleep, food and stress also matter, and they aren&apos;t counted here, so listen to your body.</p>
         </div>
       </details>
-      <p className="px-4 pb-3 text-xs text-muted-foreground">This is not medical advice.</p>
+      <p className="-mt-1 text-[13px] leading-[18px] text-muted-foreground">This is not medical advice.</p>
     </section>
   );
 }

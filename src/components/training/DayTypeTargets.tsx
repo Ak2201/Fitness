@@ -1,4 +1,5 @@
 import { Dumbbell, Moon } from "lucide-react";
+import { StatGrid, StatTile } from "@/components/ui/stat";
 
 interface Props {
   training: { calories: number; carbG: number };
@@ -19,23 +20,25 @@ export function DayTypeTargets({ training, rest, proteinG, fatG }: Props) {
 
   return (
     <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-3">
+      <StatGrid>
         {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border bg-card p-4">
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <c.icon className="size-4" aria-hidden /> {c.label}
-            </p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">
-              {c.calories.toLocaleString("en-US")} <span className="text-sm font-normal text-muted-foreground">kcal</span>
-            </p>
-            <p className="mt-1 text-sm tabular-nums text-muted-foreground">
-              P {proteinG} · F {fatG} · C {c.carbG} g
-            </p>
-          </div>
+          <StatTile
+            key={c.label}
+            surface="card"
+            icon={<c.icon aria-hidden />}
+            label={c.label}
+            value={c.calories.toLocaleString("en-US")}
+            unit="kcal"
+            hint={
+              <span className="tabular-nums">
+                P {proteinG} · F {fatG} · C {c.carbG} g
+              </span>
+            }
+          />
         ))}
-      </div>
+      </StatGrid>
       {!same && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
           More carbs on training days to fuel your sessions, fewer on rest days. Your weekly total stays the same.
         </p>
       )}

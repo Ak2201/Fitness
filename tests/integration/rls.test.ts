@@ -363,6 +363,24 @@ describe.skipIf(!canRun)("RLS isolation", () => {
     });
   });
 
+  describe("Phase 16: rest alerts and Strava connections", () => {
+    it("rest alerts and Strava connections are owner only", async () => {
+      const due = new Date(Date.now() + 90_000).toISOString();
+      expect((await a.from("rest_alerts").upsert({ user_id: userA, due_at: due, created_at: new Date().toISOString() })).error).toBeNull();
+      expect((await b.from("rest_alerts").select("user_id")).data).toEqual([]);
+      expect((await anon.from("rest_alerts").select("user_id")).data ?? []).toEqual([]);
+      expect((await b.from("rest_alerts").insert({ user_id: userA, due_at: due })).error).not.toBeNull();
+      expect((await a.from("rest_alerts").delete().eq("user_id", userA)).error).toBeNull();
+
+      const conn = { user_id: userA, athlete_id: 1, token_blob: "x".repeat(40), expires_at: due, scope: "activity:write" };
+      expect((await a.from("strava_connections").upsert(conn)).error).toBeNull();
+      expect((await b.from("strava_connections").select("user_id")).data).toEqual([]);
+      expect((await anon.from("strava_connections").select("user_id")).data ?? []).toEqual([]);
+      expect((await b.from("strava_connections").update({ auto_upload: true }).eq("user_id", userA).select("user_id")).data ?? []).toEqual([]);
+      expect((await a.from("strava_connections").delete().eq("user_id", userA)).error).toBeNull();
+    });
+  });
+
   describe("Hevy parity (Phase 15): workout photos and routine shares", () => {
     it("workout photos and routine share links are owner only; a shared routine reads only through its token", async () => {
       const w = await a

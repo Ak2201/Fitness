@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "access_tokens": {
                   Row: {
-                    "created_at": string,"id": string,"last_used_at": string | null,"name": string,"prefix": string,"timezone": string | null,"token_hash": string,"user_id": string,"window_started": string | null,"window_uses": number
+                    "can_read": boolean,"created_at": string,"id": string,"last_used_at": string | null,"name": string,"prefix": string,"timezone": string | null,"token_hash": string,"user_id": string,"window_started": string | null,"window_uses": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"last_used_at"?: string | null,"name": string,"prefix": string,"timezone"?: string | null,"token_hash": string,"user_id"?: string,"window_started"?: string | null,"window_uses"?: number
+                    "can_read"?: boolean,"created_at"?: string,"id"?: string,"last_used_at"?: string | null,"name": string,"prefix": string,"timezone"?: string | null,"token_hash": string,"user_id"?: string,"window_started"?: string | null,"window_uses"?: number
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"last_used_at"?: string | null,"name"?: string,"prefix"?: string,"timezone"?: string | null,"token_hash"?: string,"user_id"?: string,"window_started"?: string | null,"window_uses"?: number
+                    "can_read"?: boolean,"created_at"?: string,"id"?: string,"last_used_at"?: string | null,"name"?: string,"prefix"?: string,"timezone"?: string | null,"token_hash"?: string,"user_id"?: string,"window_started"?: string | null,"window_uses"?: number
                   }
                   Relationships: [
                     
@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"exercises": {
                   Row: {
-                    "archived_at": string | null,"created_at": string,"equipment": string,"instructions": (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles": (string)[],"slug": string,"tracking_type": string,"updated_at": string,"user_id": string | null
+                    "archived_at": string | null,"created_at": string,"equipment": string,"image_path": string | null,"instructions": (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles": (string)[],"slug": string,"tracking_type": string,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"created_at"?: string,"equipment": string,"instructions"?: (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles"?: (string)[],"slug": string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
+                    "archived_at"?: string | null,"created_at"?: string,"equipment": string,"image_path"?: string | null,"instructions"?: (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles"?: (string)[],"slug": string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "archived_at"?: string | null,"created_at"?: string,"equipment"?: string,"instructions"?: (string)[],"level"?: string,"mechanic"?: string,"name"?: string,"pattern"?: string,"primary_muscle"?: string,"secondary_muscles"?: (string)[],"slug"?: string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
+                    "archived_at"?: string | null,"created_at"?: string,"equipment"?: string,"image_path"?: string | null,"instructions"?: (string)[],"level"?: string,"mechanic"?: string,"name"?: string,"pattern"?: string,"primary_muscle"?: string,"secondary_muscles"?: (string)[],"slug"?: string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     
@@ -355,6 +355,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"rest_alerts": {
+                  Row: {
+                    "created_at": string,"due_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"due_at": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"due_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"routine_exercises": {
                   Row: {
                     "exercise_slug": string,"id": string,"notes": string | null,"position": number,"rest_seconds": number,"routine_id": string,"sets": NonNullable<Json>,"superset_group": number | null,"user_id": string
@@ -449,6 +463,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"strava_connections": {
+                  Row: {
+                    "athlete_id": number,"auto_upload": boolean,"created_at": string,"expires_at": string,"scope": string,"token_blob": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "athlete_id": number,"auto_upload"?: boolean,"created_at"?: string,"expires_at": string,"scope": string,"token_blob": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "athlete_id"?: number,"auto_upload"?: boolean,"created_at"?: string,"expires_at"?: string,"scope"?: string,"token_blob"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"training_schedule": {
                   Row: {
                     "cardio_days": NonNullable<Json>,"gym_days": (number)[],"updated_at": string,"user_id": string
@@ -539,14 +567,14 @@ isOneToOne: false
                   ]
                 },"workout_logs": {
                   Row: {
-                    "created_at": string,"duration_seconds": number | null,"finished_at": string | null,"id": string,"import_batch": string | null,"is_deload": boolean,"name": string,"notes": string | null,"performed_on": string,"routine_id": string | null,"session_id": string | null,"started_at": string,"user_id": string
+                    "created_at": string,"duration_seconds": number | null,"finished_at": string | null,"health_saved_at": string | null,"id": string,"import_batch": string | null,"is_deload": boolean,"logged_from": string,"name": string,"notes": string | null,"performed_on": string,"place": string | null,"routine_id": string | null,"session_id": string | null,"started_at": string,"strava_activity_id": number | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"import_batch"?: string | null,"is_deload"?: boolean,"name": string,"notes"?: string | null,"performed_on": string,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
+                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"health_saved_at"?: string | null,"id"?: string,"import_batch"?: string | null,"is_deload"?: boolean,"logged_from"?: string,"name": string,"notes"?: string | null,"performed_on": string,"place"?: string | null,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"strava_activity_id"?: number | null,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"import_batch"?: string | null,"is_deload"?: boolean,"name"?: string,"notes"?: string | null,"performed_on"?: string,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
+                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"health_saved_at"?: string | null,"id"?: string,"import_batch"?: string | null,"is_deload"?: boolean,"logged_from"?: string,"name"?: string,"notes"?: string | null,"performed_on"?: string,"place"?: string | null,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"strava_activity_id"?: number | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -638,6 +666,9 @@ isOneToOne: false
             "ai_quota_take":
 { Args: { "p_feature": string,"p_per_day": number,"p_per_hour": number }; Returns: string
                            },
+"api_read":
+{ Args: { "p_from": string,"p_kind": string,"p_to": string,"p_token_hash": string }; Returns: Json
+                           },
 "claim_push_subscription":
 { Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
                            },
@@ -661,6 +692,12 @@ isOneToOne: false
                            },
 "shortcut_health_day":
 { Args: { "p_active_kcal": number,"p_date": string,"p_token_hash": string,"p_weight_kg": number }; Returns: Json
+                           },
+"shortcut_health_mark_saved":
+{ Args: { "p_ids": (string)[],"p_token_hash": string }; Returns: number
+                           },
+"shortcut_health_pending":
+{ Args: { "p_token_hash": string }; Returns: Json
                            },
 "shortcut_health_sync":
 { Args: { "p_active_kcal": number,"p_date": string,"p_steps": number,"p_token_hash": string,"p_weight_kg": number,"p_workouts": Json }; Returns: Json

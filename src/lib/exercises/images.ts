@@ -22,3 +22,27 @@ export function isExerciseImagePathFor(path: string, userId: string): boolean {
   const m = EXERCISE_IMAGE_PATH.exec(path);
   return m !== null && m[1] === userId;
 }
+
+/** What a list row needs to draw a custom exercise: its movement pattern and a short-lived link to its own picture. */
+export type CustomDemoInfo = Readonly<Record<string, { pattern: string | null; imageUrl: string | null }>>;
+type DemoRow = { slug: string; pattern: string | null; image_path: string | null };
+
+/** The picture paths worth signing: well-formed exercise picture paths only, each once. */
+export function signablePaths(rows: readonly DemoRow[]): string[] {
+  return [...new Set(rows.flatMap((r) => (r.image_path && EXERCISE_IMAGE_PATH.test(r.image_path) ? [r.image_path] : [])))];
+}
+
+/** Joins custom exercise rows with the signed links storage returned (null when signing failed). */
+export function customDemoInfo(rows: readonly DemoRow[], signed: readonly { path: string | null; signedUrl: string | null }[] | null): CustomDemoInfo {
+  const urls = new Map((signed ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
+  return Object.fromEntries(rows.map((r) => [r.slug, { pattern: r.pattern, imageUrl: r.image_path ? (urls.get(r.image_path) ?? null) : null }]));
+}
+
+/** The demo fields of a custom exercise's picker row: tracking type, pattern (from the row, else from the demo info) and picture link. */
+export function customDemo(
+  c: { slug: string; tracking_type?: string | null; pattern?: string | null },
+  demos: CustomDemoInfo,
+): { trackingType: string | null; pattern: string | null; imageUrl: string | null } {
+  const d = demos[c.slug];
+  return { trackingType: c.tracking_type ?? null, pattern: c.pattern ?? d?.pattern ?? null, imageUrl: d?.imageUrl ?? null };
+}

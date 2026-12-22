@@ -99,6 +99,12 @@ export interface Family {
   torsoScale?: number;
   /** Thigh length factor for the front view of a seated body (thighs point at the viewer). */
   thighScale?: number;
+  /**
+   * "forward" (default): elbow flexion turns the forearm forward. "back": it turns the forearm backward, for side views
+   * of arms that reach out wide and back to a bar behind the neck (a back squat), where the elbow points down and the
+   * hands sit at the bar. Side view only; `reach()` does not model it.
+   */
+  elbowBend?: "forward" | "back";
   /** Where a cable attaches when it isn't the hands (an ankle cuff). */
   cableTo?: JointName;
   /** Form cues in our own words. */
@@ -140,6 +146,6 @@ export type Joints = Record<JointName, Point>;
 export interface DemoSpec {
   family: FamilyId;
   equipment: Equipment;
-  /** How the family was chosen: a slug override, a name/pattern rule, or the last-resort fallback. */
-  source: "override" | "rule" | "pattern" | "fallback";
+  /** How the family was chosen: a slug override, a name rule, the movement pattern, main muscle/tracking type, or the last resort. */
+  source: "override" | "rule" | "pattern" | "muscle" | "fallback";
 }

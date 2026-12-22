@@ -24,6 +24,10 @@ export interface PickerExercise {
   archived?: boolean;
   /** On the user's avoid list (More → Workout settings): still selectable, marked with a badge. */
   avoided?: boolean;
+  /** Custom exercises: movement pattern and tracking type pick the drawn demo; imageUrl is the user's own picture (10-minute link). */
+  pattern?: string | null;
+  trackingType?: string | null;
+  imageUrl?: string | null;
 }
 
 const label = (s: string) => s.replace(/_/g, " ");
@@ -107,7 +111,7 @@ export function ExercisePicker({
         >
           {/* Phase 16: demo thumbnail (decorative); the letter stays for screen readers, the order number shows when chosen. */}
           <span className="relative size-10 shrink-0">
-            <ExerciseDemoThumb spec={demoForExercise(e)} className="size-10" />
+            <ExerciseDemoThumb spec={demoForExercise(e)} imageUrl={e.imageUrl} className="size-10" />
             {selected ? (
               <span className="absolute inset-0 grid place-items-center rounded-lg bg-foreground text-xs font-semibold text-background tabular-nums">{order + 1}</span>
             ) : (

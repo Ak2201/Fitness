@@ -45,4 +45,19 @@ describe("ExerciseHowTo", () => {
     await waitFor(() => expect(exerciseImageUrl).toHaveBeenCalled());
     expect(screen.getByRole("img", { name: /^Animated demo of Zercher Squat: a figure sits down into a squat/ })).toBeTruthy();
   });
+
+  it("draws a custom exercise with an unusual name from its pattern or tracking type, not the ready stance", async () => {
+    exerciseImageUrl.mockResolvedValue({ ok: true, url: null });
+    render(<ExerciseHowTo slug="custom-zorbik" name="Zorbik" equipment="bodyweight" pattern="vertical_pull" trackingType="bodyweight_reps" />);
+    await userEvent.click(screen.getByRole("button", { name: "How to: Zorbik" }));
+    await waitFor(() => expect(exerciseImageUrl).toHaveBeenCalled());
+    expect(screen.getByRole("img", { name: /^Animated demo of Zorbik: a figure/ }).getAttribute("aria-label")).not.toMatch(/stands tall in a ready position/);
+    cleanup();
+    render(<ExerciseHowTo slug="custom-plonk" name="Plonk" equipment="bodyweight" trackingType="duration" />);
+    await userEvent.click(screen.getByRole("button", { name: "How to: Plonk" }));
+    await waitFor(() => expect(screen.getByRole("img", { name: /^Animated demo of Plonk: a figure/ })).toBeTruthy());
+    expect(screen.getByRole("img", { name: /^Animated demo of Plonk/ }).getAttribute("aria-label")).not.toMatch(/ready position/);
+    exerciseImageUrl.mockReset();
+    exerciseImageUrl.mockImplementation(async () => ({ ok: true, url: "https://x.test/mine.jpg" }));
+  });
 });

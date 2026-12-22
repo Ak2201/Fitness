@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import raw from "@/data/exercises.json";
 import { FAMILIES } from "./families";
-import { demoAriaLabel, demoCues, demoForExercise, demoForSlug, FALLBACK_ALLOWED, PATTERN_DEFAULT_ALLOWED } from "./mapping";
+import { MUSCLES, EQUIPMENT } from "@/lib/training/library";
+import { TRACKING_TYPES } from "@/lib/workouts/tracking";
+import { demoAriaLabel, demoCues, demoForExercise, demoForSlug, FALLBACK_ALLOWED, muscleDefault, PATTERN_DEFAULT_ALLOWED } from "./mapping";
 
 const LIBRARY = raw as { slug: string; name: string; pattern: string; equipment: string; mechanic: string }[];
 
@@ -181,6 +183,80 @@ describe("custom exercises", () => {
 
   it("library slugs win over the name of a custom row with a different slug", () => {
     expect(demoForExercise({ slug: "plank", name: "Bench Press", equipment: "bodyweight" }).family).toBe("plank");
+  });
+});
+
+describe("custom exercises with unusual names and no pattern (picker, logger)", () => {
+  it("fall back to the main muscle and equipment instead of the ready stance", () => {
+    const cases: [string, string, string][] = [
+      ["chest", "machine", "machine_press"],
+      ["chest", "bodyweight", "push_up"],
+      ["chest", "cable", "fly"],
+      ["chest", "dumbbell", "bench_press"],
+      ["back", "cable", "seated_row"],
+      ["back", "barbell", "row"],
+      ["lats", "bodyweight", "pull_up"],
+      ["lats", "cable", "pulldown"],
+      ["shoulders", "machine", "seated_press"],
+      ["shoulders", "dumbbell", "overhead_press"],
+      ["rear_delts", "dumbbell", "rear_delt_fly"],
+      ["traps", "barbell", "shrug"],
+      ["quads", "barbell", "squat_bar"],
+      ["quads", "machine", "leg_press"],
+      ["quads", "bodyweight", "squat_bw"],
+      ["hamstrings", "machine", "leg_curl_lying"],
+      ["hamstrings", "barbell", "rdl"],
+      ["glutes", "cable", "glute_kickback"],
+      ["glutes", "barbell", "hip_thrust"],
+      ["calves", "machine", "calf_raise"],
+      ["biceps", "cable", "curl"],
+      ["triceps", "cable", "pushdown"],
+      ["triceps", "bodyweight", "dip"],
+      ["triceps", "dumbbell", "overhead_extension"],
+      ["forearms", "dumbbell", "wrist_curl"],
+      ["abs", "cable", "cable_crunch"],
+      ["abs", "bodyweight", "crunch"],
+      ["lower_back", "bodyweight", "back_extension"],
+      ["cardio", "machine", "bike"],
+      ["cardio", "bodyweight", "run"],
+    ];
+    for (const [primaryMuscle, equipment, family] of cases) {
+      expect(demoForExercise({ name: "Zorbik 3000", equipment, primaryMuscle }), `${primaryMuscle} + ${equipment}`).toMatchObject({ family, source: "muscle" });
+    }
+  });
+
+  it("let the tracking type decide for timed and distance exercises", () => {
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", primaryMuscle: "abs", trackingType: "duration" }).family).toBe("plank");
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", primaryMuscle: "quads", trackingType: "duration" }).family).toBe("wall_sit");
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", primaryMuscle: "lats", trackingType: "duration" }).family).toBe("dead_hang");
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", primaryMuscle: "cardio", trackingType: "duration" }).family).toBe("jumping_jacks");
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", primaryMuscle: "cardio", trackingType: "distance_duration" }).family).toBe("run");
+    expect(demoForExercise({ name: "Zorbik", equipment: "machine", primaryMuscle: "cardio", trackingType: "distance_duration" }).family).toBe("bike");
+    expect(demoForExercise({ name: "Zorbik", equipment: "dumbbell", primaryMuscle: "forearms", trackingType: "weight_distance" }).family).toBe("carry");
+    expect(demoForExercise({ name: "Zorbik", equipment: "machine", primaryMuscle: "quads", trackingType: "weight_distance" }).family).toBe("sled_push");
+    // With no muscle at all, the tracking type alone still helps.
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", trackingType: "distance_duration" })).toMatchObject({ family: "run", source: "muscle" });
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", trackingType: "duration" })).toMatchObject({ family: "plank", source: "muscle" });
+  });
+
+  it("still prefer a name rule, then the pattern, over the muscle", () => {
+    expect(demoForExercise({ name: "My Lunge", equipment: "dumbbell", primaryMuscle: "glutes" }).family).toBe("lunge");
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", pattern: "vertical_pull", primaryMuscle: "biceps" })).toMatchObject({ family: "pull_up", source: "pattern" });
+  });
+
+  it("give every muscle, equipment and tracking type a real family (never the ready stance)", () => {
+    for (const m of MUSCLES)
+      for (const e of [...EQUIPMENT, "band", "spaceship"])
+        for (const t of TRACKING_TYPES) {
+          const family = muscleDefault(m, demoForExercise({ name: "x", equipment: e }).equipment, t);
+          expect(family, `${m}/${e}/${t}`).not.toBeNull();
+          expect(FAMILIES[family!], `${m}/${e}/${t} → ${family}`).toBeDefined();
+        }
+  });
+
+  it("use the ready stance only when the muscle is unknown and the tracking type says nothing", () => {
+    expect(demoForExercise({ name: "Zorbik", equipment: "dumbbell", primaryMuscle: "elbows" })).toMatchObject({ family: "stance", source: "fallback" });
+    expect(demoForExercise({ name: "Zorbik", equipment: "dumbbell", trackingType: "weight_reps" })).toMatchObject({ family: "stance", source: "fallback" });
   });
 });
 

@@ -94,10 +94,12 @@ export interface SolveOptions {
   feet: "flat" | "relative";
   torsoScale?: number;
   thighScale?: number;
+  /** Side view: which way elbow flexion turns the forearm (see Family.elbowBend). */
+  elbowBend?: "forward" | "back";
 }
 
 /** Absolute segment angles for a pose, side view. Exposed for the anatomical tests. */
-export function sideAngles(p: Pose, feet: "flat" | "relative") {
+export function sideAngles(p: Pose, feet: "flat" | "relative", elbowBend: "forward" | "back" = "forward") {
   const torso = 180 - p.lean;
   const thighN = p.hipN - p.lean;
   const thighF = p.hipF - p.lean;
@@ -107,8 +109,9 @@ export function sideAngles(p: Pose, feet: "flat" | "relative") {
   const footF = feet === "flat" ? 90 - p.ftF : shinF + 90 - p.ftF;
   const upperN = p.shN - p.lean;
   const upperF = p.shF - p.lean;
-  const foreN = upperN + p.elN;
-  const foreF = upperF + p.elF;
+  const bend = elbowBend === "back" ? -1 : 1;
+  const foreN = upperN + bend * p.elN;
+  const foreF = upperF + bend * p.elF;
   return { torso, thighN, thighF, shinN, shinF, footN, footF, upperN, upperF, foreN, foreF };
 }
 
@@ -120,11 +123,11 @@ export function ankleAngles(p: Pose, feet: "flat" | "relative"): { N: number; F:
 
 /** Forward kinematics with the hip at the origin. */
 export function solve(p: Pose, opts: SolveOptions): Joints {
-  return opts.view === "front" ? solveFront(p, opts.torsoScale ?? 1, opts.thighScale ?? 1) : solveSide(p, opts.feet);
+  return opts.view === "front" ? solveFront(p, opts.torsoScale ?? 1, opts.thighScale ?? 1) : solveSide(p, opts.feet, opts.elbowBend);
 }
 
-function solveSide(p: Pose, feet: "flat" | "relative"): Joints {
-  const a = sideAngles(p, feet);
+function solveSide(p: Pose, feet: "flat" | "relative", elbowBend: "forward" | "back" = "forward"): Joints {
+  const a = sideAngles(p, feet, elbowBend);
   const hip = { x: 0, y: 0 };
   const neck = add(hip, SEG.torso, a.torso);
   const shoulder = add(hip, SEG.torso - 2.5 + p.elev * 2.5, a.torso);

@@ -14,6 +14,8 @@ import { getUnits } from "@/lib/units/queries";
 import { durationMinutesOf, localParts, MAX_DURATION_SECONDS } from "@/lib/workouts/editTimes";
 import { getCustomExercises, getExerciseHistory, getExerciseInfo, getWorkoutWithSets } from "@/lib/workouts/queries";
 import { buildLoggerExercises } from "@/lib/workouts/viewModel";
+import { customDemo } from "@/lib/exercises/images";
+import { getCustomExerciseDemos } from "@/lib/exercises/imageUrls.server";
 import { getRecentPlaces } from "@/lib/workouts/placeQueries";
 
 export const metadata: Metadata = { title: "Edit workout" };
@@ -39,13 +41,14 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
   const { workout, sets } = data;
   if (!workout.finished_at) redirect(`/workout/log/${id}`);
 
-  const [{ data: rows }, custom, units, today, timeZone, recentPlaces] = await Promise.all([
+  const [{ data: rows }, custom, units, today, timeZone, recentPlaces, demos] = await Promise.all([
     supabase.from("workout_exercises").select("*").eq("workout_log_id", id).order("position").order("id"),
     getCustomExercises(supabase),
     getUnits(supabase, userId),
     getUserToday(),
     getUserTimeZone(),
     getRecentPlaces(supabase), // Phase 16: "Where" chips
+    getCustomExerciseDemos(supabase), // Phase 17: your own pictures in the picker
   ]);
   const slugs = [...new Set([...(rows ?? []).map((r) => r.exercise_slug), ...sets.map((s) => s.exercise_slug)])];
   // "Previous" and records compare with workouts before this one, as they did on the day.
@@ -55,7 +58,7 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
   // Phase 16: exercises on the avoid list get an "Avoided" badge in the picker.
   const library: PickerExercise[] = markAvoided(
     [
-      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
+      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, ...customDemo(c, demos) })),
       ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
     ],
     (await getWorkoutSettings(supabase, userId)).avoidExercises,

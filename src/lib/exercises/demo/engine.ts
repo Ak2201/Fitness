@@ -52,7 +52,7 @@ export interface DemoFrame {
 export function frame(spec: DemoSpec, t: number): DemoFrame {
   const f = familyOf(spec);
   const p = poseAt(f, t);
-  const joints = place(solve(p, { view: f.view, feet: f.feet ?? "flat", torsoScale: f.torsoScale, thighScale: f.thighScale }), f.anchor, f.view, { x: f.at.x + p.dx, y: f.at.y - p.rise });
+  const joints = place(solve(p, { view: f.view, feet: f.feet ?? "flat", torsoScale: f.torsoScale, thighScale: f.thighScale, elbowBend: f.elbowBend }), f.anchor, f.view, { x: f.at.x + p.dx, y: f.at.y - p.rise });
   const shapes: Shape[] = [];
   const machine = spec.equipment === "machine" || spec.equipment === "smith_machine";
   for (const s of f.scene ?? []) drawScene(shapes, s, joints);
@@ -135,12 +135,9 @@ function drawGear(out: Shape[], j: Joints, f: Family, eq: Equipment) {
     return;
   }
   if (bar) {
-    if (eq === "smith_machine") {
-      const at = f.hold === "back" || f.hold === "front" ? j.shoulder : f.hold === "hips" ? j.hip : gN;
-      out.push(line({ x: at.x, y: 6 }, { x: at.x, y: FLOOR_Y }, 1, "scene"));
-    }
     const at =
-      f.hold === "back" ? offset(j.shoulder, -3.5, -1) : f.hold === "front" ? offset(j.shoulder, 4, -1) : f.hold === "hips" ? offset(j.hip, 1, -5) : front ? both : gN;
+      f.hold === "back" && !front ? backBar(j) : f.hold === "front" ? offset(j.shoulder, 4, -1) : f.hold === "hips" ? offset(j.hip, 1, -5) : front ? both : gN;
+    if (eq === "smith_machine") out.push(line({ x: at.x, y: 6 }, { x: at.x, y: FLOOR_Y }, 1, "scene"));
     if (front) {
       const l = { x: at.x - 22, y: at.y };
       const r = { x: at.x + 22, y: at.y };
@@ -170,6 +167,19 @@ function drawGear(out: Shape[], j: Joints, f: Family, eq: Equipment) {
       drawOne(gN);
   }
 }
+
+/**
+ * Side view: where a bar on the upper back sits. Behind the neck, on the shoulders: the shoulder point moved straight
+ * back from the spine (square to the torso, so it stays on the back as the body leans).
+ */
+export function backBar(j: Joints): Point {
+  const dx = j.neck.x - j.hip.x;
+  const dy = j.neck.y - j.hip.y;
+  const len = Math.hypot(dx, dy) || 1;
+  // Unit vector along the torso is (dx, dy) / len; turning it a quarter toward the back gives (dy, −dx) / len.
+  return { x: j.shoulder.x + (BACK_BAR_DEPTH * dy) / len, y: j.shoulder.y - (BACK_BAR_DEPTH * dx) / len };
+}
+const BACK_BAR_DEPTH = 5;
 
 /** The mirrored pulley for two-handed cable moves in the front view. */
 function VIEW_MIRROR(x: number): number {

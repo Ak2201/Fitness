@@ -10,7 +10,7 @@ function fakeSupabase() {
       const op: Op = { table, calls: [] };
       ops.push(op);
       const b: Record<string, unknown> = {};
-      for (const m of ["select", "insert", "upsert", "delete", "eq", "order", "limit", "maybeSingle"]) {
+      for (const m of ["select", "insert", "upsert", "delete", "eq", "order", "limit", "maybeSingle", "gte", "lte", "range"]) {
         b[m] = (...args: unknown[]) => {
           op.calls.push([m, args]);
           return b;
@@ -95,6 +95,27 @@ describe("importHealthBatch", () => {
 
     expect(call(find("daily_energy", "upsert"), "upsert")?.[1]).toEqual({ onConflict: "user_id,logged_on,source" });
     expect(call(find("body_metrics", "upsert"), "upsert")?.[1]).toEqual({ onConflict: "user_id,measured_on", ignoreDuplicates: true });
+  });
+
+  it("leaves out a strength workout at a gym session's time (saved to Health by the watch or the FitPlan Sync Shortcut)", async () => {
+    const strength = { externalId: "ah-1111111111111111", performedOn: "2026-11-30", startedAt: "2026-11-30T17:01:00.000Z", type: "strength", name: "Traditional Strength Training", durationMin: 60, calories: 300 };
+    const other = { ...strength, externalId: "ah-2222222222222222", startedAt: "2026-11-30T07:00:00.000Z" };
+    respond = (op) => {
+      if (op.table === "workout_logs") return { data: [{ started_at: "2026-11-30T17:00:00+00:00" }] };
+      if (op.table === "activity_logs") return { data: [{ id: "new-1" }] };
+      return {};
+    };
+    expect(await actions.importHealthBatch({ dailyEnergy: [], weighIns: [], workouts: [strength, other, { ...batch.workouts[0] }] })).toMatchObject({ ok: true, workoutsAdded: 1 });
+    const lookup = find("workout_logs", "select")!;
+    expect(call(lookup, "gte")).toEqual(["started_at", "2026-11-30T06:57:00.000Z"]);
+    expect(call(lookup, "lte")).toEqual(["started_at", "2026-11-30T17:04:00.000Z"]);
+    const [rows] = call(find("activity_logs", "upsert"), "upsert") as [Record<string, unknown>[]];
+    expect(rows.map((r) => r.external_id)).toEqual(["ah-2222222222222222", "ah-0123456789abcdef"]);
+  });
+
+  it("without strength workouts, gym sessions aren't looked up", async () => {
+    await actions.importHealthBatch(batch);
+    expect(find("workout_logs", "select")).toBeUndefined();
   });
 
   it("rejects a malformed batch without writing", async () => {

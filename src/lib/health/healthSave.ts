@@ -84,3 +84,10 @@ export function overlapsGymSession(startedAt: string, gymStarts: readonly string
 export function dropGymOverlaps<W extends { type: string; startedAt: string }>(workouts: readonly W[], gymStarts: readonly string[]): W[] {
   return workouts.filter((w) => !(w.type === "strength" && overlapsGymSession(w.startedAt, gymStarts)));
 }
+
+/** The started_at range to look up gym sessions for a batch's strength workouts (±3 min), or null if it has none. */
+export function gymLookupWindow(workouts: readonly { type: string; startedAt: string }[]): { from: string; to: string } | null {
+  const times = workouts.filter((w) => w.type === "strength").map((w) => Date.parse(w.startedAt)).filter(Number.isFinite);
+  if (times.length === 0) return null;
+  return { from: new Date(Math.min(...times) - GYM_OVERLAP_MS).toISOString(), to: new Date(Math.max(...times) + GYM_OVERLAP_MS).toISOString() };
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeShortcutWorkouts } from "@/lib/activity/shortcutSync";
 import { estimateActivityKcal, STRENGTH_SESSION_MET } from "@/lib/activity/met";
-import { DEFAULT_WEIGHT_KG, GYM_OVERLAP_MS, HEALTH_WORKOUT_TYPE, dropGymOverlaps, overlapsGymSession, toHealthWorkouts } from "./healthSave";
+import { DEFAULT_WEIGHT_KG, GYM_OVERLAP_MS, HEALTH_WORKOUT_TYPE, dropGymOverlaps, gymLookupWindow, overlapsGymSession, toHealthWorkouts } from "./healthSave";
 
 const row = (id: string, startedAt: string, finishedAt: string, name = "Push") => ({ id, name, startedAt, finishedAt });
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -82,5 +82,16 @@ describe("round trip: saved to Health, then read back by the FitPlan Sync", () =
     const { rows } = normalizeShortcutWorkouts([{ type: saved.type, start: saved.start, minutes: saved.minutes, kcal: saved.kcal }], "Asia/Kolkata");
     expect(rows[0].type).toBe("strength");
     expect(overlapsGymSession(rows[0].startedAt, [started])).toBe(true);
+  });
+});
+
+describe("gymLookupWindow", () => {
+  it("covers the batch's strength workouts with 3 minutes either side; none → no lookup", () => {
+    const w = (type: string, startedAt: string) => ({ type, startedAt });
+    expect(gymLookupWindow([w("running", "2026-12-01T06:00:00Z")])).toBeNull();
+    expect(gymLookupWindow([w("strength", "2026-12-02T17:00:00Z"), w("running", "2026-11-01T06:00:00Z"), w("strength", "2026-12-01T07:00:00Z")])).toEqual({
+      from: "2026-12-01T06:57:00.000Z",
+      to: "2026-12-02T17:03:00.000Z",
+    });
   });
 });

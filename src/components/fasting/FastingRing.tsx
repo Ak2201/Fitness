@@ -1,27 +1,36 @@
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
-/** A progress ring (0–1). Decorative: the numbers inside or next to it carry the meaning for screen readers. */
-export function FastingRing({ progress, size = 240, stroke = 16, done = false, children }: { progress: number; size?: number; stroke?: number; done?: boolean; children?: React.ReactNode }) {
-  const r = (size - stroke) / 2;
+const SIZE = 280;
+const STROKE = 14;
+
+/**
+ * The fasting hero ring (0–1), `min(72vw, 280px)` wide. Decorative: the numbers inside or next to it carry the
+ * meaning for screen readers. `done` draws it in the success colour (the words beside it say the goal is reached).
+ */
+export function FastingRing({ progress, done = false, children, className }: { progress: number; done?: boolean; children?: React.ReactNode; className?: string }) {
+  const r = (SIZE - STROKE) / 2;
   const c = 2 * Math.PI * r;
   const p = Math.min(1, Math.max(0, progress));
   return (
-    <div className="relative grid place-items-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-muted" />
+    <div className={cn("relative grid aspect-square w-[min(72vw,280px)] place-items-center", className)}>
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="absolute inset-0 size-full -rotate-90" aria-hidden>
+        <circle cx={SIZE / 2} cy={SIZE / 2} r={r} fill="none" strokeWidth={STROKE} stroke="var(--surface-2)" />
         <circle
-          cx={size / 2}
-          cy={size / 2}
+          cx={SIZE / 2}
+          cy={SIZE / 2}
           r={r}
           fill="none"
-          strokeWidth={stroke}
+          strokeWidth={STROKE}
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - p)}
-          className={cn("transition-[stroke-dashoffset] duration-700", done ? "stroke-emerald-500" : "stroke-brand")}
+          stroke={done ? "var(--success)" : "var(--brand)"}
+          className="animate-ring transition-[stroke-dashoffset] duration-(--dur-base)"
+          style={{ "--ring-circumference": c } as CSSProperties}
         />
       </svg>
-      <div className="absolute inset-0 grid place-items-center text-center">{children}</div>
+      <div className="relative grid min-w-0 place-items-center text-center">{children}</div>
     </div>
   );
 }

@@ -14,8 +14,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function RecipePage({ params }: PageProps<"/food/recipes/[id]">) {
   return (
-    <div className="grid gap-5">
-      <Link href="/food/recipes" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <Link
+        href="/food/recipes"
+        className="-mb-3 -ml-2 inline-flex h-11 w-fit items-center gap-1 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors duration-(--dur-fast) hover:text-foreground"
+      >
         <ChevronLeft className="size-4" aria-hidden /> Recipes
       </Link>
       <Suspense fallback={<PageSkeleton hero={false} cards={2} />}>
@@ -33,7 +36,7 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
   if (!recipe) notFound();
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{recipe.name}</h1>
+      <h1 className="type-title">{recipe.name}</h1>
       <RecipeEditor recipe={recipe} recent={recent} customFoods={custom.map(customFoodNumbers)} />
     </>
   );

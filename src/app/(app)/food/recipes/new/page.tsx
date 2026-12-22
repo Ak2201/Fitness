@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { requireUser } from "@/lib/auth/session";
 import { customFoodNumbers } from "@/lib/food/custom";
 import { getCustomFoods, getRecentFoods } from "@/lib/food/queries";
@@ -12,11 +11,8 @@ export const metadata: Metadata = { title: "New recipe" };
 
 export default function NewRecipePage() {
   return (
-    <div className="grid gap-5">
-      <Link href="/food/recipes" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" aria-hidden /> Recipes
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">New recipe</h1>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader title="New recipe" back={{ href: "/food/recipes", label: "Recipes" }} />
       <Suspense fallback={<PageSkeleton hero={false} cards={2} />}>
         <Editor />
       </Suspense>

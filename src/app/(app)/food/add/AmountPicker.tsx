@@ -1,11 +1,14 @@
 "use client";
 
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ChevronLeft, ExternalLink, Minus, Plus } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { SourceBadge } from "@/components/food/SourceBadge";
+import { caption, cardSurface, choiceTile, errorText } from "@/components/food/surfaces";
 import { Button } from "@/components/ui/button";
+import { chipClasses, chipRowWrap } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { StatGrid, StatTile } from "@/components/ui/stat";
 import { defaultSelection, MEAL_LABELS, totalsFor, unitOptions, type Meal } from "@/lib/food/nutrition";
 import type { FoodItem } from "@/lib/food/types";
 import { sourceUrl } from "@/lib/food/urls";
@@ -68,7 +71,9 @@ export function AmountPicker({ item, initial, date, meal, onBack, onLogged, onPi
     return (
       <div className="grid gap-3">
         <p className="text-sm text-muted-foreground">This food has no usable nutrition data.</p>
-        <Button variant="outline" onClick={onBack}>Back</Button>
+        <Button variant="outline" onClick={onBack}>
+          Back
+        </Button>
       </div>
     );
   }
@@ -77,99 +82,97 @@ export function AmountPicker({ item, initial, date, meal, onBack, onLogged, onPi
   const step = isGrams ? 10 : 0.5;
   const bump = (d: number) => setQty(String(Math.max(step, Math.round(((Number(qty) || 0) + d) * 100) / 100)));
 
-  return (
-    <div className="grid gap-5">
-      <button type="button" onClick={onBack} className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> Back to results
-      </button>
+  const dot = (color: string) => <span aria-hidden className={cn("size-2 shrink-0 rounded-full", color)} />;
+  const grams = (value: number | undefined) => (value === undefined ? "–" : value);
 
-      <div className="grid gap-4 rounded-3xl border bg-card p-4">
-        <div>
-          <h2 className="text-xl font-semibold">{item.name}</h2>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+  return (
+    <div className="grid gap-3">
+      <Button type="button" variant="ghost" onClick={onBack} className="-ml-2 w-fit gap-1 px-2 text-sm font-medium text-muted-foreground">
+        <ChevronLeft className="size-4" aria-hidden /> Back to results
+      </Button>
+
+      <div className={cn(cardSurface, "grid gap-5 p-4")}>
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold">{item.name}</h2>
+          <p className={cn(caption, "mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5")}>
             <SourceBadge source={item.source} />
             {item.brand && <span>{item.brand}</span>}
             {item.note && <span>· {item.note}</span>}
             {link && (
-              <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline underline-offset-4">
+              <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline underline-offset-4 hover:text-foreground">
                 Source <ExternalLink className="size-3" aria-hidden />
               </a>
             )}
           </p>
         </div>
 
-        <div className="text-center" aria-live="polite">
-          <p className="text-5xl font-bold tabular-nums">{totals ? Math.round(totals.kcal) : "–"}</p>
-          <p className="text-sm text-muted-foreground">kcal</p>
-        </div>
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {[
-            ["Protein", totals?.protein, "var(--viz-series-1)"],
-            ["Carbs", totals?.carbs, "var(--viz-series-3)"],
-            ["Fat", totals?.fat, "var(--viz-series-2)"],
-          ].map(([label, value, color]) => (
-            <div key={label as string} className="rounded-2xl bg-muted/60 py-2">
-              <p className="text-lg font-semibold tabular-nums">{value === undefined ? "–" : `${value} g`}</p>
-              <p className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
-                <span aria-hidden className="size-2 rounded-full" style={{ background: color as string }} /> {label}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid gap-2">
-        <Label id="unit-label">Serving</Label>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="unit-label">
-          {options.map((o) => (
-            <button
-              key={o.key}
-              type="button"
-              role="radio"
-              aria-checked={unitKey === o.key}
-              onClick={() => {
-                setUnitKey(o.key);
-                setQty(o.key === "g" ? "100" : "1");
-              }}
-              className={cn("h-9 rounded-full border px-3 text-sm font-medium", unitKey === o.key ? "border-brand bg-brand text-brand-foreground" : "bg-card hover:bg-muted")}
-            >
-              {o.key === "g" ? "grams" : o.gramsPerUnit && !/\d\s?g\b/.test(o.label) ? `${o.label} (${Math.round(o.gramsPerUnit)} g)` : o.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid gap-2">
-        <Label htmlFor="qty">{isGrams ? "Grams" : "How many"}</Label>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" className="size-12 rounded-2xl text-xl" onClick={() => bump(-step)} aria-label="Less">
-            −
-          </Button>
-          <Input id="qty" type="number" inputMode="decimal" step="any" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="h-12 flex-1 rounded-2xl text-center text-xl font-semibold tabular-nums" />
-          <Button type="button" variant="outline" className="size-12 rounded-2xl text-xl" onClick={() => bump(step)} aria-label="More">
-            +
-          </Button>
-        </div>
-        {!isGrams && (
-          <div className="flex gap-1.5">
-            {[0.5, 1, 1.5, 2, 3].map((n) => (
-              <button key={n} type="button" onClick={() => setQty(String(n))} className={cn("h-8 flex-1 rounded-lg border text-sm tabular-nums", Number(qty) === n ? "border-brand text-brand-text" : "text-muted-foreground hover:bg-muted")}>
-                {n === 0.5 ? "½" : n === 1.5 ? "1½" : n}
+        <div className="grid gap-1.5">
+          <Label id="unit-label">Serving</Label>
+          <div className={chipRowWrap} role="radiogroup" aria-labelledby="unit-label">
+            {options.map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                role="radio"
+                aria-checked={unitKey === o.key}
+                onClick={() => {
+                  setUnitKey(o.key);
+                  setQty(o.key === "g" ? "100" : "1");
+                }}
+                className={cn(chipClasses({ selected: unitKey === o.key }), "h-auto min-h-9 max-w-full shrink py-1.5 text-left")}
+              >
+                {o.key === "g" ? "grams" : o.gramsPerUnit && !/\d\s?g\b/.test(o.label) ? `${o.label} (${Math.round(o.gramsPerUnit)} g)` : o.label}
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="qty">{isGrams ? "Grams" : "How many"}</Label>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="icon-lg" onClick={() => bump(-step)} aria-label="Less">
+              <Minus aria-hidden />
+            </Button>
+            <Input id="qty" type="number" inputMode="decimal" step="any" min="0" value={qty} onChange={(e) => setQty(e.target.value)} className="flex-1 text-center text-xl font-semibold tabular-nums" />
+            <Button type="button" variant="outline" size="icon-lg" onClick={() => bump(step)} aria-label="More">
+              <Plus aria-hidden />
+            </Button>
+          </div>
+          {!isGrams && (
+            <div className="flex gap-1.5 py-1">
+              {[0.5, 1, 1.5, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setQty(String(n))}
+                  className={cn("relative h-9 min-w-0 flex-1 rounded-lg text-sm font-medium tabular-nums after:absolute after:-inset-y-1 after:inset-x-0", choiceTile(Number(qty) === n))}
+                >
+                  {n === 0.5 ? "½" : n === 1.5 ? "1½" : n}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div aria-live="polite">
+          <StatGrid cols={4}>
+            <StatTile label="kcal" value={totals ? Math.round(totals.kcal) : "–"} />
+            <StatTile label="Protein" icon={dot("bg-macro-protein")} value={grams(totals?.protein)} unit={totals ? "g" : undefined} />
+            <StatTile label="Carbs" icon={dot("bg-macro-carbs")} value={grams(totals?.carbs)} unit={totals ? "g" : undefined} />
+            <StatTile label="Fat" icon={dot("bg-macro-fat")} value={grams(totals?.fat)} unit={totals ? "g" : undefined} />
+          </StatGrid>
+        </div>
+
+        {error && (
+          <p role="alert" className={errorText}>
+            {error}
+          </p>
         )}
+
+        <Button size="lg" className="w-full" onClick={add} disabled={pending || !totals}>
+          {onPick ? "Add to recipe" : pending ? "Adding…" : `Add to ${MEAL_LABELS[meal]}`}
+        </Button>
       </div>
-
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-
-      <Button className="h-12 bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90" onClick={add} disabled={pending || !totals}>
-        {onPick ? "Add to recipe" : pending ? "Adding…" : `Add to ${MEAL_LABELS[meal]}`}
-      </Button>
     </div>
   );
 }

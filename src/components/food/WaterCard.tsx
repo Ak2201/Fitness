@@ -1,12 +1,16 @@
 "use client";
 
-import { Droplet, Minus, Plus, Settings2 } from "lucide-react";
+import { Check, Droplet, Minus, Plus, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 import { addWater, setWaterGoal, undoWater } from "@/app/(app)/food/actions";
+import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/icon-tile";
+import { ProgressBar } from "@/components/ui/progress";
 import { Sheet } from "@/components/workout/Sheet";
 import { formatWater, GLASS_ML, WATER_GOAL_CHOICES, waterDay } from "@/lib/food/water";
 import { cn } from "@/lib/utils";
+import { caption, cardSurface, choiceTile, errorText } from "./surfaces";
 
 /** Glasses for the day: tap the next empty glass to add 250 ml, tap a full one to take the last back. */
 export function WaterCard({ date, amounts, goalMl }: { date: string; amounts: number[]; goalMl: number }) {
@@ -29,64 +33,56 @@ export function WaterCard({ date, amounts, goalMl }: { date: string; amounts: nu
     });
 
   return (
-    <section aria-labelledby="water-h" className="grid gap-3 rounded-3xl border bg-card p-4">
+    <section aria-labelledby="water-h" className={cn(cardSurface, "grid gap-4 p-4")}>
       <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400" aria-hidden>
-          <Droplet className="size-5" />
-        </span>
+        <IconTile tone="water">
+          <Droplet />
+        </IconTile>
         <div className="min-w-0 flex-1">
-          <h2 id="water-h" className="font-semibold">
+          <h2 id="water-h" className="text-base font-semibold">
             Water
           </h2>
-          <p className="text-sm text-muted-foreground tabular-nums">
+          <p className={cn(caption, "tabular-nums")}>
             {formatWater(day.ml)} of {formatWater(day.goalMl)}
           </p>
         </div>
-        <button type="button" onClick={() => setGoalOpen(true)} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Change water goal">
-          <Settings2 className="size-5" aria-hidden />
-        </button>
+        <Button type="button" variant="ghost" size="icon" onClick={() => setGoalOpen(true)} className="-mr-1.5 text-muted-foreground" aria-label="Change water goal">
+          <Settings2 aria-hidden />
+        </Button>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div className="h-full rounded-full bg-sky-500 transition-[width] duration-300" style={{ width: `${day.progress * 100}%` }} />
-      </div>
-      <ol className="flex flex-wrap gap-1" aria-label={`${day.glasses} of ${day.goalGlasses} glasses`}>
+      <ProgressBar decorative value={day.progress} tone="water" />
+      <ol className="grid grid-cols-10 gap-1" aria-label={`${day.glasses} of ${day.goalGlasses} glasses`}>
         {Array.from({ length: slots }, (_, i) => {
           const full = i < day.glasses;
           const next = i === day.glasses;
           return (
-            <li key={i}>
+            <li key={i} className="min-w-0">
               <button
                 type="button"
                 disabled={pending || (!full && !next)}
                 onClick={() => run(full ? "undo" : "add")}
                 aria-label={full ? `Glass ${i + 1}: drunk. Tap to take back the last glass` : next ? `Add glass ${i + 1} (${GLASS_ML} ml)` : `Glass ${i + 1}`}
                 className={cn(
-                  "relative flex h-10 w-[26px] flex-col justify-end overflow-hidden rounded-b-lg rounded-t-sm border-2 p-0.5 transition-colors",
-                  full ? "border-sky-500 bg-sky-500/15" : next ? "border-dashed border-sky-500/60 hover:bg-sky-500/10" : "border-muted-foreground/20",
+                  "grid aspect-[3/4] w-full place-items-center rounded-md border transition-colors duration-(--dur-fast)",
+                  full ? "border-water bg-water/20" : next ? "border-dashed border-water hover:bg-water/10" : "border-border-strong/40",
                 )}
               >
-                <span className={cn("block w-full rounded-b-md transition-[height] duration-300", full ? "h-full bg-sky-500" : "h-0")} />
-                {next && <Plus className="absolute inset-0 m-auto size-3.5 text-sky-600 dark:text-sky-400" aria-hidden />}
+                {next && <Plus className="size-3.5 text-water" aria-hidden />}
               </button>
             </li>
           );
         })}
       </ol>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => run("undo")}
-          disabled={pending || day.ml === 0}
-          className="flex h-10 items-center gap-1 rounded-xl bg-muted px-3 text-sm font-medium disabled:opacity-40"
-        >
-          <Minus className="size-4" aria-hidden /> Glass
-        </button>
-        <button type="button" onClick={() => run("add")} disabled={pending} className="flex h-10 flex-1 items-center justify-center gap-1 rounded-xl bg-sky-500 text-sm font-semibold text-white disabled:opacity-60">
-          <Plus className="size-4" aria-hidden /> Add a glass ({GLASS_ML} ml)
-        </button>
+      <div className="flex gap-3">
+        <Button type="button" variant="ghost" onClick={() => run("undo")} disabled={pending || day.ml === 0}>
+          <Minus aria-hidden /> Glass
+        </Button>
+        <Button type="button" variant="secondary" className="min-w-0 flex-1" onClick={() => run("add")} disabled={pending}>
+          <Plus className="text-water" aria-hidden /> Add a glass ({GLASS_ML} ml)
+        </Button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className={errorText}>
           {error}
         </p>
       )}
@@ -105,9 +101,10 @@ export function WaterCard({ date, amounts, goalMl }: { date: string; amounts: nu
                   router.refresh();
                 })
               }
-              className={cn("h-12 rounded-xl border font-semibold tabular-nums", goalMl === ml ? "border-sky-500 bg-sky-500 text-white" : "hover:bg-muted")}
+              className={cn("flex h-12 items-center justify-center gap-1.5 rounded-xl text-[15px] font-semibold tabular-nums", choiceTile(goalMl === ml))}
             >
               {formatWater(ml)}
+              {goalMl === ml && <Check className="size-4 text-brand-text" aria-hidden />}
             </button>
           ))}
         </div>

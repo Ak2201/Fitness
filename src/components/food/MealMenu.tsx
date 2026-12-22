@@ -8,7 +8,13 @@ import { Sheet } from "@/components/workout/Sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListGroup } from "@/components/ui/list";
+import { StatusMessage } from "@/components/ui/status";
 import { MEAL_LABELS, type Meal } from "@/lib/food/nutrition";
+import { cn } from "@/lib/utils";
+import { rowSurface } from "./surfaces";
+
+const menuRow = cn(rowSurface, "text-[15px] leading-5 font-medium disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground");
 
 /** ⋯ on a meal: save it as a reusable meal, copy it to today, or copy the previous day's meal here. */
 export function MealMenu({
@@ -52,27 +58,29 @@ export function MealMenu({
 
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         onClick={() => {
           setMessage(null);
           setNaming(false);
           setOpen(true);
         }}
-        className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+        className="text-muted-foreground"
         aria-label={`More for ${label}`}
       >
-        <MoreHorizontal className="size-4" aria-hidden />
-      </button>
+        <MoreHorizontal aria-hidden />
+      </Button>
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
         {message && (
-          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-400" : "text-sm text-destructive"}>
+          <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"} className="rounded-xl">
             {message.text}
-          </p>
+          </StatusMessage>
         )}
         {naming ? (
           <form
-            className="grid gap-3"
+            className="grid gap-4"
             onSubmit={(e) => {
               e.preventDefault();
               run(() => saveMealFromLog({ date, meal, name }), (n) => `Saved "${name.trim()}" (${items(n)}). Find it under Add food → Meals.`);
@@ -80,40 +88,49 @@ export function MealMenu({
           >
             <div className="grid gap-1.5">
               <Label htmlFor={`meal-name-${meal}`}>Name</Label>
-              <Input id={`meal-name-${meal}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-11 text-base" autoFocus />
+              <Input id={`meal-name-${meal}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
             </div>
-            <Button type="submit" className="h-11" disabled={pending || name.trim() === ""}>
+            <Button type="submit" size="lg" disabled={pending || name.trim() === ""}>
               {pending ? "Saving…" : `Save ${items(count)}`}
             </Button>
           </form>
         ) : (
-          <div className="grid gap-1">
+          <ListGroup flat>
             {count > 0 && (
-              <button type="button" className="flex h-12 items-center gap-3 rounded-xl px-3 text-left font-medium hover:bg-muted" onClick={() => setNaming(true)}>
-                <Save className="size-5" aria-hidden /> Save as a meal
-              </button>
+              <li>
+                <button type="button" className={menuRow} onClick={() => setNaming(true)}>
+                  <Save aria-hidden /> Save as a meal
+                </button>
+              </li>
             )}
             {canCopyToToday && (
-              <button
-                type="button"
-                disabled={pending}
-                className="flex h-12 items-center gap-3 rounded-xl px-3 text-left font-medium hover:bg-muted"
-                onClick={() => run(() => copyFood({ fromDate: date, toDate: today, meal }), (n) => `Copied ${items(n)} to today's ${label.toLowerCase()}.`)}
-              >
-                <Copy className="size-5" aria-hidden /> Copy to today
-              </button>
+              <li>
+                <button
+                  type="button"
+                  disabled={pending}
+                  className={menuRow}
+                  onClick={() => run(() => copyFood({ fromDate: date, toDate: today, meal }), (n) => `Copied ${items(n)} to today's ${label.toLowerCase()}.`)}
+                >
+                  <Copy aria-hidden /> Copy to today
+                </button>
+              </li>
             )}
             {canCopyIn && (
-              <button
-                type="button"
-                disabled={pending}
-                className="flex h-12 items-center gap-3 rounded-xl px-3 text-left font-medium hover:bg-muted"
-                onClick={() => run(() => copyFood({ fromDate: previousDate, toDate: date, meal }), (n) => `Copied ${items(n)} from the day before.`)}
-              >
-                <Copy className="size-5" aria-hidden /> Copy the day before&apos;s {label.toLowerCase()} ({items(previousCount)})
-              </button>
+              <li>
+                <button
+                  type="button"
+                  disabled={pending}
+                  className={menuRow}
+                  onClick={() => run(() => copyFood({ fromDate: previousDate, toDate: date, meal }), (n) => `Copied ${items(n)} from the day before.`)}
+                >
+                  <Copy aria-hidden />
+                  <span className="min-w-0">
+                    Copy the day before&apos;s {label.toLowerCase()} ({items(previousCount)})
+                  </span>
+                </button>
+              </li>
             )}
-          </div>
+          </ListGroup>
         )}
       </Sheet>
     </>

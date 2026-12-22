@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { dayLabel, type StripDay } from "@/lib/food/dates";
 import { addDays } from "@/lib/nutrition";
 import { cn } from "@/lib/utils";
@@ -9,17 +10,17 @@ export function WeekStrip({ days, date, today }: { days: StripDay[]; date: strin
   const prevWeek = addDays(date, -7);
   const nextWeek = addDays(date, 7) > today ? today : addDays(date, 7);
   const lastShown = days[6].date;
-  const arrow = "grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+  const arrow = buttonVariants({ variant: "ghost", size: "icon", className: "text-muted-foreground" });
   return (
-    <nav aria-label="Choose day" className="grid gap-2">
+    <nav aria-label="Choose day" className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
         <Link href={`/food?date=${prevWeek}`} className={arrow} aria-label="Previous week">
           <ChevronLeft className="size-5" aria-hidden />
         </Link>
-        <div className="text-center">
-          <p className="text-lg font-semibold">{dayLabel(date, today)}</p>
+        <div className="min-w-0 text-center">
+          <h1 className="type-title truncate">{dayLabel(date, today)}</h1>
           {date !== today && (
-            <Link href="/food" className="text-xs font-medium text-brand-text">
+            <Link href="/food" className="relative inline-flex min-h-6 items-center text-[13px] leading-[18px] font-medium text-brand-text after:absolute after:-inset-x-2 after:-inset-y-2.5">
               Back to today
             </Link>
           )}
@@ -29,7 +30,7 @@ export function WeekStrip({ days, date, today }: { days: StripDay[]; date: strin
             <ChevronRight className="size-5" aria-hidden />
           </Link>
         ) : (
-          <span className={cn(arrow, "pointer-events-none opacity-30")} aria-hidden>
+          <span className={cn(arrow, "pointer-events-none opacity-45")} aria-hidden>
             <ChevronRight className="size-5" />
           </span>
         )}
@@ -39,19 +40,19 @@ export function WeekStrip({ days, date, today }: { days: StripDay[]; date: strin
           const disabled = d.date > addDays(today, 1);
           const inner = (
             <>
-              <span className={cn("text-[11px] font-medium", d.isSelected ? "text-brand-foreground/80" : "text-muted-foreground")}>{d.letter}</span>
+              <span className={cn("type-overline", d.isSelected ? "text-background/80" : d.isToday ? "text-brand-text" : "text-muted-foreground")}>{d.letter}</span>
               <span className="text-base font-semibold tabular-nums">{d.day}</span>
-              <span aria-hidden className={cn("size-1.5 rounded-full", d.logged ? (d.isSelected ? "bg-brand-foreground" : "bg-brand") : "bg-transparent")} />
+              <span aria-hidden className={cn("size-1.5 rounded-full", d.logged ? (d.isSelected ? "bg-background" : "bg-brand") : "bg-transparent")} />
             </>
           );
           const cls = cn(
-            "flex flex-col items-center gap-0.5 rounded-2xl py-1.5 transition-colors",
-            d.isSelected ? "bg-brand text-brand-foreground" : d.isToday ? "ring-1 ring-brand/50" : "hover:bg-muted",
-            disabled && "pointer-events-none opacity-35",
+            "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 transition-colors duration-(--dur-fast)",
+            d.isSelected ? "bg-foreground text-background" : d.isToday ? "text-brand-text hover:bg-surface-2" : "hover:bg-surface-2",
+            disabled && "pointer-events-none opacity-45",
           );
           const label = `${dayLabel(d.date, today)}${d.logged ? ", food logged" : ""}`;
           return (
-            <li key={d.date}>
+            <li key={d.date} className="min-w-0">
               {disabled ? (
                 <span className={cls} aria-label={label}>
                   {inner}

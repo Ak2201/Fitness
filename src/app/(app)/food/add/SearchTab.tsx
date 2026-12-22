@@ -4,6 +4,7 @@ import { CircleAlert, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import type { FoodItem, SearchResult } from "@/lib/food/types";
+import { caption, errorText } from "@/components/food/surfaces";
 import { SOURCE_LABELS } from "@/lib/food/urls";
 import { FoodList } from "./FoodList";
 
@@ -59,35 +60,37 @@ export function SearchTab({ onSelect, onActive, autoFocus = true }: { onSelect: 
 
   return (
     <div className="grid gap-3">
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input
-          type="search"
-          autoFocus={autoFocus}
-          placeholder="Search foods: roti, dal, idli, banana…"
-          aria-label="Search foods"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            onActive?.(e.target.value.trim().length >= 2);
-            if (e.target.value.trim().length < 2) {
-              setResult(null);
-              setStatus("idle");
-            }
-          }}
-          className="h-12 rounded-2xl bg-muted/60 pl-10 text-base"
-        />
+      <div className="sticky top-0 z-10 bg-background py-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            autoFocus={autoFocus}
+            placeholder="Search foods: roti, dal, idli, banana…"
+            aria-label="Search foods"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              onActive?.(e.target.value.trim().length >= 2);
+              if (e.target.value.trim().length < 2) {
+                setResult(null);
+                setStatus("idle");
+              }
+            }}
+            className="pl-10"
+          />
+        </div>
       </div>
 
-      {status === "loading" && <p className="text-sm text-muted-foreground" aria-live="polite">Searching…</p>}
+      {status === "loading" && <p className={caption} aria-live="polite">Searching…</p>}
       {status === "error" && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className={errorText}>
           {message}
         </p>
       )}
       {result && result.unavailable.length > 0 && (
-        <p className="flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400">
-          <CircleAlert className="size-4" aria-hidden />
+        <p className="flex items-start gap-1.5 text-[13px] leading-[18px] font-medium text-warning-text">
+          <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
           {result.unavailable.map((s) => SOURCE_LABELS[s]).join(" and ")} didn&apos;t respond, so results may be incomplete.
         </p>
       )}

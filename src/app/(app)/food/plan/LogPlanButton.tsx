@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { errorText } from "@/components/food/surfaces";
 import { Button } from "@/components/ui/button";
 import { logMealPlan } from "./actions";
 
@@ -10,9 +11,9 @@ export function LogPlanButton({ date, picks }: { date: string; picks: { slot: st
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="grid flex-1 gap-1">
+    <div className="grid gap-1">
       <Button
-        className="h-12"
+        size="lg"
         disabled={pending}
         onClick={() =>
           start(async () => {
@@ -27,7 +28,7 @@ export function LogPlanButton({ date, picks }: { date: string; picks: { slot: st
         {pending ? "Logging…" : "Log this plan"}
       </Button>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className={errorText}>
           {error}
         </p>
       )}

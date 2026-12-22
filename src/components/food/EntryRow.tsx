@@ -1,14 +1,16 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteEntry, updateEntryQuantity } from "@/app/(app)/food/actions";
 import { Sheet } from "@/components/workout/Sheet";
 import { Button } from "@/components/ui/button";
+import { Chip, chipRowWrap } from "@/components/ui/chip";
+import { Input } from "@/components/ui/input";
 import { formatQuantity, MEAL_LABELS, MEALS, type Meal } from "@/lib/food/nutrition";
-import { cn } from "@/lib/utils";
 import { SourceBadge } from "./SourceBadge";
+import { caption, errorText, rowSurface } from "./surfaces";
 
 export interface EntryView {
   id: string;
@@ -81,32 +83,32 @@ export function EntryRow({ entry }: { entry: EntryView }) {
           setQty(entry.quantity);
           setOpen(true);
         }}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50"
+        className={rowSurface}
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{entry.name}</p>
-          <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+          <p className="truncate text-[15px] leading-5 font-medium">{entry.name}</p>
+          <p className={`${caption} flex flex-wrap items-center gap-x-1.5 gap-y-0.5`}>
             <span>{amountText(entry.quantity, entry.unit)}</span>
             {entry.brand && <span>· {entry.brand}</span>}
             <SourceBadge source={entry.source} />
           </p>
         </div>
-        <p className="shrink-0 font-semibold tabular-nums">{Math.round(entry.calories)} kcal</p>
+        <p className="shrink-0 text-sm font-semibold tabular-nums">{Math.round(entry.calories)} kcal</p>
       </button>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={entry.name} description={[entry.brand, entry.note].filter(Boolean).join(" · ") || undefined}>
         <div className="grid gap-4">
-          <div className="flex items-baseline justify-between">
-            <p className="text-3xl font-bold tabular-nums">
-              {Math.round(entry.calories * k)} <span className="text-base font-medium text-muted-foreground">kcal</span>
+          <div className="flex items-baseline justify-between gap-3">
+            <p>
+              <span className="type-hero">{Math.round(entry.calories * k)}</span> <span className="type-unit">kcal</span>
             </p>
             <SourceBadge source={entry.source} />
           </div>
           <dl className="grid grid-cols-3 gap-2">
             {rows.map(([label, value]) => (
-              <div key={label} className="rounded-xl bg-muted/60 px-3 py-2">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="font-semibold tabular-nums">{value}</dd>
+              <div key={label} className="min-w-0 rounded-xl bg-surface-2 px-3 py-2">
+                <dt className={caption}>{label}</dt>
+                <dd className="truncate text-[15px] leading-5 font-semibold tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
@@ -114,10 +116,10 @@ export function EntryRow({ entry }: { entry: EntryView }) {
           <div className="grid gap-1.5">
             <p className="text-sm font-medium">Amount ({entry.unit === "g" ? "grams" : entry.unit})</p>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" className="size-11 text-lg" onClick={() => setQty((q) => Math.max(step, Math.round((q - step) * 100) / 100))} aria-label="Less">
-                −
+              <Button type="button" variant="outline" size="icon-lg" onClick={() => setQty((q) => Math.max(step, Math.round((q - step) * 100) / 100))} aria-label="Less">
+                <Minus aria-hidden />
               </Button>
-              <input
+              <Input
                 type="number"
                 inputMode="decimal"
                 step="any"
@@ -125,46 +127,40 @@ export function EntryRow({ entry }: { entry: EntryView }) {
                 aria-label={`Amount of ${entry.name}`}
                 value={qty}
                 onChange={(e) => setQty(Number(e.target.value))}
-                className="h-11 flex-1 rounded-lg border border-input bg-background text-center text-lg font-semibold tabular-nums"
+                className="flex-1 text-center text-lg font-semibold tabular-nums"
               />
-              <Button type="button" variant="outline" className="size-11 text-lg" onClick={() => setQty((q) => Math.round((q + step) * 100) / 100)} aria-label="More">
-                +
+              <Button type="button" variant="outline" size="icon-lg" onClick={() => setQty((q) => Math.round((q + step) * 100) / 100)} aria-label="More">
+                <Plus aria-hidden />
               </Button>
             </div>
           </div>
 
           <div className="grid gap-1.5" role="group" aria-label="Meal">
             <p className="text-sm font-medium">Meal</p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className={chipRowWrap}>
               {MEALS.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={meal === m}
-                  onClick={() => setMeal(m)}
-                  className={cn("h-9 rounded-full border px-3 text-sm font-medium", meal === m ? "border-brand bg-brand text-brand-foreground" : "bg-background hover:bg-muted")}
-                >
+                <Chip key={m} selected={meal === m} onClick={() => setMeal(m)}>
                   {MEAL_LABELS[m]}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
           {entry.source_url && (
-            <a href={entry.source_url} target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground underline underline-offset-4">
+            <a href={entry.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 w-fit items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
               View source
             </a>
           )}
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className={errorText}>
               {error}
             </p>
           )}
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" className="h-12 text-destructive hover:text-destructive" onClick={remove} disabled={pending} aria-label={`Delete ${entry.name}`}>
+          <div className="flex gap-3">
+            <Button type="button" variant="destructive" size="icon-lg" onClick={remove} disabled={pending} aria-label={`Delete ${entry.name}`}>
               <Trash2 aria-hidden />
             </Button>
-            <Button type="button" className="h-12 flex-1 bg-brand font-semibold text-brand-foreground hover:bg-brand/90" onClick={save} disabled={pending || !(qty > 0)}>
+            <Button type="button" size="lg" className="flex-1" onClick={save} disabled={pending || !(qty > 0)}>
               {pending ? "Saving…" : "Save"}
             </Button>
           </div>

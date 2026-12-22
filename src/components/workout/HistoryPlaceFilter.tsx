@@ -16,7 +16,7 @@ const workouts = (n: number) => `${n} ${n === 1 ? "workout" : "workouts"}`;
 /**
  * History with a "Where" filter. "All places" (the default) is the month on screen; choosing a place lists every
  * workout there across all history, newest first, 30 at a time ("Show more"). Places come from all the user's workouts.
- * The place goes to the server in a server action's body (never a URL) and is never logged.
+ * The place goes to the server in a server action's body (never the app's page URL or our logs; the Supabase query itself filters on it).
  */
 export function HistoryPlaceFilter({
   items,

@@ -9,7 +9,7 @@ export type PlaceHistoryResult = { ok: true; items: HistoryItem[]; hasMore: bool
 
 /**
  * One page of workouts at a place across all history (Phase 17). A server action, so the place travels in the request
- * body and never in a URL; it is never logged. The query runs with the user's RLS client.
+ * body, not the page URL, and is never logged. The query runs with the user's RLS client.
  */
 export async function loadWorkoutsAtPlace(input: unknown): Promise<PlaceHistoryResult> {
   const parsed = placeHistoryRequestSchema.safeParse(input);

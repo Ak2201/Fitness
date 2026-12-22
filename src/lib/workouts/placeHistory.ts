@@ -4,7 +4,7 @@ import { MAX_PLACE_LENGTH, normalizePlace } from "./places";
 
 /**
  * History filtered by "Where" across every workout (not just the month on screen). The place is the user's own label:
- * it travels in a server action's body (never a URL) and is never logged.
+ * it travels in a server action's body (never the app's page URL or our logs; the Supabase query itself filters on it).
  */
 export const PLACE_PAGE_SIZE = 30;
 /** Most chips the filter offers. */

@@ -48,7 +48,7 @@ describe("RecoveryMap", () => {
 
   it("shows an empty state when nothing was logged in 7 days", () => {
     render(<RecoveryMap result={muscleRecovery([], NOW)} />);
-    expect(screen.getByText(/No sets in the last 7 days/)).toBeTruthy();
+    expect(screen.getByText(/No strength sets in the last 7 days/)).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Recovery by muscle" })).toBeNull();
     expect(screen.getByText("This is not medical advice.")).toBeTruthy();
   });

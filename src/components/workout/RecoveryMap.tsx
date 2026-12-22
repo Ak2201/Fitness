@@ -31,8 +31,8 @@ const rect = (x: number, y: number, w: number, h: number, r = 4): Shape => ({ ki
 const FRONT: [MapMuscle, Shape[]][] = [
   ["shoulders", pair((s) => ell(60 + s * 25, 50, 9, 8))],
   ["chest", pair((s) => rect(s < 0 ? 42 : 61, 46, 17, 19, 6))],
-  ["biceps", pair((s) => ell(60 + s * 31, 76, 5.5, 13))],
-  ["forearms", pair((s) => ell(60 + s * 36, 107, 5, 14))],
+  ["biceps", pair((s) => ell(60 + s * 35.5, 76, 5.5, 13))],
+  ["forearms", pair((s) => ell(60 + s * 40, 107, 5, 14))],
   ["abs", [rect(49, 69, 22, 40, 6)]],
   ["quads", pair((s) => rect(s < 0 ? 42 : 62, 124, 16, 48, 7))],
   ["calves", pair((s) => ell(60 + s * 10, 197, 6, 17))],
@@ -42,8 +42,8 @@ const BACK: [MapMuscle, Shape[]][] = [
   ["rear_delts", pair((s) => ell(60 + s * 25, 50, 9, 8))],
   ["back", [rect(44, 57, 32, 13, 4)]],
   ["lats", [{ kind: "poly", points: "42,71 58,71 56,92 47,92" }, { kind: "poly", points: "62,71 78,71 73,92 64,92" }]],
-  ["triceps", pair((s) => ell(60 + s * 31, 76, 5.5, 13))],
-  ["forearms", pair((s) => ell(60 + s * 36, 107, 5, 14))],
+  ["triceps", pair((s) => ell(60 + s * 35.5, 76, 5.5, 13))],
+  ["forearms", pair((s) => ell(60 + s * 40, 107, 5, 14))],
   ["lower_back", [rect(50, 94, 20, 14, 4)]],
   ["glutes", pair((s) => ell(60 + s * 9.5, 120, 9, 9))],
   ["hamstrings", pair((s) => rect(s < 0 ? 42 : 62, 133, 16, 40, 7))],
@@ -131,7 +131,7 @@ export function RecoveryMap({ result }: { result: RecoveryResult }) {
       </div>
 
       {!result.hasData ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">No sets in the last 7 days, so every muscle is ready. Log a workout and your recovery map shows up here.</p>
+        <p className="px-4 pb-4 text-sm text-muted-foreground">No strength sets in the last 7 days, so every muscle is ready. Log a workout and your recovery map shows up here.</p>
       ) : (
         <div className="grid gap-3 px-4 pb-4">
           <svg width="0" height="0" className="absolute" aria-hidden focusable="false">

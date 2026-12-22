@@ -9,8 +9,8 @@ type Client = SupabaseClient<Database>;
 
 const SET_TYPES: readonly SetType[] = ["warmup", "normal", "drop", "failure"];
 const asSetType = (v: string): SetType => (SET_TYPES.includes(v as SetType) ? (v as SetType) : "normal");
-/** A week of sets is a few hundred rows at most; this caps a runaway read. */
-const MAX_ROWS = 2000;
+/** Supabase returns at most 1,000 rows a request; a week of sets is a few hundred at most. */
+const MAX_ROWS = 1000;
 
 /**
  * The signed-in user's sets from finished workouts started in the last 7 days (RLS-scoped), with each

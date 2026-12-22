@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 import { RefreshCw, Watch } from "lucide-react";
+import { DisclosureSummary } from "@/components/progress/Disclosure";
+import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Input } from "@/components/ui/input";
 import { formatCount } from "@/lib/activity/format";
 import { cleanShortcutName, isIOS, parsePrefs, syncedAgo } from "@/lib/health/autoSync";
 import { prefsSnapshot, runSyncShortcut, subscribePrefs, writePrefs } from "./syncStore";
@@ -30,19 +34,24 @@ export function HealthSyncCard({ status }: { status: HealthSyncStatus }) {
   const ago = now === null ? null : syncedAgo(status.lastSyncedAt, now);
 
   return (
-    <section aria-labelledby="health-sync" className="grid gap-3 rounded-xl border bg-card p-4">
-      <div className="flex items-start gap-3">
-        <Watch className="mt-0.5 size-5 shrink-0 text-rose-500" aria-hidden />
-        <div className="flex-1">
-          <h2 id="health-sync" className="font-semibold">
+    <section aria-labelledby="health-sync" className="grid gap-3 rounded-2xl border border-border/70 bg-card p-4 text-sm shadow-card">
+      <div className="flex items-center gap-3">
+        <IconTile size="lg">
+          <Watch />
+        </IconTile>
+        <div className="min-w-0 flex-1">
+          <h2 id="health-sync" className="text-base font-semibold">
             Apple Watch &amp; Health sync
           </h2>
-          <p className="text-sm text-muted-foreground">{status.lastSyncedAt ? `Last synced ${ago ?? "recently"}` : "Not synced yet"}</p>
+          <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
+            {status.lastSyncedAt && <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />}
+            {status.lastSyncedAt ? `Last synced ${ago ?? "recently"}` : "Not synced yet"}
+          </p>
         </div>
       </div>
 
       {status.today && (
-        <p className="text-sm">
+        <p className="rounded-xl bg-surface-2 px-3 py-2.5 text-sm tabular-nums [&_b]:font-semibold">
           Today: <b>{formatCount(status.today.activeKcal)}</b> kcal active
           {status.today.steps !== null && (
             <>
@@ -61,37 +70,28 @@ export function HealthSyncCard({ status }: { status: HealthSyncStatus }) {
 
       {ios ? (
         <>
-          <button
-            type="button"
-            onClick={() => runSyncShortcut()}
-            className="flex h-11 items-center justify-center gap-2 rounded-lg bg-primary text-sm font-medium text-primary-foreground"
-          >
-            <RefreshCw className="size-4" aria-hidden /> Sync now
-          </button>
-          <label className="flex items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              className="size-5 accent-primary"
-              checked={prefs.auto}
-              onChange={(e) => writePrefs({ ...prefs, auto: e.target.checked })}
-            />
-            Sync when I open the app (this iPhone, at most every 3 hours)
+          <Button type="button" variant="tonal" onClick={() => runSyncShortcut()}>
+            <RefreshCw aria-hidden /> Sync now
+          </Button>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" className="size-5 shrink-0 rounded-[6px] accent-(--brand)" checked={prefs.auto} onChange={(e) => writePrefs({ ...prefs, auto: e.target.checked })} />
+            <span className="min-w-0">Sync when I open the app (this iPhone, at most every 3 hours)</span>
           </label>
-          <details className="text-sm">
-            <summary className="cursor-pointer text-muted-foreground">Shortcut name</summary>
-            <input
+          <details className="group">
+            <DisclosureSummary>Shortcut name</DisclosureSummary>
+            <Input
               aria-label="Shortcut name"
               defaultValue={prefs.shortcutName}
               maxLength={60}
               onBlur={(e) => writePrefs({ ...prefs, shortcutName: cleanShortcutName(e.target.value) || prefs.shortcutName })}
-              className="mt-2 h-10 w-full rounded-lg border bg-background px-3"
+              className="mt-1"
             />
           </details>
         </>
       ) : (
         <p className="text-sm text-muted-foreground">Syncing runs on your iPhone, using the FitPlan Sync shortcut.</p>
       )}
-      <Link href="/more/shortcuts#health-sync" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+      <Link href="/more/shortcuts#health-sync" className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-brand-text underline-offset-4 hover:underline">
         Set up the shortcut and automatic syncing
       </Link>
     </section>

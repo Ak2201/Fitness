@@ -1,10 +1,11 @@
 "use client";
 
-import { CircleCheck, FileArchive, ShieldCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, ShieldCheck, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { importHealthBatch } from "@/app/(app)/activity/actions";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { ProgressBar } from "@/components/ui/progress";
 import type { ImportSummary } from "@/lib/activity/aggregate";
 import { toBatches } from "@/lib/activity/batches";
 import { localISODate } from "@/lib/localDate";
@@ -61,23 +62,25 @@ export function HealthImport({ createWorker = defaultWorker }: { createWorker?: 
   };
 
   return (
-    <div className="grid gap-5">
-      <ol className="grid gap-1 rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-        <li>1. On your iPhone open <span className="font-medium text-foreground">Health</span> → your picture → <span className="font-medium text-foreground">Export All Health Data</span>.</li>
-        <li>2. Save the <span className="font-medium text-foreground">export.zip</span> to Files (or AirDrop it to this computer).</li>
-        <li>3. Choose it below.</li>
+    <div className="grid gap-6">
+      <ol className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card text-sm text-muted-foreground shadow-card">
+        <li className="px-4 py-3">1. On your iPhone open <span className="font-medium text-foreground">Health</span> → your picture → <span className="font-medium text-foreground">Export All Health Data</span>.</li>
+        <li className="px-4 py-3">2. Save the <span className="font-medium text-foreground">export.zip</span> to Files (or AirDrop it to this computer).</li>
+        <li className="px-4 py-3">3. Choose it below.</li>
       </ol>
 
       <p className="flex items-start gap-2 text-sm text-muted-foreground">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
-        Your file is read on this device. Only daily active-energy totals, workouts and weigh-ins from the last two years are saved, never the file itself.
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success-text" aria-hidden />
+        <span className="min-w-0">Your file is read on this device. Only daily active-energy totals, workouts and weigh-ins from the last two years are saved, never the file itself.</span>
       </p>
 
       {(state.step === "idle" || state.step === "error") && (
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed bg-background/60 p-8 text-center transition-colors hover:bg-muted/40 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
-          <FileArchive className="size-8 text-muted-foreground" aria-hidden />
-          <span className="font-medium">Choose export.zip</span>
-          <span className="text-sm text-muted-foreground">or export.xml</span>
+        <label className="group/drop grid cursor-pointer justify-items-center gap-3 rounded-2xl border border-dashed border-border-strong/50 px-6 py-8 text-center transition-colors duration-(--dur-fast) hover:bg-surface-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+          <span className="grid size-11 place-items-center rounded-full bg-surface-2 text-muted-foreground group-hover/drop:bg-surface-3" aria-hidden>
+            <Upload className="size-5" />
+          </span>
+          <span className={buttonVariants()}>Choose export.zip</span>
+          <span className="text-[13px] leading-[18px] text-muted-foreground">or export.xml</span>
           <input
             type="file"
             accept=".zip,.xml,application/zip,text/xml"
@@ -93,42 +96,42 @@ export function HealthImport({ createWorker = defaultWorker }: { createWorker?: 
       )}
 
       {state.step === "error" && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.message}
+        <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-danger-soft p-3.5 text-sm">
+          <CircleAlert className="mt-px size-[18px] shrink-0 text-danger-text" aria-hidden />
+          <span className="min-w-0">{state.message}</span>
         </p>
       )}
 
       {state.step === "reading" && (
-        <div className="grid gap-2" aria-live="polite">
-          <p className="text-sm font-medium">Reading your export… {Math.round(state.fraction * 100)}%</p>
-          <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Reading export" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(state.fraction * 100)}>
-            <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${state.fraction * 100}%` }} />
-          </div>
-          <p className="text-xs text-muted-foreground">Large exports can take a minute. Keep this page open.</p>
+        <div className="grid gap-2 rounded-2xl border border-border/70 bg-card p-4 shadow-card" aria-live="polite">
+          <p className="text-sm font-medium tabular-nums">Reading your export… {Math.round(state.fraction * 100)}%</p>
+          <ProgressBar value={state.fraction} label="Reading export" />
+          <p className="text-[13px] leading-[18px] text-muted-foreground">Large exports can take a minute. Keep this page open.</p>
         </div>
       )}
 
       {state.step === "preview" && (
-        <div className="grid gap-4 rounded-xl border bg-card p-4">
-          <h2 className="font-semibold">Found in your export</h2>
+        <div className="grid gap-4 rounded-2xl border border-border/70 bg-card p-4 shadow-card">
+          <h2 className="text-base font-semibold">Found in your export</h2>
           {state.summary.range ? (
             <>
-              <dl className="grid grid-cols-3 gap-3 text-center">
+              {/* Value first, then its label (kept in this order in the DOM). */}
+              <dl className="grid grid-cols-3 gap-3">
                 {[
                   ["Workouts", state.summary.workouts.length],
                   ["Days of active energy", state.summary.dailyEnergy.length],
                   ["Weigh-ins", state.summary.weighIns.length],
                 ].map(([k, v]) => (
-                  <div key={k as string} className="rounded-lg bg-muted/60 p-2">
-                    <dd className="text-xl font-semibold tabular-nums">{v}</dd>
-                    <dt className="text-xs text-muted-foreground">{k}</dt>
+                  <div key={k as string} className="grid min-w-0 content-start gap-1 rounded-xl bg-surface-2 p-3">
+                    <dd className="type-stat">{v}</dd>
+                    <dt className="text-[13px] leading-[18px] text-muted-foreground">{k}</dt>
                   </div>
                 ))}
               </dl>
               <p className="text-sm text-muted-foreground">
                 {fmt(state.summary.range.from)} – {fmt(state.summary.range.to)}. Importing again later is safe: nothing gets added twice, and your own weigh-ins are never overwritten.
               </p>
-              <Button className="h-12" onClick={() => upload(state.summary)}>
+              <Button size="lg" onClick={() => upload(state.summary)}>
                 Import
               </Button>
             </>
@@ -142,22 +145,26 @@ export function HealthImport({ createWorker = defaultWorker }: { createWorker?: 
       )}
 
       {state.step === "importing" && (
-        <p className="text-sm font-medium" aria-live="polite">
-          Saving… batch {state.done + 1} of {state.total}
-        </p>
+        <div className="grid gap-2 rounded-2xl border border-border/70 bg-card p-4 shadow-card">
+          <p className="text-sm font-medium tabular-nums" aria-live="polite">
+            Saving… batch {state.done + 1} of {state.total}
+          </p>
+          {/* Decorative: the line above already gives the count. */}
+          <ProgressBar value={state.total > 0 ? state.done / state.total : 0} decorative />
+        </div>
       )}
 
       {state.step === "done" && (
-        <div className="grid gap-3 rounded-xl border border-emerald-600/40 bg-emerald-600/5 p-4">
-          <p className="flex items-center gap-2 font-semibold">
-            <CircleCheck className="size-5 text-emerald-600" aria-hidden /> Import complete
+        <div className="grid gap-3 rounded-xl bg-success-soft p-4">
+          <p className="flex items-center gap-2 text-base font-semibold">
+            <CircleCheck className="size-5 shrink-0 text-success-text" aria-hidden /> Import complete
           </p>
-          <p className="text-sm">
+          <p className="text-sm tabular-nums">
             {state.workouts} new workouts, {state.days} days of active energy, {state.weighIns} new weigh-ins.
           </p>
-          <div className="flex gap-3 text-sm font-medium">
-            <Link href="/activity" className="text-primary underline underline-offset-4">See activity</Link>
-            <Link href="/progress" className="text-primary underline underline-offset-4">See calorie balance</Link>
+          <div className="flex flex-wrap gap-x-4 text-sm font-medium">
+            <Link href="/activity" className="inline-flex min-h-11 items-center underline underline-offset-4">See activity</Link>
+            <Link href="/progress" className="inline-flex min-h-11 items-center underline underline-offset-4">See calorie balance</Link>
           </div>
         </div>
       )}

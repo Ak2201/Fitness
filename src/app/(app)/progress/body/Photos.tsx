@@ -13,7 +13,6 @@ import { StatusMessage } from "@/components/ui/status";
 import { shortDate } from "@/components/progress/ChartTooltip";
 import { fitWithin, groupPhotosByDay } from "@/lib/progress/photos";
 import { createClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
 import { deletePhoto, recordPhoto } from "./actions";
 
 export interface PhotoView {

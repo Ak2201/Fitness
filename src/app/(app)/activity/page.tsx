@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronRight, HeartPulse } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionHeader } from "@/components/layout/SectionHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { Card, CardContent } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
+import { ListGroup } from "@/components/ui/list";
 import { ActivityList } from "@/components/activity/ActivityList";
 import { AddActivityForm } from "@/components/activity/AddActivityForm";
 import { HealthSyncCard } from "@/components/health/HealthSyncCard";
@@ -16,16 +21,26 @@ export const metadata: Metadata = { title: "Activity" };
 
 export default function ActivityPage() {
   return (
-    <div className="grid gap-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Activity</h1>
-      <Link href="/activity/import" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">
-        <HeartPulse className="size-5 shrink-0 text-rose-500" aria-hidden />
-        <span className="flex-1">
-          <span className="block font-medium">Import from Apple Health</span>
-          <span className="text-sm text-muted-foreground">Workouts, active energy and weigh-ins. Read on your device.</span>
-        </span>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </Link>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader title="Activity" />
+      <ListGroup>
+        {/* Own row instead of ListRow: the second line says where the file is read, so it wraps rather than truncating. */}
+        <li>
+          <Link
+            href="/activity/import"
+            className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] active:bg-surface-3"
+          >
+            <IconTile>
+              <HeartPulse />
+            </IconTile>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] leading-5 font-medium">Import from Apple Health</span>
+              <span className="block text-[13px] leading-[18px] text-muted-foreground">Workouts, active energy and weigh-ins. Read on your device.</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+          </Link>
+        </li>
+      </ListGroup>
       <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
         <ActivityContent />
       </Suspense>
@@ -47,12 +62,16 @@ async function ActivityContent() {
   return (
     <>
       <HealthSyncCard status={sync} />
-      <section className="rounded-xl border bg-card p-4">
-        <h2 className="mb-4 text-lg font-semibold">Add activity</h2>
-        <AddActivityForm today={today} weightKg={weightKg} imported={imported} unit={units.weight} />
+      <section className="grid gap-3">
+        <SectionHeader title="Add activity" />
+        <Card>
+          <CardContent>
+            <AddActivityForm today={today} weightKg={weightKg} imported={imported} unit={units.weight} />
+          </CardContent>
+        </Card>
       </section>
       <section className="grid gap-3">
-        <h2 className="text-lg font-semibold">Last 30 days</h2>
+        <SectionHeader title="Last 30 days" />
         <ActivityList rows={rows} />
       </section>
     </>

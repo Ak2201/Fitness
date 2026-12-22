@@ -30,7 +30,8 @@ export const metadata: Metadata = { title: "Progress" };
 
 export default function ProgressPage() {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+    // Bottom padding on a phone: the quick-log "+" floats bottom-right, so the last row can scroll clear of it.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pb-14 md:pb-0">
       <PageHeader title="Progress" />
       <Suspense fallback={<PageSkeleton cards={3} />}>
         <ProgressContent />

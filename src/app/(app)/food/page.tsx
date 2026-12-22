@@ -5,6 +5,7 @@ import { ChefHat, ChevronRight, Sparkles } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { CopyDayCard } from "@/components/food/CopyDayCard";
 import { DayRings } from "@/components/food/DayRings";
+import { FastingCard } from "@/components/food/FastingCard";
 import { MealCard } from "@/components/food/MealCard";
 import { MealMenu } from "@/components/food/MealMenu";
 import { WaterCard } from "@/components/food/WaterCard";
@@ -109,6 +110,7 @@ async function FoodDay({ searchParams }: { searchParams: PageProps<"/food">["sea
       ))}
 
       <WaterCard date={date} amounts={(water.data ?? []).map((w) => w.ml)} goalMl={profile.data?.water_goal_ml ?? DEFAULT_WATER_GOAL_ML} />
+      <FastingCard />
 
       <nav className="grid grid-cols-2 gap-2" aria-label="Food tools">
         <Link href="/food/plan" className="flex items-center gap-2 rounded-2xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">

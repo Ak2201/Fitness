@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Activity, ChevronRight, CircleAlert, Scale, Utensils } from "lucide-react";
+import { Activity, CalendarCheck, ChevronRight, CircleAlert, ClipboardList, Scale, Utensils } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { ListGroup, ListRow } from "@/components/ui/list";
 import { InstallTip } from "@/components/pwa/InstallTip";
 import { TodayOverview } from "@/components/today/TodayOverview";
 import { TodayDate } from "@/components/today/TodayDate";
@@ -28,12 +30,9 @@ export const metadata: Metadata = { title: "Today" };
 
 export default function TodayPage() {
   return (
-    <div className="grid gap-5">
-      <InstallTip />
-      <Suspense fallback={<PageSkeleton />}>
-        <TodayContent />
-      </Suspense>
-    </div>
+    <Suspense fallback={<PageSkeleton />}>
+      <TodayContent />
+    </Suspense>
   );
 }
 
@@ -87,22 +86,9 @@ async function TodayContent() {
 
   return (
     // minmax(0,1fr): long one-line summaries truncate instead of widening the page past the phone screen.
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <header>
-        <p className="text-sm text-muted-foreground">
-          <TodayDate />
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {profile?.display_name ? `Hi, ${profile.display_name}` : "Today"}
-        </h1>
-      </header>
-
-      <Suspense fallback={null}><DailyScoreSection /></Suspense>
-      <AdjustmentCard actionableOnly unit={units.weight} />
-      {goal && <GoalDateCard view={goal} unit={units.weight} />}
-      <Link href="/progress/week" className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:bg-muted">
-        Your week so far <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </Link>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader overline={<TodayDate />} title={profile?.display_name ? `Hi, ${profile.display_name}` : "Today"} wrap />
+      <InstallTip />
 
       <TodayOverview
         base={{ calories: plan.calorie_target, proteinG: plan.protein_g, fatG: plan.fat_g, carbG: plan.carb_g }}
@@ -111,63 +97,67 @@ async function TodayContent() {
         eaten={{ kcal: Math.round(eaten.kcal), protein: Math.round(eaten.protein), carbs: Math.round(eaten.carbs), fat: Math.round(eaten.fat) }}
       />
 
-      <Link href="/food" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">
-        <Utensils className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-        <div className="min-w-0 flex-1 text-sm">
-          <p className="font-medium">{todayLogs.length ? "Today's food" : "Log your first meal"}</p>
-          <p className="truncate text-muted-foreground tabular-nums">
-            {mealKcal.map((m) => `${MEAL_LABELS[m.meal]} ${m.kcal}`).join(" · ")}
-          </p>
-        </div>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </Link>
+      <Suspense fallback={null}><DailyScoreSection /></Suspense>
+      <AdjustmentCard actionableOnly unit={units.weight} />
+      {goal && <GoalDateCard view={goal} unit={units.weight} />}
 
       {plan.safety_flags.length > 0 && (
         <Link
           href={`/plan/${plan.id}`}
-          className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-sm"
+          className="flex min-h-12 items-center gap-2.5 rounded-xl bg-warning-soft p-3.5 text-sm transition-transform duration-(--dur-fast) active:scale-[0.98]"
         >
-          <CircleAlert className="size-4 shrink-0 text-amber-600" aria-hidden />
-          Your plan has {plan.safety_flags.length === 1 ? "a warning" : `${plan.safety_flags.length} warnings`} to review.
-          <ChevronRight className="ml-auto size-4" aria-hidden />
+          <CircleAlert className="size-[18px] shrink-0 text-warning-text" aria-hidden />
+          <span className="min-w-0 flex-1">
+            Your plan has {plan.safety_flags.length === 1 ? "a warning" : `${plan.safety_flags.length} warnings`} to review.
+          </span>
+          <ChevronRight className="size-4 shrink-0" aria-hidden />
         </Link>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Link href={`/plan/${plan.id}`} className="rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">
-          <p className="text-sm text-muted-foreground">Your plan</p>
-          <p className="mt-0.5 flex items-center justify-between font-medium">
-            v{plan.version} · {plan.training_days} days/week
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-          </p>
-        </Link>
-        <Link href="/progress" className="rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Scale className="size-4" aria-hidden /> Weight
-            <span className="ml-auto text-xs font-medium text-primary">+ Weight</span>
-          </p>
-          <p className="mt-0.5 font-medium tabular-nums">
-            {weight ? formatBodyWeight(Number(weight.weight_kg), units.weight) : "—"}
-            {plan.target_weight_kg !== null && plan.goal !== "maintain" && (
-              <span className="font-normal text-muted-foreground"> → {formatBodyWeight(Number(plan.target_weight_kg), units.weight)}</span>
-            )}
-          </p>
-          {weekAvg && <p className="text-xs text-muted-foreground tabular-nums">7-day avg {formatBodyWeight(weekAvg.avgKg, units.weight)}</p>}
-        </Link>
-      </div>
-      <Link href="/activity" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors hover:bg-muted/50">
-        <Activity className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-        <div className="min-w-0 flex-1 text-sm">
-          <p className="font-medium">
-            Activity {activityKcal > 0 ? <span className="tabular-nums">· {activityKcal} kcal</span> : <span className="font-normal text-muted-foreground">· add cardio or import Apple Health</span>}
-          </p>
-          <p className="text-muted-foreground tabular-nums">
-            Burned ≈ {todayBalance.burned.toLocaleString("en-US")} kcal{todayBalance.basis === "estimate" ? " (estimate)" : ""}
-            {todayBalance.balance !== null && ` · balance ${todayBalance.balance > 0 ? "+" : todayBalance.balance < 0 ? "−" : ""}${Math.abs(todayBalance.balance)} so far`}
-          </p>
-        </div>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </Link>
+      <ListGroup>
+        <ListRow
+          href="/food"
+          icon={<Utensils />}
+          title={todayLogs.length ? "Today's food" : "Log your first meal"}
+          subtitle={<span className="tabular-nums">{mealKcal.map((m) => `${MEAL_LABELS[m.meal]} ${m.kcal}`).join(" · ")}</span>}
+        />
+        <ListRow
+          href="/progress"
+          icon={<Scale />}
+          title="Weight"
+          subtitle={<span className="font-medium text-brand-text">+ Weight</span>}
+          trailing={
+            // Weights sit at the trailing edge on two lines, so the row still fits a 360 px screen in lb.
+            <span className="grid shrink-0 justify-items-end gap-0.5 text-right tabular-nums">
+              <span className="text-sm font-medium">
+                {weight ? formatBodyWeight(Number(weight.weight_kg), units.weight) : "—"}
+                {plan.target_weight_kg !== null && plan.goal !== "maintain" && (
+                  <span className="font-normal text-muted-foreground"> → {formatBodyWeight(Number(plan.target_weight_kg), units.weight)}</span>
+                )}
+              </span>
+              {weekAvg && <span className="text-[13px] leading-[18px] text-muted-foreground">7-day avg {formatBodyWeight(weekAvg.avgKg, units.weight)}</span>}
+            </span>
+          }
+        />
+        <ListRow
+          href="/activity"
+          icon={<Activity />}
+          // The shared row cuts long lines short; these two carry numbers, so they wrap as they did before.
+          title={
+            <span className="block whitespace-normal">
+              Activity {activityKcal > 0 ? <span className="tabular-nums">· {activityKcal} kcal</span> : <span className="font-normal text-muted-foreground">· add cardio or import Apple Health</span>}
+            </span>
+          }
+          subtitle={
+            <span className="block whitespace-normal tabular-nums">
+              Burned ≈ {todayBalance.burned.toLocaleString("en-US")} kcal{todayBalance.basis === "estimate" ? " (estimate)" : ""}
+              {todayBalance.balance !== null && ` · balance ${todayBalance.balance > 0 ? "+" : todayBalance.balance < 0 ? "−" : ""}${Math.abs(todayBalance.balance)} so far`}
+            </span>
+          }
+        />
+        <ListRow href="/progress/week" icon={<CalendarCheck />} title="Your week so far" />
+        <ListRow href={`/plan/${plan.id}`} icon={<ClipboardList />} title="Your plan" value={`v${plan.version} · ${plan.training_days} days/week`} />
+      </ListGroup>
     </div>
   );
 }

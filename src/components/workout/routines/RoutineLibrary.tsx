@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { startWorkout } from "@/app/(app)/workout/actions";
 import { copyPlanSession, createFolder, deleteFolder, moveFolder, renameFolder, startRoutine } from "@/app/(app)/workout/routines/actions";
-import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/layout/SectionHeader";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { StatusMessage } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 import { Sheet } from "../Sheet";
 import { RoutineMenu } from "./RoutineMenu";
@@ -32,6 +36,11 @@ export interface PlanSessionItem {
 }
 
 const STORAGE_KEY = "routines.collapsed";
+const ROUTINE_CARD = "grid gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card";
+const GROUP_TOGGLE =
+  "flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg text-left text-sm font-semibold text-muted-foreground transition-colors duration-(--dur-fast) hover:text-foreground";
+/** 36 px tall with the touch area stretched to 44 px. */
+const SMALL_ACTION = "relative px-2 after:absolute after:inset-x-0 after:-inset-y-1";
 const counts = (exercises: number, sets: number) => `${exercises} ${exercises === 1 ? "exercise" : "exercises"} · ${sets} ${sets === 1 ? "set" : "sets"}`;
 
 /**
@@ -115,31 +124,26 @@ export function RoutineLibrary({
 
   return (
     <section className="grid gap-3" aria-labelledby="routines-heading">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="routines-heading" className="text-lg font-semibold">
-          Routines
-        </h2>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Link
-          href="/workout/routines/new"
-          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-muted text-sm font-semibold transition-colors hover:bg-muted/70"
-        >
-          <ClipboardList className="size-5 text-brand-text" aria-hidden /> New routine
-        </Link>
-        <button
-          type="button"
-          onClick={() => setCreatingFolder(true)}
-          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-muted text-sm font-semibold transition-colors hover:bg-muted/70"
-        >
-          <FolderPlus className="size-5 text-brand-text" aria-hidden /> New folder
-        </button>
-      </div>
+      <SectionHeader
+        id="routines-heading"
+        title="Routines"
+        className="min-h-11 flex-wrap"
+        action={
+          <div className="-mr-2 flex shrink-0 items-center">
+            <Link href="/workout/routines/new" className={buttonVariants({ variant: "ghost", size: "sm", className: SMALL_ACTION })}>
+              <ClipboardList className="text-brand-text" aria-hidden /> New routine
+            </Link>
+            <Button type="button" variant="ghost" size="sm" className={SMALL_ACTION} onClick={() => setCreatingFolder(true)}>
+              <FolderPlus className="text-brand-text" aria-hidden /> New folder
+            </Button>
+          </div>
+        }
+      />
 
       {openWorkout && (
         <p className="text-sm text-muted-foreground">
           Finish or discard{" "}
-          <Link href={`/workout/log/${openWorkout.id}`} className="font-medium text-primary underline">
+          <Link href={`/workout/log/${openWorkout.id}`} className="font-medium text-brand-text underline underline-offset-4">
             {openWorkout.name}
           </Link>{" "}
           to start another workout.
@@ -152,55 +156,52 @@ export function RoutineLibrary({
         return (
           <div key={g.key} className="grid gap-2">
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => toggle(g.key)}
-                aria-expanded={open}
-                className="flex flex-1 items-center gap-2 rounded-lg py-1.5 text-left text-sm font-semibold text-muted-foreground hover:text-foreground"
-              >
-                <ChevronDown className={cn("size-4 transition-transform", !open && "-rotate-90")} aria-hidden />
-                {g.folder && <Folder className="size-4" aria-hidden />}
-                {g.title} <span className="font-normal">({g.items.length})</span>
+              <button type="button" onClick={() => toggle(g.key)} aria-expanded={open} className={GROUP_TOGGLE}>
+                <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-(--dur-base)", !open && "-rotate-90")} aria-hidden />
+                {g.folder && <Folder className="size-4 shrink-0" aria-hidden />}
+                <span className="min-w-0 truncate">
+                  {g.title} <span className="font-normal tabular-nums">({g.items.length})</span>
+                </span>
               </button>
               {g.folder && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setFolderMenu(g.folder!.id)}
-                  className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                  className="-mr-2 shrink-0 text-muted-foreground"
                   aria-label={`${g.folder.name} folder options`}
                 >
                   <MoreHorizontal className="size-5" aria-hidden />
-                </button>
+                </Button>
               )}
             </div>
             {open &&
               (g.items.length ? (
-                <ul className="grid gap-2">
+                <ul className="grid gap-3">
                   {g.items.map((r) => (
-                    <li key={r.id} className="grid gap-3 rounded-2xl border bg-card p-4">
+                    <li key={r.id} className={ROUTINE_CARD}>
                       <div className="flex items-start justify-between gap-2">
-                        <Link href={`/workout/routines/${r.id}`} className="min-w-0 flex-1">
-                          <p className="text-base font-semibold hover:underline">{r.name}</p>
-                          <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{r.exerciseNames.join(", ")}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">{counts(r.exerciseCount, r.setCount)}</p>
+                        <Link href={`/workout/routines/${r.id}`} className="group/routine min-w-0 flex-1 rounded-md">
+                          <p className="text-base font-semibold group-hover/routine:underline">{r.name}</p>
+                          <p className="mt-0.5 line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">{r.exerciseNames.join(", ")}</p>
+                          <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground tabular-nums">{counts(r.exerciseCount, r.setCount)}</p>
                         </Link>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => setMenuFor(r.id)}
-                          className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                          className="-mt-2 -mr-2 shrink-0 text-muted-foreground"
                           aria-label={`${r.name} options`}
                         >
                           <MoreHorizontal className="size-5" aria-hidden />
-                        </button>
+                        </Button>
                       </div>
                       {!openWorkout && (
                         <form action={startRoutine}>
                           <input type="hidden" name="routineId" value={r.id} />
-                          <Button
-                            type="submit"
-                            className="h-11 w-full bg-brand font-semibold text-brand-foreground hover:bg-brand/90"
-                            aria-label={`Start ${r.name}`}
-                          >
+                          <Button type="submit" variant="tonal" className="w-full" aria-label={`Start ${r.name}`}>
                             <Play aria-hidden /> Start routine
                           </Button>
                         </form>
@@ -209,11 +210,11 @@ export function RoutineLibrary({
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
+                <EmptyState icon={ClipboardList} className="py-5 [&>p]:max-w-[40ch]">
                   {g.folder
                     ? "No routines in this folder yet. Use a routine's options to move it here."
                     : "Save the workouts you repeat as routines to start them in one tap."}
-                </p>
+                </EmptyState>
               ))}
           </div>
         );
@@ -221,44 +222,39 @@ export function RoutineLibrary({
 
       {planSessions.length > 0 && (
         <div className="grid gap-2">
-          <button
-            type="button"
-            onClick={() => toggle("plan")}
-            aria-expanded={!collapsed.has("plan")}
-            className="flex items-center gap-2 rounded-lg py-1.5 text-left text-sm font-semibold text-muted-foreground hover:text-foreground"
-          >
-            <ChevronDown className={cn("size-4 transition-transform", collapsed.has("plan") && "-rotate-90")} aria-hidden />
-            My plan <span className="font-normal">({planSessions.length})</span>
+          <button type="button" onClick={() => toggle("plan")} aria-expanded={!collapsed.has("plan")} className={GROUP_TOGGLE}>
+            <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-(--dur-base)", collapsed.has("plan") && "-rotate-90")} aria-hidden />
+            <span className="min-w-0 truncate">
+              My plan <span className="font-normal tabular-nums">({planSessions.length})</span>
+            </span>
           </button>
           {!collapsed.has("plan") && (
-            <ul className="grid gap-2">
+            <ul className="grid gap-3">
               {planSessions.map((s) => (
-                <li key={s.id} className="grid gap-3 rounded-2xl border bg-card p-4">
+                <li key={s.id} className={ROUTINE_CARD}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-base font-semibold">{s.name}</p>
-                      <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{s.exerciseNames.join(", ")}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{counts(s.exerciseCount, s.setCount)} · targets from your plan</p>
+                      <p className="mt-0.5 line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">{s.exerciseNames.join(", ")}</p>
+                      <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground tabular-nums">{counts(s.exerciseCount, s.setCount)} · targets from your plan</p>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       disabled={pending}
                       onClick={() => copy(s.id)}
-                      className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-50"
+                      className="-mt-2 -mr-2 shrink-0 text-muted-foreground"
                       aria-label={`Copy ${s.name} to my routines`}
                       title="Copy to my routines"
                     >
                       <ClipboardCopy className="size-5" aria-hidden />
-                    </button>
+                    </Button>
                   </div>
                   {!openWorkout && (
                     <form action={startWorkout}>
                       <input type="hidden" name="sessionId" value={s.id} />
-                      <Button
-                        type="submit"
-                        className="h-11 w-full bg-brand font-semibold text-brand-foreground hover:bg-brand/90"
-                        aria-label={`Start ${s.name}`}
-                      >
+                      <Button type="submit" variant="tonal" className="w-full" aria-label={`Start ${s.name}`}>
                         <Play aria-hidden /> Start routine
                       </Button>
                     </form>
@@ -271,9 +267,9 @@ export function RoutineLibrary({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage tone="error" role="alert">
           {error}
-        </p>
+        </StatusMessage>
       )}
 
       {menuRoutine && menuGroup && (
@@ -317,7 +313,7 @@ function FolderNameSheet({
   return (
     <Sheet open onClose={onClose} title={title}>
       <form
-        className="grid gap-3"
+        className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           start(async () => {
@@ -330,20 +326,14 @@ function FolderNameSheet({
       >
         <label className="grid gap-1.5 text-sm font-medium">
           Folder name
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={40}
-            required
-            className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal"
-          />
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className="font-normal" />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <StatusMessage tone="error" role="alert">
             {error}
-          </p>
+          </StatusMessage>
         )}
-        <Button type="submit" className="h-11" disabled={pending}>
+        <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Saving…" : "Save folder"}
         </Button>
       </form>
@@ -368,7 +358,8 @@ function FolderMenu({
   const [view, setView] = useState<"menu" | "rename" | "delete">("menu");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const item = "flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left font-medium hover:bg-muted disabled:opacity-50";
+  const item =
+    "flex min-h-14 w-full items-center gap-3 px-4 text-left text-[15px] leading-5 font-medium transition-colors duration-(--dur-fast) hover:bg-surface-2 active:bg-surface-3 focus-visible:outline-offset-[-2px] disabled:opacity-45 [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
     start(async () => {
       const r = await fn();
@@ -382,55 +373,55 @@ function FolderMenu({
   return (
     <Sheet open onClose={onClose} title={folder.name}>
       {view === "menu" ? (
-        <div className="grid gap-1">
+        <div className="-mx-4 grid divide-y divide-border/70">
           <button type="button" className={item} onClick={() => setView("rename")}>
-            <Pencil className="size-5" aria-hidden /> Rename folder
+            <Pencil aria-hidden /> Rename folder
           </button>
           {!isFirst && (
             <button type="button" className={item} disabled={pending} onClick={() => run(() => moveFolder({ id: folder.id, direction: "up" }))}>
-              <ArrowUp className="size-5" aria-hidden /> Move up
+              <ArrowUp aria-hidden /> Move up
             </button>
           )}
           {!isLast && (
             <button type="button" className={item} disabled={pending} onClick={() => run(() => moveFolder({ id: folder.id, direction: "down" }))}>
-              <ArrowDown className="size-5" aria-hidden /> Move down
+              <ArrowDown aria-hidden /> Move down
             </button>
           )}
-          <button type="button" className={cn(item, "text-destructive")} onClick={() => setView("delete")}>
-            <Trash2 className="size-5" aria-hidden /> Delete folder
+          <button type="button" className={cn(item, "text-danger-text [&_svg]:text-danger-text")} onClick={() => setView("delete")}>
+            <Trash2 aria-hidden /> Delete folder
           </button>
         </div>
       ) : (
-        <div role="alertdialog" aria-labelledby="delete-folder-q" className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+        <div role="alertdialog" aria-labelledby="delete-folder-q" className="grid gap-3 rounded-xl bg-danger-soft p-4">
           <p id="delete-folder-q" className="text-sm font-medium">
             Delete the folder &ldquo;{folder.name}&rdquo;?
             {routineCount > 0 &&
               ` Its ${routineCount} ${routineCount === 1 ? "routine" : "routines"} can stay (moved out of the folder) or be deleted with it.`}
           </p>
           <div className="grid gap-2">
-            <Button variant="destructive" className="h-10" disabled={pending} onClick={() => run(() => deleteFolder({ id: folder.id, deleteRoutines: false }))}>
+            <Button variant="destructive-solid" disabled={pending} onClick={() => run(() => deleteFolder({ id: folder.id, deleteRoutines: false }))}>
               {routineCount > 0 ? "Delete folder, keep routines" : "Yes, delete"}
             </Button>
             {routineCount > 0 && (
               <Button
                 variant="outline"
-                className="h-10 border-destructive/50 text-destructive"
+                className="text-danger-text"
                 disabled={pending}
                 onClick={() => run(() => deleteFolder({ id: folder.id, deleteRoutines: true }))}
               >
                 Delete folder and its routines
               </Button>
             )}
-            <Button variant="ghost" className="h-10" disabled={pending} onClick={() => setView("menu")}>
+            <Button variant="outline" disabled={pending} onClick={() => setView("menu")}>
               Cancel
             </Button>
           </div>
         </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage tone="error" role="alert">
           {error}
-        </p>
+        </StatusMessage>
       )}
     </Sheet>
   );

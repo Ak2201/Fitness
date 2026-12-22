@@ -10,7 +10,7 @@ export function RoutineOptionsButton({ routine, folders }: { routine: { id: stri
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" size="sm" className="h-9" onClick={() => setOpen(true)} aria-label={`${routine.name} options`}>
+      <Button variant="ghost" size="icon" className="text-muted-foreground" onClick={() => setOpen(true)} aria-label={`${routine.name} options`}>
         <MoreHorizontal aria-hidden />
       </Button>
       {open && <RoutineMenu routine={routine} folders={folders} onClose={() => setOpen(false)} afterDelete="/workout" />}

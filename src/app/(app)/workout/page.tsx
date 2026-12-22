@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BarChart3, BookOpen, CalendarDays, ChevronRight, Flame, Plus, TriangleAlert } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, ChevronRight, Dumbbell, Flame, Plus, TriangleAlert } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionHeader, sectionActionLink } from "@/components/layout/SectionHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { CardioPlanCard } from "@/components/training/CardioPlanCard";
 import { GenerateScheduleForm } from "@/components/training/GenerateScheduleForm";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconTile } from "@/components/ui/icon-tile";
 import { RecoveryMapSection } from "@/components/workout/RecoveryMapSection";
 import { RoutineLibrary, type PlanSessionItem } from "@/components/workout/routines/RoutineLibrary";
 import { StartWorkoutForm } from "@/components/workout/StartWorkoutForm";
@@ -23,25 +28,30 @@ import { getUnits } from "@/lib/units/queries";
 import { HistoryList } from "@/components/workout/HistoryList";
 import { getRoutineLibrary } from "@/lib/workouts/routineQueries";
 import { getUpcoming } from "@/lib/workouts/upcoming";
-import { cn } from "@/lib/utils";
 import { startEmptyWorkout } from "./actions";
 
 export const metadata: Metadata = { title: "Workout" };
 
+const HERO = "grid gap-4 rounded-3xl border border-border/70 bg-card p-5 shadow-raised";
+/** Small header links: 36 px tall with the touch area stretched to 44 px. */
+const HEADER_LINK = "relative px-2.5 after:absolute after:inset-x-0 after:-inset-y-1";
+
 export default function WorkoutPage() {
   return (
-    <div className="grid gap-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Workout</h1>
-        <div className="flex gap-1">
-          <Link href="/workout/stats" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-9 text-muted-foreground")}>
-            <BarChart3 aria-hidden /> Statistics
-          </Link>
-          <Link href="/workout/exercises" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "h-9 text-muted-foreground")}>
-            <BookOpen aria-hidden /> Exercises
-          </Link>
-        </div>
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader
+        title="Workout"
+        actions={
+          <>
+            <Link href="/workout/stats" className={buttonVariants({ variant: "secondary", size: "sm", className: HEADER_LINK })}>
+              <BarChart3 aria-hidden /> Statistics
+            </Link>
+            <Link href="/workout/exercises" className={buttonVariants({ variant: "secondary", size: "sm", className: HEADER_LINK })}>
+              <BookOpen aria-hidden /> Exercises
+            </Link>
+          </>
+        }
+      />
       <Suspense fallback={<PageSkeleton hero={false} cards={4} />}>
         <WorkoutContent />
       </Suspense>
@@ -57,18 +67,17 @@ async function WorkoutContent() {
     const streak = weekStreak(today, recent.map((w) => w.performed_on));
     return (
       <>
-        {streak > 0 && (
-          <p className="flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400">
-            <Flame className="size-4" aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
-          </p>
-        )}
-        <Link href="/onboarding" className="flex items-center justify-between rounded-xl border bg-card px-4 py-4 font-medium">
-          Set up your plan to get a workout schedule <ChevronRight className="size-4" aria-hidden />
+        <Streak weeks={streak} />
+        <Link
+          href="/onboarding"
+          className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 text-[15px] leading-5 font-medium shadow-card transition-colors duration-(--dur-fast) hover:bg-surface-2"
+        >
+          <span className="min-w-0">Set up your plan to get a workout schedule</span> <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
         </Link>
         {open ? <StartWorkoutForm sessionId="" openWorkout={{ id: open.id, name: open.name }} /> : <QuickStart />}
         <RecoveryMapSection />
         <Routines open={open} sessions={[]} />
-        <RecentHistory today={today} recent={recent} streak={0} />
+        <RecentHistory today={today} recent={recent} />
       </>
     );
   }
@@ -91,10 +100,13 @@ async function WorkoutContent() {
 
   return (
     <>
+      <Streak weeks={streak} />
       {open ? (
-        <section className="grid gap-2 rounded-2xl border border-brand/40 bg-brand/5 p-4">
-          <p className="text-sm font-medium text-brand-text">In progress</p>
-          <p className="text-xl font-semibold">{open.name}</p>
+        <section className={HERO}>
+          <div className="grid min-w-0 gap-1">
+            <p className="type-overline text-brand-text">In progress</p>
+            <p className="type-title">{open.name}</p>
+          </div>
           <StartWorkoutForm sessionId={open.session_id ?? ""} openWorkout={{ id: open.id, name: open.name }} />
         </section>
       ) : (
@@ -102,13 +114,13 @@ async function WorkoutContent() {
       )}
 
       {!open && next?.session && (
-        <section className="grid gap-3 rounded-2xl border bg-card p-4" aria-labelledby="up-next">
-          <div>
-            <p className="text-sm text-muted-foreground">{next.isToday ? "Today" : `Up next · ${shortDay(next.date, next.dayOfWeek)}`}</p>
-            <p id="up-next" className="text-xl font-semibold">
+        <section className={HERO} aria-labelledby="up-next">
+          <div className="grid min-w-0 gap-1">
+            <p className="type-overline text-muted-foreground">{next.isToday ? "Today" : `Up next · ${shortDay(next.date, next.dayOfWeek)}`}</p>
+            <p id="up-next" className="type-title">
               {next.session.name}
             </p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">
               {sessionInfo.get(next.session.id)?.exerciseCount} exercises · ~{sessionInfo.get(next.session.id)?.minutes} min · every set has a target
             </p>
           </div>
@@ -125,9 +137,9 @@ async function WorkoutContent() {
       <Routines open={open} sessions={loaded.sessions.filter((x) => x.kind === "lifting" && x.exercises.length > 0)} />
 
       {upcoming.behind > 0 && (
-        <p className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 px-3 py-2.5 text-sm">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
-          <span>
+        <p className="flex items-start gap-2.5 rounded-xl bg-warning-soft p-3.5 text-sm">
+          <TriangleAlert className="mt-px size-[18px] shrink-0 text-warning-text" aria-hidden />
+          <span className="min-w-0">
             {upcoming.behind} {upcoming.behind === 1 ? "session was" : "sessions were"} missed, so your next sessions moved forward. Nothing is skipped. Your goal date
             takes this into account.
           </span>
@@ -136,52 +148,49 @@ async function WorkoutContent() {
 
       <ScheduleAndHistory>
         <section className="grid gap-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">Next 7 days</h2>
-            <Link href="/more/schedule" className="flex items-center gap-1 text-sm text-primary hover:underline">
-              <CalendarDays className="size-4" aria-hidden /> Change days
-            </Link>
-          </div>
+          <SectionHeader
+            title="Next 7 days"
+            action={
+              <Link href="/more/schedule" className={sectionActionLink}>
+                <CalendarDays className="size-4" aria-hidden /> Change days
+              </Link>
+            }
+          />
           <UpcomingWeek days={upcoming.days} sessionInfo={sessionInfo} cardio={loaded.program.cardio_plan.sessions} />
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
             {SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}. Every {loaded.program.deload_every_weeks}th week is a lighter deload week.
           </p>
         </section>
 
         <section className="grid gap-3">
-          <h2 className="text-lg font-semibold">Cardio</h2>
+          <SectionHeader title="Cardio" />
           <CardioPlanCard plan={loaded.program.cardio_plan} />
         </section>
 
-        <RecentHistory today={today} recent={recent} streak={streak} />
+        <RecentHistory today={today} recent={recent} />
       </ScheduleAndHistory>
     </>
   );
 }
 
 /** The last five weeks as a calendar, the latest workouts with their totals, and a link to all of them. */
-async function RecentHistory({ today, recent, streak }: { today: string; recent: { id: string; name: string; performed_on: string }[]; streak: number }) {
+async function RecentHistory({ today, recent }: { today: string; recent: { id: string; name: string; performed_on: string }[] }) {
   const { supabase, userId } = await requireUser();
   const [items, units] = await Promise.all([getWorkoutsBetween(supabase, addDays(today, -35), today), getUnits(supabase, userId)]);
   return (
     <section className="grid gap-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">History</h2>
-        <div className="flex items-center gap-3">
-          {streak > 0 && (
-            <p className="flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400">
-              <Flame className="size-4" aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
-            </p>
-          )}
-          {recent.length > 0 && (
-            <Link href="/workout/history" className="text-sm text-primary hover:underline">
+      <SectionHeader
+        title="History"
+        action={
+          recent.length > 0 ? (
+            <Link href="/workout/history" className={sectionActionLink}>
               See all
             </Link>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
       <WorkoutCalendar today={today} workouts={recent.filter((w) => w.performed_on >= addDays(today, -35))} />
-      {items.length ? <HistoryList items={items.slice(0, 5)} units={units} /> : <p className="text-sm text-muted-foreground">Finished workouts will show up here.</p>}
+      {items.length ? <HistoryList items={items.slice(0, 5)} units={units} /> : <EmptyState icon={Dumbbell}>Finished workouts will show up here.</EmptyState>}
     </section>
   );
 }
@@ -230,12 +239,10 @@ async function Routines({
 /** One big "start from scratch" button, like a gym app's quick start. */
 function QuickStart() {
   return (
-    <section className="grid gap-2" aria-labelledby="quick-start">
-      <h2 id="quick-start" className="text-sm font-semibold text-muted-foreground">
-        Quick start
-      </h2>
+    <section className="grid gap-3" aria-labelledby="quick-start">
+      <SectionHeader id="quick-start" title="Quick start" />
       <form action={startEmptyWorkout}>
-        <Button type="submit" variant="secondary" className="h-12 w-full justify-start gap-3 rounded-xl px-4 text-base font-semibold">
+        <Button type="submit" variant="secondary" size="lg" className="w-full justify-start gap-3 px-4">
           <Plus className="text-brand-text" aria-hidden /> Start an empty workout
         </Button>
       </form>
@@ -246,14 +253,25 @@ function QuickStart() {
 /** The week ahead, cardio and history, folded under the routines so starting a workout comes first. */
 function ScheduleAndHistory({ children }: { children: React.ReactNode }) {
   return (
-    <details className="group rounded-2xl border bg-card">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3.5 font-semibold [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center gap-2">
-          <CalendarDays className="size-5 text-brand-text" aria-hidden /> Schedule &amp; history
-        </span>
-        <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+    <details className="group">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-card transition-colors duration-(--dur-fast) hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <IconTile tone="brand">
+          <CalendarDays />
+        </IconTile>
+        <span className="min-w-0 flex-1 truncate text-[15px] leading-5 font-medium">Schedule &amp; history</span>
+        <ChevronRight className="size-4 shrink-0 text-subtle transition-transform duration-(--dur-base) group-open:rotate-90" aria-hidden />
       </summary>
-      <div className="grid gap-5 px-4 pb-4">{children}</div>
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6">{children}</div>
     </details>
+  );
+}
+
+/** "N weeks in a row", shown under the title while the streak is alive. */
+function Streak({ weeks }: { weeks: number }) {
+  if (weeks <= 0) return null;
+  return (
+    <Badge variant="brand" className="-mt-4 h-6 gap-1 px-2 text-xs">
+      <Flame aria-hidden /> {weeks} {weeks === 1 ? "week" : "weeks"} in a row
+    </Badge>
   );
 }

@@ -1,16 +1,18 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Copy, FolderInput, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, FolderInput, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteRoutine, duplicateRoutine, moveRoutine, moveRoutineToFolder } from "@/app/(app)/workout/routines/actions";
 import { Button } from "@/components/ui/button";
+import { StatusMessage } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 import { Sheet } from "../Sheet";
 
 type View = "menu" | "move" | "delete";
-const item = "flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left font-medium hover:bg-muted disabled:opacity-50";
+const item =
+  "flex min-h-14 w-full items-center gap-3 px-4 text-left text-[15px] leading-5 font-medium transition-colors duration-(--dur-fast) hover:bg-surface-2 active:bg-surface-3 focus-visible:outline-offset-[-2px] disabled:opacity-45 [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
 
 /** Options for one routine: edit, duplicate, move to a folder, reorder, delete (with confirmation). */
 export function RoutineMenu({
@@ -47,72 +49,72 @@ export function RoutineMenu({
   return (
     <Sheet open onClose={onClose} title={routine.name}>
       {view === "menu" && (
-        <div className="grid gap-1">
+        <div className="-mx-4 grid divide-y divide-border/70">
           <Link href={`/workout/routines/${routine.id}/edit`} className={item}>
-            <Pencil className="size-5" aria-hidden /> Edit routine
+            <Pencil aria-hidden /> Edit routine
           </Link>
           <button type="button" className={item} disabled={pending} onClick={() => run(() => duplicateRoutine({ id: routine.id }))}>
-            <Copy className="size-5" aria-hidden /> Duplicate
+            <Copy aria-hidden /> Duplicate
           </button>
           <button type="button" className={item} disabled={pending} onClick={() => setView("move")}>
-            <FolderInput className="size-5" aria-hidden /> Move to folder
+            <FolderInput aria-hidden /> Move to folder
           </button>
           {!isFirst && (
             <button type="button" className={item} disabled={pending} onClick={() => run(() => moveRoutine({ id: routine.id, direction: "up" }))}>
-              <ArrowUp className="size-5" aria-hidden /> Move up
+              <ArrowUp aria-hidden /> Move up
             </button>
           )}
           {!isLast && (
             <button type="button" className={item} disabled={pending} onClick={() => run(() => moveRoutine({ id: routine.id, direction: "down" }))}>
-              <ArrowDown className="size-5" aria-hidden /> Move down
+              <ArrowDown aria-hidden /> Move down
             </button>
           )}
-          <button type="button" className={cn(item, "text-destructive")} disabled={pending} onClick={() => setView("delete")}>
-            <Trash2 className="size-5" aria-hidden /> Delete routine
+          <button type="button" className={cn(item, "text-danger-text [&_svg]:text-danger-text")} disabled={pending} onClick={() => setView("delete")}>
+            <Trash2 aria-hidden /> Delete routine
           </button>
         </div>
       )}
       {view === "move" && (
-        <div className="grid gap-1" role="group" aria-label="Choose a folder">
+        <div className="-mx-4 grid divide-y divide-border/70" role="group" aria-label="Choose a folder">
           {[{ id: null as string | null, name: "No folder" }, ...folders].map((f) => (
             <button
               key={f.id ?? "none"}
               type="button"
-              className={cn(item, f.id === routine.folderId && "bg-primary/5 text-primary")}
+              className={cn(item, f.id === routine.folderId && "bg-brand-soft hover:bg-brand-soft")}
               aria-pressed={f.id === routine.folderId}
               disabled={pending}
               onClick={() => run(() => moveRoutineToFolder({ id: routine.id, folderId: f.id }))}
             >
-              {f.name}
+              <span className="min-w-0 flex-1 truncate">{f.name}</span>
+              {f.id === routine.folderId && <Check className="text-brand-text!" aria-hidden />}
             </button>
           ))}
-          {folders.length === 0 && <p className="px-3 text-sm text-muted-foreground">Create a folder from the Routines list first.</p>}
+          {folders.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">Create a folder from the Routines list first.</p>}
         </div>
       )}
       {view === "delete" && (
-        <div role="alertdialog" aria-labelledby="delete-routine-q" className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+        <div role="alertdialog" aria-labelledby="delete-routine-q" className="grid gap-3 rounded-xl bg-danger-soft p-4">
           <p id="delete-routine-q" className="text-sm font-medium">
             Delete &ldquo;{routine.name}&rdquo;? Workouts you already logged from it are kept. This can&apos;t be undone.
           </p>
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" disabled={pending} onClick={() => setView("menu")}>
+              Keep it
+            </Button>
             <Button
-              variant="destructive"
-              className="h-10 flex-1"
+              variant="destructive-solid"
               disabled={pending}
               onClick={() => run(() => deleteRoutine({ id: routine.id }), afterDelete ? () => router.push(afterDelete) : undefined)}
             >
               {pending ? "Deleting…" : "Yes, delete"}
             </Button>
-            <Button variant="outline" className="h-10 flex-1" disabled={pending} onClick={() => setView("menu")}>
-              Keep it
-            </Button>
           </div>
         </div>
       )}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusMessage tone="error" role="alert">
           {error}
-        </p>
+        </StatusMessage>
       )}
     </Sheet>
   );

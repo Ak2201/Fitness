@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { ChevronRight, MapPin } from "lucide-react";
 import { ListGroup } from "@/components/ui/list";
+import { activityDayLabel } from "@/lib/activity/format";
 import { formatVolume, type Units } from "@/lib/units";
 import type { HistoryItem } from "@/lib/workouts/queries";
 import { formatElapsed } from "@/lib/workouts/viewModel";
 
-const fmtDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+// Fixed words, not locale formatting: this renders on the server and in the browser and must match (hydration).
+const fmtDay = activityDayLabel;
 
 /** Finished workouts as list rows: name, date, time, volume, sets, place and the exercises done. */
 export function HistoryList({ items, units }: { items: readonly HistoryItem[]; units: Units }) {

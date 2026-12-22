@@ -408,6 +408,8 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
     // Phase 15 screens.
     "/more/workout-settings", "/more/data/import", "/workout/routines", "/workout/routines/explore", "/workout/stats/year",
     "/workout/stats/report",
+    // Phase 16 screens.
+    "/workout/exercises/barbell-back-squat", "/more/workout-settings/avoid", "/more/connections",
   ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

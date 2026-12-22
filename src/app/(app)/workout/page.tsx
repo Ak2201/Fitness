@@ -6,6 +6,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { CardioPlanCard } from "@/components/training/CardioPlanCard";
 import { GenerateScheduleForm } from "@/components/training/GenerateScheduleForm";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { RecoveryMapSection } from "@/components/workout/RecoveryMapSection";
 import { RoutineLibrary, type PlanSessionItem } from "@/components/workout/routines/RoutineLibrary";
 import { StartWorkoutForm } from "@/components/workout/StartWorkoutForm";
 import { shortDay, UpcomingWeek } from "@/components/workout/UpcomingWeek";
@@ -65,6 +66,7 @@ async function WorkoutContent() {
           Set up your plan to get a workout schedule <ChevronRight className="size-4" aria-hidden />
         </Link>
         {open ? <StartWorkoutForm sessionId="" openWorkout={{ id: open.id, name: open.name }} /> : <QuickStart />}
+        <RecoveryMapSection />
         <Routines open={open} sessions={[]} />
         <RecentHistory today={today} recent={recent} streak={0} />
       </>
@@ -117,6 +119,8 @@ async function WorkoutContent() {
           )}
         </section>
       )}
+
+      <RecoveryMapSection />
 
       <Routines open={open} sessions={loaded.sessions.filter((x) => x.kind === "lifting" && x.exercises.length > 0)} />
 

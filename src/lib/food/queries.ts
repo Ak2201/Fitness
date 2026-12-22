@@ -21,7 +21,7 @@ export async function getRecentFoods(supabase: Client): Promise<RecentFood[]> {
 export async function getRecentAndFrequent(supabase: Client): Promise<{ recent: RecentFood[]; frequent: RecentFood[] }> {
   const { data, error } = await supabase
     .from("food_logs")
-    .select("source, source_id, name, brand, unit, grams_per_unit, unit_kcal, unit_protein, unit_carbs, unit_fat, quantity")
+    .select("source, source_id, name, brand, unit, grams_per_unit, unit_kcal, unit_protein, unit_carbs, unit_fat, unit_fiber_g, unit_sugar_g, unit_sodium_mg, quantity")
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) throw new Error(`getRecentFoods failed (${error.code})`);

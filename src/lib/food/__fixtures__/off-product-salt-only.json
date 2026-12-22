@@ -1,0 +1,22 @@
+{
+ "code": "8906001234561",
+ "status": 1,
+ "product": {
+  "code": "8906001234561",
+  "product_name": "Masala oats",
+  "brands": "Morning Bowl",
+  "serving_size": "40 g",
+  "serving_quantity": 40,
+  "nutriments": {
+   "energy-kcal_100g": 391,
+   "energy-kcal_unit": "kcal",
+   "proteins_100g": 11.5,
+   "carbohydrates_100g": 66.6,
+   "fat_100g": 8.6,
+   "fiber_100g": 9.2,
+   "sugars_100g": 4.1,
+   "salt_100g": 2.05,
+   "salt_unit": "g"
+  }
+ }
+}

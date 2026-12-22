@@ -1,8 +1,23 @@
-import { plausiblePer100g, round1 } from "./sanity";
-import type { FoodItem, Macros, Serving } from "./types";
+import { cleanExtra100g, plausiblePer100g, round1 } from "./sanity";
+import type { FoodItem, Macros, Nutrients, Serving } from "./types";
 
 /** USDA FoodData Central nutrient ids. */
-const N = { kcal: 1008, kcalAtwaterGeneral: 2047, kcalAtwaterSpecific: 2048, kJ: 1062, protein: 1003, fat: 1004, carbs: 1005 };
+const N = {
+  kcal: 1008,
+  kcalAtwaterGeneral: 2047,
+  kcalAtwaterSpecific: 2048,
+  kJ: 1062,
+  protein: 1003,
+  fat: 1004,
+  carbs: 1005,
+  /** Fiber, total dietary (g). */
+  fiber: 1079,
+  /** Total sugars incl. NLEA (g); Foundation foods use "Sugars, Total" (1063) instead. */
+  sugars: 2000,
+  sugarsTotal: 1063,
+  /** Sodium, Na (mg). */
+  sodium: 1093,
+};
 const KJ_PER_KCAL = 4.184;
 const GENERIC_TYPES = new Set(["Foundation", "SR Legacy", "Survey (FNDDS)"]);
 
@@ -40,6 +55,10 @@ function toMacros(m: NutrientMap): Macros | null {
     fat: round1(m.get(N.fat) ?? 0),
   };
   return plausiblePer100g(macros) ? macros : null;
+}
+
+function toExtra(m: NutrientMap): Nutrients | null {
+  return cleanExtra100g({ fiber: m.get(N.fiber), sugar: m.get(N.sugars) ?? m.get(N.sugarsTotal), sodiumMg: m.get(N.sodium) });
 }
 
 /** Branded descriptions are often ALL CAPS; make them readable. */
@@ -103,6 +122,7 @@ function toItem(f: UsdaFood, nutrients: NutrientMap, servings: Serving[]): FoodI
     kind: branded ? "branded" : "generic",
     note: null,
     per100g,
+    extra100g: toExtra(nutrients),
     servings,
   };
 }

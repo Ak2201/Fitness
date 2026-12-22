@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import offProduct from "./__fixtures__/off-product-prepared.json";
+import offSaltOnly from "./__fixtures__/off-product-salt-only.json";
 import offSearch from "./__fixtures__/off-search-maggi.json";
 import usdaBranded from "./__fixtures__/usda-food-branded.json";
 import usdaDal from "./__fixtures__/usda-food-fndds-dal.json";
+import usdaEgg from "./__fixtures__/usda-food-sr-egg.json";
 import usdaSrBanana from "./__fixtures__/usda-food-sr-banana.json";
 import usdaSearchBanana from "./__fixtures__/usda-search-banana.json";
 import usdaSearchDal from "./__fixtures__/usda-search-dal.json";
+import usdaSearchNutrients from "./__fixtures__/usda-search-nutrients.json";
 import { getOffProduct, normalizeOffProduct, OFF_USER_AGENT, searchOff } from "./openFoodFacts";
+import { cleanExtra100g } from "./sanity";
 import { getUsdaFood, normalizeUsdaFood, normalizeUsdaSearchFood, searchUsda } from "./usda";
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -159,5 +163,107 @@ describe("Open Food Facts converters", () => {
     const never = vi.fn();
     expect(await getOffProduct("12ab", { fetchImpl: never as unknown as typeof fetch })).toBeNull();
     expect(never).not.toHaveBeenCalled();
+  });
+});
+
+describe("fibre, sugar and sodium per 100 g", () => {
+  describe("cleanExtra100g", () => {
+    it("rounds fibre and sugar to 0.1 g and sodium to whole mg, keeping zeros", () => {
+      expect(cleanExtra100g({ fiber: 0, sugar: 1.857, sodiumMg: 1028.28 })).toEqual({ fiber: 0, sugar: 1.9, sodiumMg: 1028 });
+    });
+
+    it("nulls only the bad value (negative, over 100 g, more sodium than pure salt, not a number)", () => {
+      expect(cleanExtra100g({ fiber: -1, sugar: 12, sodiumMg: 400 })).toEqual({ fiber: null, sugar: 12, sodiumMg: 400 });
+      expect(cleanExtra100g({ fiber: 3, sugar: 150, sodiumMg: 400 })).toEqual({ fiber: 3, sugar: null, sodiumMg: 400 });
+      expect(cleanExtra100g({ fiber: 3, sugar: 5, sodiumMg: 60000 })).toEqual({ fiber: 3, sugar: 5, sodiumMg: null });
+      expect(cleanExtra100g({ fiber: Number.NaN, sugar: Infinity, sodiumMg: 39300 })).toEqual({ fiber: null, sugar: null, sodiumMg: 39300 });
+    });
+
+    it("is null when nothing is known", () => {
+      expect(cleanExtra100g({})).toBeNull();
+      expect(cleanExtra100g({ fiber: undefined, sugar: -2, sodiumMg: undefined })).toBeNull();
+    });
+  });
+
+  describe("USDA", () => {
+    const [cheddar, apple, peanuts] = usdaSearchNutrients.foods;
+
+    it("search: fibre 1079, sugars 2000, sodium 1093 (zero fibre is kept)", () => {
+      expect(normalizeUsdaSearchFood(cheddar)?.extra100g).toEqual({ fiber: 0, sugar: 0.5, sodiumMg: 621 });
+      expect(normalizeUsdaSearchFood(peanuts)?.extra100g).toEqual({ fiber: 7.1, sugar: 3.6, sodiumMg: 714 });
+    });
+
+    it("Foundation foods: sugars from 1063 when 2000 is missing; missing sodium stays null", () => {
+      expect(normalizeUsdaSearchFood(apple)?.extra100g).toEqual({ fiber: 2.1, sugar: 13.3, sodiumMg: null });
+    });
+
+    it("prefers sugars 2000 over 1063", () => {
+      const f = {
+        fdcId: 5,
+        description: "Both",
+        dataType: "Foundation",
+        foodNutrients: [
+          { nutrientId: 1008, value: 50 },
+          { nutrientId: 1063, value: 9 },
+          { nutrientId: 2000, value: 8 },
+        ],
+      };
+      expect(normalizeUsdaSearchFood(f)?.extra100g?.sugar).toBe(8);
+    });
+
+    it("detail: reads the same nutrients from /food/{id}", () => {
+      expect(normalizeUsdaFood(usdaEgg)?.extra100g).toEqual({ fiber: 0, sugar: 0.4, sodiumMg: 142 });
+      expect(normalizeUsdaFood(usdaDal)?.extra100g).toEqual({ fiber: 7.5, sugar: null, sodiumMg: null });
+    });
+
+    it("only fibre known: the others stay null; nothing known: no extras", () => {
+      expect(normalizeUsdaSearchFood(usdaSearchBanana.foods[0])?.extra100g).toEqual({ fiber: 6.2, sugar: null, sodiumMg: null });
+      expect(normalizeUsdaSearchFood({ fdcId: 1, description: "Plain", dataType: "Foundation", foodNutrients: [{ nutrientId: 1008, value: 10 }] })?.extra100g).toBeNull();
+    });
+
+    it("a bad extra value is dropped but the food is kept", () => {
+      const f = {
+        fdcId: 6,
+        description: "Typo",
+        dataType: "Branded",
+        foodNutrients: [
+          { nutrientId: 1008, value: 120 },
+          { nutrientId: 1079, value: -3 },
+          { nutrientId: 2000, value: 4 },
+          { nutrientId: 1093, value: 95000 },
+        ],
+      };
+      const item = normalizeUsdaSearchFood(f);
+      expect(item?.per100g?.kcal).toBe(120);
+      expect(item?.extra100g).toEqual({ fiber: null, sugar: 4, sodiumMg: null });
+    });
+  });
+
+  describe("Open Food Facts", () => {
+    it("search hit: fiber_100g, sugars_100g and sodium_100g (g → mg)", () => {
+      expect(normalizeOffProduct(offSearch.hits[0])?.extra100g).toEqual({ fiber: 2, sugar: 1.9, sodiumMg: 1028 });
+    });
+
+    it("'as prepared' products read the prepared extras too", () => {
+      expect(normalizeOffProduct(offProduct.product)?.extra100g).toEqual({ fiber: null, sugar: 1.8, sodiumMg: 1028 });
+    });
+
+    it("works out sodium from salt (÷ 2.5) when sodium is missing", () => {
+      expect(normalizeOffProduct(offSaltOnly.product)?.extra100g).toEqual({ fiber: 9.2, sugar: 4.1, sodiumMg: 820 });
+    });
+
+    it("prefers sodium over salt when both are given", () => {
+      const p = { code: "12345678", product_name: "Crackers", nutriments: { "energy-kcal_100g": 420, sodium_100g: 0.5, salt_100g: 2 } };
+      expect(normalizeOffProduct(p)?.extra100g?.sodiumMg).toBe(500);
+    });
+
+    it("bad values are dropped, the product is kept; nothing known means no extras", () => {
+      const bad = { code: "12345678", product_name: "Odd", nutriments: { "energy-kcal_100g": 200, fiber_100g: -1, sugars_100g: "12", sodium_100g: 55 } };
+      const item = normalizeOffProduct(bad);
+      expect(item?.per100g?.kcal).toBe(200);
+      expect(item?.extra100g).toBeNull();
+      const plain = { code: "12345678", product_name: "Plain", nutriments: { "energy-kcal_100g": 200 } };
+      expect(normalizeOffProduct(plain)?.extra100g).toBeNull();
+    });
   });
 });

@@ -1,5 +1,5 @@
-import { plausiblePer100g, round1 } from "./sanity";
-import type { FoodItem, Macros } from "./types";
+import { cleanExtra100g, plausiblePer100g, round1 } from "./sanity";
+import type { FoodItem, Macros, Nutrients } from "./types";
 
 /** Open Food Facts asks apps to identify themselves. No personal contact details are sent. */
 export const OFF_USER_AGENT = "FitPlan/0.1 (personal project)";
@@ -23,6 +23,16 @@ function readMacros(n: Nutriments, suffix: "" | "_prepared"): Macros | null {
     fat: round1(num(n[`fat${suffix}_100g`]) ?? 0),
   };
   return plausiblePer100g(m) ? m : null;
+}
+
+/** OFF gives sodium and salt in grams; sodium = salt ÷ 2.5 when only salt is listed. */
+const SALT_PER_SODIUM = 2.5;
+
+function readExtra(n: Nutriments, suffix: "" | "_prepared"): Nutrients | null {
+  const sodiumG = num(n[`sodium${suffix}_100g`]);
+  const saltG = num(n[`salt${suffix}_100g`]);
+  const sodiumMg = sodiumG !== undefined ? sodiumG * 1000 : saltG !== undefined ? (saltG / SALT_PER_SODIUM) * 1000 : undefined;
+  return cleanExtra100g({ fiber: num(n[`fiber${suffix}_100g`]), sugar: num(n[`sugars${suffix}_100g`]), sodiumMg });
 }
 
 /** "xx:maggi" / ["en:nestle", "maggi"] / "Nestlé, Maggi" → "Nestlé" */
@@ -54,9 +64,11 @@ export function normalizeOffProduct(raw: unknown): FoodItem | null {
   const n = p.nutriments ?? {};
   let per100g = readMacros(n, "");
   let note: string | null = null;
+  let suffix: "" | "_prepared" = "";
   if (!per100g) {
     per100g = readMacros(n, "_prepared");
     note = per100g ? "as prepared" : null;
+    suffix = "_prepared";
   }
   if (!per100g) return null;
 
@@ -74,6 +86,7 @@ export function normalizeOffProduct(raw: unknown): FoodItem | null {
     kind: "branded",
     note,
     per100g,
+    extra100g: readExtra(n, suffix),
     servings,
   };
 }

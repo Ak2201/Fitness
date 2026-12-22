@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 import { RefreshCw, Watch } from "lucide-react";
+import { formatCount } from "@/lib/activity/format";
 import { cleanShortcutName, isIOS, parsePrefs, syncedAgo } from "@/lib/health/autoSync";
 import { prefsSnapshot, runSyncShortcut, subscribePrefs, writePrefs } from "./syncStore";
 
@@ -42,11 +43,11 @@ export function HealthSyncCard({ status }: { status: HealthSyncStatus }) {
 
       {status.today && (
         <p className="text-sm">
-          Today: <b>{Math.round(status.today.activeKcal).toLocaleString()}</b> kcal active
+          Today: <b>{formatCount(status.today.activeKcal)}</b> kcal active
           {status.today.steps !== null && (
             <>
               {" · "}
-              <b>{status.today.steps.toLocaleString()}</b> steps
+              <b>{formatCount(status.today.steps)}</b> steps
             </>
           )}
           {status.workoutsToday > 0 && (

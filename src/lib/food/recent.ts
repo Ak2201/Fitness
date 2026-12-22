@@ -1,4 +1,4 @@
-import { round1 } from "./sanity";
+import { cleanExtra100g, round1 } from "./sanity";
 import type { FoodItem, FoodSource, Macros } from "./types";
 
 /** The columns of a food log row that recent foods are rebuilt from. */
@@ -14,7 +14,14 @@ export interface LogRowForRecent {
   unit_carbs: number;
   unit_fat: number;
   quantity: number;
+  /** Fibre/sugar (g) and sodium (mg) in one unit, as logged. */
+  unit_fiber_g?: number | null;
+  unit_sugar_g?: number | null;
+  unit_sodium_mg?: number | null;
 }
+
+/** Per-100 g value from a per-unit snapshot (undefined when unknown). */
+const per100 = (v: number | null | undefined, grams: number) => (v === null || v === undefined ? undefined : (Number(v) / grams) * 100);
 
 export interface RecentFood {
   key: string;
@@ -55,6 +62,10 @@ export function recentFoods(rows: readonly LogRowForRecent[], limit = 20): Recen
             fat: round1((perUnit.fat / grams) * 100),
           }
         : null;
+    const extra100g =
+      grams && grams > 0
+        ? cleanExtra100g({ fiber: per100(r.unit_fiber_g, grams), sugar: per100(r.unit_sugar_g, grams), sodiumMg: per100(r.unit_sodium_mg, grams) })
+        : null;
     const servings = r.unit === "g" ? [] : [{ label: r.unit, grams, nutrition: grams ? undefined : perUnit }];
 
     out.push({
@@ -67,6 +78,7 @@ export function recentFoods(rows: readonly LogRowForRecent[], limit = 20): Recen
         kind: r.brand ? "branded" : "generic",
         note: null,
         per100g,
+        extra100g,
         servings,
       },
       lastUnit: r.unit,

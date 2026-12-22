@@ -381,6 +381,7 @@ export async function createCustomExercise(input: unknown): Promise<ActionResult
     slug,
     name: v.name,
     primary_muscle: v.primaryMuscle,
+    secondary_muscles: v.secondaryMuscles,
     equipment: v.equipment,
     mechanic: v.mechanic,
     pattern: patternForMuscle(v.primaryMuscle, v.mechanic),

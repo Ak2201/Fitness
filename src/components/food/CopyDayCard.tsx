@@ -4,6 +4,9 @@ import { Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { copyFood } from "@/app/(app)/food/actions";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { caption, errorText } from "./surfaces";
 
 /** Shown on an empty day: one tap copies everything from the day before. */
 export function CopyDayCard({ fromDate, toDate, label, count, kcal }: { fromDate: string; toDate: string; label: string; count: number; kcal: number }) {
@@ -11,20 +14,21 @@ export function CopyDayCard({ fromDate, toDate, label, count, kcal }: { fromDate
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-dashed bg-card px-4 py-3">
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="font-medium">Eating the same as {label.toLowerCase()}?</p>
-        <p className="text-muted-foreground tabular-nums">
+    <Card variant="outline" className="flex-row flex-wrap items-center gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] leading-5 font-medium">Eating the same as {label.toLowerCase()}?</p>
+        <p className={`${caption} tabular-nums`}>
           {count} {count === 1 ? "item" : "items"} · {Math.round(kcal).toLocaleString("en-US")} kcal
         </p>
         {error && (
-          <p role="alert" className="text-destructive">
+          <p role="alert" className={errorText}>
             {error}
           </p>
         )}
       </div>
-      <button
+      <Button
         type="button"
+        variant="tonal"
         disabled={pending}
         onClick={() =>
           start(async () => {
@@ -33,10 +37,9 @@ export function CopyDayCard({ fromDate, toDate, label, count, kcal }: { fromDate
             else setError(r.error);
           })
         }
-        className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-medium text-primary-foreground active:scale-95"
       >
-        <Copy className="size-4" aria-hidden /> {pending ? "Copying…" : `Copy ${label.toLowerCase()}`}
-      </button>
-    </div>
+        <Copy aria-hidden /> {pending ? "Copying…" : `Copy ${label.toLowerCase()}`}
+      </Button>
+    </Card>
   );
 }

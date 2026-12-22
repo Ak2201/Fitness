@@ -6,6 +6,7 @@ import { PageSkeleton } from "@/components/PageSkeleton";
 import { CopyDayCard } from "@/components/food/CopyDayCard";
 import { DayRings } from "@/components/food/DayRings";
 import { FastingCard } from "@/components/food/FastingCard";
+import { GapIdeas } from "@/components/food/GapIdeas";
 import { MealCard } from "@/components/food/MealCard";
 import { MealMenu } from "@/components/food/MealMenu";
 import { WaterCard } from "@/components/food/WaterCard";
@@ -83,6 +84,7 @@ async function FoodDay({ searchParams }: { searchParams: PageProps<"/food">["sea
           Set up your plan to see daily targets <ChevronRight className="size-4" aria-hidden />
         </Link>
       )}
+      {target && <GapIdeas date={date} today={today} kcalLeft={target.calories - totals.kcal} proteinLeft={target.proteinG - totals.protein} budgets={budgets} />}
 
       {logs.length === 0 && previousLogs.length > 0 && (
         <CopyDayCard fromDate={previousDate} toDate={date} label={dayLabel(previousDate, today)} count={previousLogs.length} kcal={previousKcal} />

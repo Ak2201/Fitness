@@ -41,14 +41,16 @@ interface Props {
   customFoods: CustomFoodRow[];
   savedMeals?: SavedMealView[];
   recipes?: RecipeView[];
+  /** Start with this food chosen (from a "Close the gap" idea). */
+  initialPick?: { item: FoodItem; initial?: { unitLabel: string; quantity: number } } | null;
 }
 
-export function AddFood({ date, initialMeal, recent, frequent = [], customFoods, savedMeals = [], recipes = [] }: Props) {
+export function AddFood({ date, initialMeal, recent, frequent = [], customFoods, savedMeals = [], recipes = [], initialPick = null }: Props) {
   const router = useRouter();
   const [meal, setMeal] = useState<Meal>(initialMeal);
   const [tab, setTab] = useState<Tab>("recent");
   const [searching, setSearching] = useState(false);
-  const [selected, setSelected] = useState<{ item: FoodItem; initial?: { unitLabel: string; quantity: number } } | null>(null);
+  const [selected, setSelected] = useState<{ item: FoodItem; initial?: { unitLabel: string; quantity: number } } | null>(initialPick);
 
   const done = () => {
     router.push(`/food?date=${date}`);

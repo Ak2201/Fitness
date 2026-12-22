@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Dumbbell, X } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { TimeZoneCookie } from "@/components/TimeZoneCookie";
+import { IconTile } from "@/components/ui/icon-tile";
 import { requireUser } from "@/lib/auth/session";
 import { getUserToday } from "@/lib/time/server";
 import { APP_NAME } from "@/lib/config";
@@ -66,15 +67,18 @@ async function OnboardingContent() {
 
   return (
     <>
-      <header className="flex items-center justify-between border-b px-4 py-3">
-        <span className="flex items-center gap-2 font-semibold">
-          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <Dumbbell className="size-4" aria-hidden />
-          </span>
+      <header className="flex min-h-14 items-center justify-between gap-3 border-b border-border/70 px-4">
+        <span className="flex min-w-0 items-center gap-2 font-semibold">
+          <IconTile solid>
+            <Dumbbell />
+          </IconTile>
           {APP_NAME}
         </span>
         {plan && (
-          <Link href="/dashboard" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <Link
+            href="/dashboard"
+            className="-mr-2 inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors duration-(--dur-fast) hover:text-foreground"
+          >
             <X className="size-4" aria-hidden /> Cancel
           </Link>
         )}

@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import { deleteActivity } from "@/app/(app)/activity/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { activityDayLabel as dayLabel } from "@/lib/activity/format";
 import { ACTIVITY_LABELS, type ActivityType } from "@/lib/activity/met";
 
 export interface ActivityRow {
@@ -19,8 +20,6 @@ export interface ActivityRow {
   calories_estimated: boolean;
   source: string;
 }
-
-const dayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 export function ActivityList({ rows }: { rows: ActivityRow[] }) {
   const router = useRouter();

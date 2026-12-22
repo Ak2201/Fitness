@@ -126,6 +126,16 @@ describe("recentFoods", () => {
     expect(unitOptions(r[1].item)[0].perUnit.kcal).toBe(120);
   });
 
+  it("keeps the fibre, sugar and sodium snapshot so re-logging from Recent shows them", () => {
+    const [dal] = recentFoods([row({ unit_fiber_g: 18, unit_sugar_g: null, unit_sodium_mg: 600 })]);
+    expect(dal.item.extra100g).toEqual({ fiber: 7.5, sugar: null, sodiumMg: 250 });
+    const serving = unitOptions(dal.item).find((o) => o.label === "1 cup (240 g)")!;
+    expect(serving.extraPerUnit).toEqual({ fiber: 18, sugar: null, sodiumMg: 600 });
+    expect(recentFoods([row({})])[0].item.extra100g).toBeNull();
+    const noWeight = recentFoods([row({ source: "custom", source_id: "c1", grams_per_unit: null, unit_fiber_g: 3 })])[0];
+    expect(noWeight.item.extra100g).toBeNull();
+  });
+
   it("respects the limit", () => {
     const rows = Array.from({ length: 30 }, (_, i) => row({ source_id: String(i) }));
     expect(recentFoods(rows, 5)).toHaveLength(5);

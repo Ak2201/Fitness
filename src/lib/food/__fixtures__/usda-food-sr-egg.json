@@ -1,0 +1,17 @@
+{
+ "fdcId": 171287,
+ "description": "Egg, whole, raw, fresh",
+ "dataType": "SR Legacy",
+ "foodNutrients": [
+  { "nutrient": { "id": 1008, "name": "Energy", "unitName": "kcal" }, "amount": 143.0 },
+  { "nutrient": { "id": 1003, "name": "Protein", "unitName": "g" }, "amount": 12.56 },
+  { "nutrient": { "id": 1004, "name": "Total lipid (fat)", "unitName": "g" }, "amount": 9.51 },
+  { "nutrient": { "id": 1005, "name": "Carbohydrate, by difference", "unitName": "g" }, "amount": 0.72 },
+  { "nutrient": { "id": 1079, "name": "Fiber, total dietary", "unitName": "g" }, "amount": 0.0 },
+  { "nutrient": { "id": 2000, "name": "Sugars, total including NLEA", "unitName": "g" }, "amount": 0.37 },
+  { "nutrient": { "id": 1093, "name": "Sodium, Na", "unitName": "mg" }, "amount": 142.0 }
+ ],
+ "foodPortions": [
+  { "amount": 1.0, "modifier": "large", "measureUnit": { "id": 9999, "name": "undetermined" }, "gramWeight": 50.0 }
+ ]
+}

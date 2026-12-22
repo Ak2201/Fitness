@@ -28,7 +28,8 @@ describe("customExerciseEditSchema", () => {
   });
 
   it("defaults secondary muscles to none and removes duplicates", () => {
-    const { secondaryMuscles: _drop, ...noSecondary } = base;
+    const noSecondary: Partial<typeof base> = { ...base };
+    delete noSecondary.secondaryMuscles;
     expect(customExerciseEditSchema.parse(noSecondary).secondaryMuscles).toEqual([]);
     expect(customExerciseEditSchema.parse({ ...base, secondaryMuscles: ["chest", "chest"] }).secondaryMuscles).toEqual(["chest"]);
   });
@@ -56,7 +57,8 @@ describe("customExerciseEditSchema", () => {
 
 describe("customExerciseSchema (create)", () => {
   it("accepts secondary muscles too, and refuses the main one among them", () => {
-    const { slug: _slug, ...create } = base;
+    const create: Partial<typeof base> = { ...base };
+    delete create.slug;
     expect(customExerciseSchema.parse(create).secondaryMuscles).toEqual(["triceps", "chest"]);
     expect(customExerciseSchema.safeParse({ ...create, secondaryMuscles: ["shoulders"] }).success).toBe(false);
   });

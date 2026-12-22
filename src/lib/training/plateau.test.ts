@@ -422,3 +422,63 @@ describe("groupPlateauRows with time and distance", () => {
     expect(g.get("run")![0].sets[0]).toEqual({ setType: "normal", weightKg: null, reps: null, durationSeconds: 1500, distanceM: 5000 });
   });
 });
+
+describe("progress at the same level", () => {
+  it("assisted: more reps at the same assistance is progress, then a step down in help, then more reps again", () => {
+    const a = (x: [number, number][]) => weeklySets(x.map(([weightKg, reps]) => [{ weightKg, reps }]));
+    const climb = a([
+      [25, 6],
+      [25, 7],
+      [25, 8],
+      [25, 9],
+      [25, 10],
+      [22.5, 6],
+      [22.5, 7],
+      [22.5, 8],
+      [22.5, 9],
+      [22.5, 10],
+    ]);
+    for (let n = 5; n <= climb.length; n++) expect(detectPlateau(climb.slice(0, n), "assisted_bodyweight")).toBeNull();
+    // Reps at more assistance don't count against a lower-assistance best.
+    const flat = a([
+      [25, 6],
+      [22.5, 8],
+      [22.5, 8],
+      [25, 12],
+      [25, 12],
+      [22.5, 8],
+    ]);
+    expect(detectPlateau(flat, "assisted_bodyweight")).toMatchObject({ stalledSessions: 4, best: 22.5 });
+  });
+
+  it("weight and distance: the same load carried farther is progress", () => {
+    const c = (x: [number, number][]) => weeklySets(x.map(([weightKg, distanceM]) => [{ weightKg, distanceM }]));
+    expect(
+      detectPlateau(
+        c([
+          [50, 20],
+          [50, 25],
+          [50, 30],
+          [50, 35],
+          [50, 40],
+          [50, 45],
+        ]),
+        "weight_distance",
+      ),
+    ).toBeNull();
+    // A lighter load carried farther doesn't beat the heaviest load.
+    expect(
+      detectPlateau(
+        c([
+          [40, 30],
+          [50, 30],
+          [50, 30],
+          [40, 60],
+          [45, 50],
+          [50, 30],
+        ]),
+        "weight_distance",
+      ),
+    ).toMatchObject({ stalledSessions: 4, best: 50 });
+  });
+});

@@ -67,7 +67,7 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
     trackingType: (slug) => info(slug)?.trackingType ?? "weight_reps",
   });
 
-  // Phase 17: plan-session exercises on the avoid list that had no similar swap get a small note.
+  // Phase 17: plan-session exercises still on the avoid list (usually: no similar swap at start) get a small note.
   let avoided: string[] = [];
   if (workout.session_id && settings.avoidExercises.length > 0) {
     const { data: sessionRows } = await supabase.from("program_exercises").select("exercise_slug").eq("session_id", workout.session_id);

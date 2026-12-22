@@ -72,27 +72,49 @@ interface Measure {
   lowerIsBetter: boolean;
   /** One working set's value, or null when the set doesn't count for this measure. */
   value: (s: PlateauSet) => number | null;
+  /**
+   * Judged only at the best level of another measure (its index): e.g. more reps at the same assistance, or farther
+   * with the same load. Counts as progress only while that level matches the best so far, and starts over whenever
+   * the other measure sets a new best.
+   */
+  atBestOf?: number;
 }
 const MEASURES: Record<TrackingType, readonly Measure[]> = {
   weight_reps: [{ lowerIsBetter: false, value: (s) => estimate1RM(s.weightKg ?? 0, s.reps ?? 0) }],
   weighted_bodyweight: [{ lowerIsBetter: false, value: (s) => estimate1RM(s.weightKg ?? 0, s.reps ?? 0) }],
   bodyweight_reps: [{ lowerIsBetter: false, value: (s) => pos(s.reps) }],
   // Weight is the assistance here; a set counts once reps were done (no weight = no help), as in records.ts.
-  assisted_bodyweight: [{ lowerIsBetter: true, value: (s) => ((s.reps ?? 0) > 0 ? Math.max(0, s.weightKg ?? 0) : null) }],
+  assisted_bodyweight: [
+    { lowerIsBetter: true, value: (s) => ((s.reps ?? 0) > 0 ? Math.max(0, s.weightKg ?? 0) : null) },
+    // More reps at the same assistance is progress too (the planner adds reps before taking help away).
+    { lowerIsBetter: false, value: (s) => pos(s.reps), atBestOf: 0 },
+  ],
   duration: [{ lowerIsBetter: false, value: (s) => pos(s.durationSeconds) }],
   distance_duration: [
     { lowerIsBetter: false, value: (s) => pos(s.distanceM) },
     { lowerIsBetter: true, value: (s) => paceSecondsPerKm(s.distanceM ?? 0, s.durationSeconds ?? 0) },
   ],
-  weight_distance: [{ lowerIsBetter: false, value: (s) => (pos(s.distanceM) !== null ? pos(s.weightKg) : null) }],
+  weight_distance: [
+    { lowerIsBetter: false, value: (s) => (pos(s.distanceM) !== null ? pos(s.weightKg) : null) },
+    // Carrying the heaviest load farther is progress too.
+    { lowerIsBetter: false, value: (s) => pos(s.distanceM), atBestOf: 0 },
+  ],
 };
 
 /** One session's best on each measure (null where nothing counts). Warm-ups are left out. */
 export function sessionMeasures(type: TrackingType, sets: readonly PlateauSet[]): (number | null)[] {
-  return MEASURES[type].map((m) => {
+  const measures = MEASURES[type];
+  const bestOf = (m: Measure, include: (s: PlateauSet) => boolean) => {
     let best: number | null = null;
-    for (const s of sets) if (working(s)) best = keepBest(best, m.value(s), m.lowerIsBetter);
+    for (const s of sets) if (working(s) && include(s)) best = keepBest(best, m.value(s), m.lowerIsBetter);
     return best;
+  };
+  const plain = measures.map((m) => (m.atBestOf === undefined ? bestOf(m, () => true) : null));
+  return measures.map((m, k) => {
+    if (m.atBestOf === undefined) return plain[k];
+    const level = plain[m.atBestOf];
+    const parent = measures[m.atBestOf];
+    return level === null ? null : bestOf(m, (s) => parent.value(s) === level);
   });
 }
 
@@ -157,15 +179,27 @@ export function detectPlateau(sessions: readonly PlateauSession[], type: Trackin
   const running: (number | null)[] = measures.map(() => null);
   let bestIndex = 0;
   scored.forEach((x, i) => {
-    let record = false;
-    x.m.forEach((v, k) => {
-      if (v === null) return;
-      if (running[k] === null || better(v, running[k] as number, measures[k].lowerIsBetter)) {
+    const newBest = measures.map(() => false);
+    measures.forEach((m, k) => {
+      const v = x.m[k];
+      if (v === null || m.atBestOf !== undefined) return;
+      if (running[k] === null || better(v, running[k] as number, m.lowerIsBetter)) {
         running[k] = v;
-        record = true;
+        newBest[k] = true;
       }
     });
-    if (record) bestIndex = i;
+    measures.forEach((m, k) => {
+      const v = x.m[k];
+      if (v === null || m.atBestOf === undefined) return;
+      const p = m.atBestOf;
+      if (newBest[p])
+        running[k] = v; // a new level: start over from this session
+      else if (x.m[p] !== null && x.m[p] === running[p] && (running[k] === null || better(v, running[k] as number, m.lowerIsBetter))) {
+        running[k] = v;
+        newBest[k] = true;
+      }
+    });
+    if (newBest.some(Boolean)) bestIndex = i;
   });
   const best = running;
   const main = best[0];
@@ -184,6 +218,7 @@ export function detectPlateau(sessions: readonly PlateauSession[], type: Trackin
     const a = first[k];
     const b = last[k];
     if (a === null || b === null || a <= 0 || b <= 0) return false;
+    if (m.atBestOf !== undefined && first[m.atBestOf] !== last[m.atBestOf]) return false;
     return (m.lowerIsBetter ? a / b : b / a) >= RECOVERING_RATIO;
   });
   if (recovering) return null;
@@ -193,7 +228,13 @@ export function detectPlateau(sessions: readonly PlateauSession[], type: Trackin
     weeks: Math.floor(span / 7),
     stalledScores: stalled.map((x) => x.m[0]).filter((v): v is number => v !== null),
     stalledRatios: stalled.map((x) =>
-      Math.max(...x.m.map((v, k) => (v === null || best[k] === null ? 0 : closeness(v, best[k] as number, measures[k].lowerIsBetter)))),
+      Math.max(
+        ...x.m.map((v, k) => {
+          const p = measures[k].atBestOf;
+          if (v === null || best[k] === null || (p !== undefined && x.m[p] !== best[p])) return 0;
+          return closeness(v, best[k] as number, measures[k].lowerIsBetter);
+        }),
+      ),
     ),
     stalledReps: stalled.flatMap((x) => x.s.sets.filter((s) => working(s) && s.reps !== null && s.reps > 0).map((s) => s.reps as number)),
   };

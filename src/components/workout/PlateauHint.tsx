@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * Plateau hints for the live logger (Phase 16). The log page computes them on the server and wraps the logger in
  * <PlateauHintsProvider>; each exercise card renders <PlateauHint slug>. "Not now" hides one exercise's hint for two
  * weeks on this device (localStorage holds the slug and an expiry time, nothing else).
- * Phase 17: `avoided` lists plan exercises on the avoid list that had no similar swap; they get a small note (always
+ * Phase 17: `avoided` lists plan exercises still on the avoid list (usually: no similar swap); they get a small note (always
  * shown, not dismissible: it's a fact about the workout, not a tip).
  */
 const Ctx = createContext<{ hints: Readonly<Record<string, Hint>>; avoided: readonly string[] }>({ hints: {}, avoided: [] });
@@ -35,7 +35,7 @@ function AvoidListNote() {
       data-testid="avoid-list-note"
     >
       <Ban className="mt-px size-4 shrink-0 text-warning-text" aria-hidden />
-      <span>On your avoid list. There was no similar exercise to swap in; use Replace exercise in the exercise menu to pick another.</span>
+      <span>On your avoid list. Use Replace exercise in the exercise menu to pick another.</span>
     </p>
   );
 }

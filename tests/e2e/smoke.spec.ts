@@ -405,6 +405,9 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
     "/dashboard", "/food", "/food/add", "/food/fasting", "/food/recipes", "/workout", "/workout/history", "/workout/stats",
     "/workout/exercises", "/progress", "/progress/body", "/progress/week", "/progress/achievements", "/activity", "/more",
     "/more/profile", "/more/watch", "/more/shortcuts", "/more/units", "/more/data",
+    // Phase 15 screens.
+    "/more/workout-settings", "/more/data/import", "/workout/routines", "/workout/routines/explore", "/workout/stats/year",
+    "/workout/stats/report",
   ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

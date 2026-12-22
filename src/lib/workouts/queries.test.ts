@@ -17,7 +17,7 @@ function fakeClient(tables: Record<string, Row[]>) {
         eq: (col: string, v: unknown) => ((rows = rows.filter((r) => r[col] === v)), call.filters.push(`eq:${col}`), b),
         neq: (col: string, v: unknown) => ((rows = rows.filter((r) => r[col] !== v)), b),
         lt: (col: string, v: string) => ((rows = rows.filter((r) => String(r[col]) < v)), b),
-        not: (col: string, _op: string, _v: null) => ((rows = rows.filter((r) => r[col] !== null && r[col] !== undefined)), b),
+        not: (col: string) => ((rows = rows.filter((r) => r[col] !== null && r[col] !== undefined)), b),
         order: (col: string, o?: { ascending?: boolean }) => {
           const dir = o?.ascending === false ? -1 : 1;
           rows.sort((a, z) => (String(a[col]) < String(z[col]) ? -dir : String(a[col]) > String(z[col]) ? dir : 0));

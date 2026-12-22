@@ -49,14 +49,14 @@ export type Database = {
                   ]
                 },"body_measurements": {
                   Row: {
-                    "arm_cm": number | null,"chest_cm": number | null,"created_at": string,"hips_cm": number | null,"id": string,"measured_on": string,"neck_cm": number | null,"thigh_cm": number | null,"user_id": string,"waist_cm": number | null
+                    "arm_cm": number | null,"calf_cm": number | null,"chest_cm": number | null,"created_at": string,"forearm_cm": number | null,"hips_cm": number | null,"id": string,"measured_on": string,"neck_cm": number | null,"shoulders_cm": number | null,"thigh_cm": number | null,"user_id": string,"waist_cm": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "arm_cm"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"hips_cm"?: number | null,"id"?: string,"measured_on": string,"neck_cm"?: number | null,"thigh_cm"?: number | null,"user_id"?: string,"waist_cm"?: number | null
+                    "arm_cm"?: number | null,"calf_cm"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"forearm_cm"?: number | null,"hips_cm"?: number | null,"id"?: string,"measured_on": string,"neck_cm"?: number | null,"shoulders_cm"?: number | null,"thigh_cm"?: number | null,"user_id"?: string,"waist_cm"?: number | null
                   }
                   Update: {
-                    "arm_cm"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"hips_cm"?: number | null,"id"?: string,"measured_on"?: string,"neck_cm"?: number | null,"thigh_cm"?: number | null,"user_id"?: string,"waist_cm"?: number | null
+                    "arm_cm"?: number | null,"calf_cm"?: number | null,"chest_cm"?: number | null,"created_at"?: string,"forearm_cm"?: number | null,"hips_cm"?: number | null,"id"?: string,"measured_on"?: string,"neck_cm"?: number | null,"shoulders_cm"?: number | null,"thigh_cm"?: number | null,"user_id"?: string,"waist_cm"?: number | null
                   }
                   Relationships: [
                     
@@ -105,14 +105,14 @@ export type Database = {
                   ]
                 },"exercise_prefs": {
                   Row: {
-                    "exercise_slug": string,"increment_kg": number | null,"note": string | null,"rest_seconds": number | null,"updated_at": string,"user_id": string
+                    "exercise_slug": string,"increment_kg": number | null,"note": string | null,"rest_seconds": number | null,"updated_at": string,"user_id": string,"warmup_rest_seconds": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "exercise_slug": string,"increment_kg"?: number | null,"note"?: string | null,"rest_seconds"?: number | null,"updated_at"?: string,"user_id"?: string
+                    "exercise_slug": string,"increment_kg"?: number | null,"note"?: string | null,"rest_seconds"?: number | null,"updated_at"?: string,"user_id"?: string,"warmup_rest_seconds"?: number | null
                   }
                   Update: {
-                    "exercise_slug"?: string,"increment_kg"?: number | null,"note"?: string | null,"rest_seconds"?: number | null,"updated_at"?: string,"user_id"?: string
+                    "exercise_slug"?: string,"increment_kg"?: number | null,"note"?: string | null,"rest_seconds"?: number | null,"updated_at"?: string,"user_id"?: string,"warmup_rest_seconds"?: number | null
                   }
                   Relationships: [
                     {
@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"exercises": {
                   Row: {
-                    "created_at": string,"equipment": string,"instructions": (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles": (string)[],"slug": string,"tracking_type": string,"updated_at": string,"user_id": string | null
+                    "archived_at": string | null,"created_at": string,"equipment": string,"instructions": (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles": (string)[],"slug": string,"tracking_type": string,"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"equipment": string,"instructions"?: (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles"?: (string)[],"slug": string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
+                    "archived_at"?: string | null,"created_at"?: string,"equipment": string,"instructions"?: (string)[],"level": string,"mechanic": string,"name": string,"pattern": string,"primary_muscle": string,"secondary_muscles"?: (string)[],"slug": string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"equipment"?: string,"instructions"?: (string)[],"level"?: string,"mechanic"?: string,"name"?: string,"pattern"?: string,"primary_muscle"?: string,"secondary_muscles"?: (string)[],"slug"?: string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
+                    "archived_at"?: string | null,"created_at"?: string,"equipment"?: string,"instructions"?: (string)[],"level"?: string,"mechanic"?: string,"name"?: string,"pattern"?: string,"primary_muscle"?: string,"secondary_muscles"?: (string)[],"slug"?: string,"tracking_type"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     
@@ -227,14 +227,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "activity_level": string | null,"created_at": string,"date_of_birth": string | null,"display_name": string | null,"distance_unit": string,"experience_level": string | null,"height_cm": number | null,"id": string,"sex": string | null,"updated_at": string,"water_goal_ml": number,"weight_unit": string
+                    "activity_level": string | null,"created_at": string,"date_of_birth": string | null,"display_name": string | null,"distance_unit": string,"experience_level": string | null,"height_cm": number | null,"id": string,"length_unit": string,"sex": string | null,"updated_at": string,"water_goal_ml": number,"weight_unit": string,"workout_settings": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id": string,"sex"?: string | null,"updated_at"?: string,"water_goal_ml"?: number,"weight_unit"?: string
+                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id": string,"length_unit"?: string,"sex"?: string | null,"updated_at"?: string,"water_goal_ml"?: number,"weight_unit"?: string,"workout_settings"?: NonNullable<Json>
                   }
                   Update: {
-                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id"?: string,"sex"?: string | null,"updated_at"?: string,"water_goal_ml"?: number,"weight_unit"?: string
+                    "activity_level"?: string | null,"created_at"?: string,"date_of_birth"?: string | null,"display_name"?: string | null,"distance_unit"?: string,"experience_level"?: string | null,"height_cm"?: number | null,"id"?: string,"length_unit"?: string,"sex"?: string | null,"updated_at"?: string,"water_goal_ml"?: number,"weight_unit"?: string,"workout_settings"?: NonNullable<Json>
                   }
                   Relationships: [
                     
@@ -395,6 +395,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"routine_shares": {
+                  Row: {
+                    "created_at": string,"id": string,"routine_id": string,"token_hash": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"routine_id": string,"token_hash": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"routine_id"?: string,"token_hash"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "routine_shares_routine_id_fkey"
+      columns: ["routine_id"]
+isOneToOne: false
+      referencedRelation: "routines"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"routines": {
                   Row: {
                     "created_at": string,"folder_id": string | null,"id": string,"name": string,"notes": string | null,"position": number,"updated_at": string,"user_id": string
@@ -493,14 +513,14 @@ isOneToOne: true
                   ]
                 },"workout_exercises": {
                   Row: {
-                    "exercise_slug": string,"id": string,"notes": string | null,"position": number,"rep_max": number | null,"rep_min": number | null,"rest_seconds": number,"superset_group": number | null,"target_note": string | null,"target_reason": string | null,"target_sets": number,"targets": NonNullable<Json>,"user_id": string,"workout_log_id": string
+                    "exercise_slug": string,"id": string,"notes": string | null,"position": number,"rep_max": number | null,"rep_min": number | null,"rest_seconds": number,"superset_group": number | null,"target_note": string | null,"target_reason": string | null,"target_sets": number,"targets": NonNullable<Json>,"user_id": string,"warmup_rest_seconds": number | null,"workout_log_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "exercise_slug": string,"id"?: string,"notes"?: string | null,"position": number,"rep_max"?: number | null,"rep_min"?: number | null,"rest_seconds"?: number,"superset_group"?: number | null,"target_note"?: string | null,"target_reason"?: string | null,"target_sets": number,"targets"?: NonNullable<Json>,"user_id"?: string,"workout_log_id": string
+                    "exercise_slug": string,"id"?: string,"notes"?: string | null,"position": number,"rep_max"?: number | null,"rep_min"?: number | null,"rest_seconds"?: number,"superset_group"?: number | null,"target_note"?: string | null,"target_reason"?: string | null,"target_sets": number,"targets"?: NonNullable<Json>,"user_id"?: string,"warmup_rest_seconds"?: number | null,"workout_log_id": string
                   }
                   Update: {
-                    "exercise_slug"?: string,"id"?: string,"notes"?: string | null,"position"?: number,"rep_max"?: number | null,"rep_min"?: number | null,"rest_seconds"?: number,"superset_group"?: number | null,"target_note"?: string | null,"target_reason"?: string | null,"target_sets"?: number,"targets"?: NonNullable<Json>,"user_id"?: string,"workout_log_id"?: string
+                    "exercise_slug"?: string,"id"?: string,"notes"?: string | null,"position"?: number,"rep_max"?: number | null,"rep_min"?: number | null,"rest_seconds"?: number,"superset_group"?: number | null,"target_note"?: string | null,"target_reason"?: string | null,"target_sets"?: number,"targets"?: NonNullable<Json>,"user_id"?: string,"warmup_rest_seconds"?: number | null,"workout_log_id"?: string
                   }
                   Relationships: [
                     {
@@ -519,14 +539,14 @@ isOneToOne: false
                   ]
                 },"workout_logs": {
                   Row: {
-                    "created_at": string,"duration_seconds": number | null,"finished_at": string | null,"id": string,"is_deload": boolean,"name": string,"notes": string | null,"performed_on": string,"routine_id": string | null,"session_id": string | null,"started_at": string,"user_id": string
+                    "created_at": string,"duration_seconds": number | null,"finished_at": string | null,"id": string,"import_batch": string | null,"is_deload": boolean,"name": string,"notes": string | null,"performed_on": string,"routine_id": string | null,"session_id": string | null,"started_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"is_deload"?: boolean,"name": string,"notes"?: string | null,"performed_on": string,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
+                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"import_batch"?: string | null,"is_deload"?: boolean,"name": string,"notes"?: string | null,"performed_on": string,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"is_deload"?: boolean,"name"?: string,"notes"?: string | null,"performed_on"?: string,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
+                    "created_at"?: string,"duration_seconds"?: number | null,"finished_at"?: string | null,"id"?: string,"import_batch"?: string | null,"is_deload"?: boolean,"name"?: string,"notes"?: string | null,"performed_on"?: string,"routine_id"?: string | null,"session_id"?: string | null,"started_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -540,6 +560,26 @@ isOneToOne: false
       columns: ["session_id"]
 isOneToOne: false
       referencedRelation: "program_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"workout_photos": {
+                  Row: {
+                    "created_at": string,"height": number | null,"id": string,"storage_path": string,"user_id": string,"width": number | null,"workout_log_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"height"?: number | null,"id"?: string,"storage_path": string,"user_id"?: string,"width"?: number | null,"workout_log_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"height"?: number | null,"id"?: string,"storage_path"?: string,"user_id"?: string,"width"?: number | null,"workout_log_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workout_photos_workout_log_id_fkey"
+      columns: ["workout_log_id"]
+isOneToOne: false
+      referencedRelation: "workout_logs"
       referencedColumns: ["id"]
     }
                   ]
@@ -612,6 +652,9 @@ isOneToOne: false
                            },
 "save_routine":
 { Args: { "p_exercises": Json,"p_folder_id": string,"p_id": string,"p_name": string,"p_notes": string }; Returns: string
+                           },
+"shared_routine":
+{ Args: { "p_token_hash": string }; Returns: Json
                            },
 "shortcut_context":
 { Args: { "p_token_hash": string }; Returns: Json

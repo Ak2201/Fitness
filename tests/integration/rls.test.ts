@@ -363,6 +363,34 @@ describe.skipIf(!canRun)("RLS isolation", () => {
     });
   });
 
+  describe("Hevy parity (Phase 15): workout photos and routine shares", () => {
+    it("workout photos and routine share links are owner only; a shared routine reads only through its token", async () => {
+      const w = await a
+        .from("workout_logs")
+        .insert({ user_id: userA, name: "Photo day", performed_on: "2026-12-01", started_at: "2026-12-01T10:00:00Z", finished_at: "2026-12-01T11:00:00Z" })
+        .select("id")
+        .single();
+      expect(w.error).toBeNull();
+      expect((await a.from("workout_photos").insert({ user_id: userA, workout_log_id: w.data!.id, storage_path: `${userA}/workouts/p1.jpg` })).error).toBeNull();
+      expect((await b.from("workout_photos").select("id")).data).toEqual([]);
+      expect((await anon.from("workout_photos").select("id")).data ?? []).toEqual([]);
+      expect((await b.from("workout_photos").insert({ user_id: userB, workout_log_id: w.data!.id, storage_path: `${userB}/workouts/x.jpg` })).error).not.toBeNull();
+
+      const r = await a.from("routines").insert({ user_id: userA, name: "Shared push" }).select("id").single();
+      expect(r.error).toBeNull();
+      const { createHash, randomBytes } = await import("node:crypto");
+      const token = randomBytes(16).toString("hex");
+      const tokenHash = createHash("sha256").update(token).digest("hex");
+      expect((await a.from("routine_shares").insert({ user_id: userA, routine_id: r.data!.id, token_hash: tokenHash })).error).toBeNull();
+      expect((await b.from("routine_shares").select("id")).data).toEqual([]);
+      expect((await b.from("routine_shares").insert({ user_id: userB, routine_id: r.data!.id, token_hash: "0".repeat(64) })).error).not.toBeNull();
+      const shared = (await anon.rpc("shared_routine", { p_token_hash: tokenHash })).data as { name: string } | null;
+      expect(shared?.name).toBe("Shared push");
+      expect((await anon.rpc("shared_routine", { p_token_hash: "1".repeat(64) })).data).toBeNull();
+      expect((await b.from("routines").select("id").eq("id", r.data!.id)).data).toEqual([]);
+    });
+  });
+
   describe("Body progress (measurements, photos and their files)", () => {
     const photoPath = () => `${userA}/${randomUUID()}.jpg`;
     let pathA = "";

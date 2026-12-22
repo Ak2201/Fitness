@@ -24,6 +24,7 @@ export const EXPORT_TABLES: { table: Table; order: string; filter?: "own_exercis
   { table: "workout_logs", order: "started_at" },
   { table: "workout_exercises", order: "id" },
   { table: "workout_sets", order: "id" },
+  { table: "workout_photos", order: "created_at" },
   { table: "exercises", order: "slug", filter: "own_exercises" },
   { table: "exercise_prefs", order: "exercise_slug" },
   { table: "routine_folders", order: "created_at" },

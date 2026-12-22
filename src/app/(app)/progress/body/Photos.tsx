@@ -1,7 +1,7 @@
 "use client";
 
 import { formatBodyWeight, type WeightUnit } from "@/lib/units";
-import { Camera, Columns2, Lock, Trash2, X } from "lucide-react";
+import { Camera, CircleAlert, Columns2, Lock, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -251,11 +251,17 @@ export function Photos({
         </ul>
       )}
 
-      {message && (
-        <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"}>
-          {message.text}
-        </StatusMessage>
-      )}
+      {message &&
+        (message.ok ? (
+          <StatusMessage tone="success" role="status">
+            {message.text}
+          </StatusMessage>
+        ) : (
+          <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-danger-soft p-3.5 text-sm">
+            <CircleAlert className="mt-px size-[18px] shrink-0 text-danger-text" aria-hidden />
+            <span className="min-w-0">{message.text}</span>
+          </p>
+        ))}
 
       {open && (
         <div role="dialog" aria-modal="true" aria-label={`${POSE_LABEL[open.pose]} photo, ${shortDate(open.takenOn)}`} className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4">

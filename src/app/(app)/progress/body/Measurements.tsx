@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Check, Minus, Trash2 } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Check, CircleAlert, Minus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -206,11 +206,17 @@ export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: st
           </div>
         </form>
       )}
-      {message && (
-        <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"}>
-          {message.text}
-        </StatusMessage>
-      )}
+      {message &&
+        (message.ok ? (
+          <StatusMessage tone="success" role="status">
+            {message.text}
+          </StatusMessage>
+        ) : (
+          <p role="alert" className="flex items-start gap-2.5 rounded-xl bg-danger-soft p-3.5 text-sm">
+            <CircleAlert className="mt-px size-[18px] shrink-0 text-danger-text" aria-hidden />
+            <span className="min-w-0">{message.text}</span>
+          </p>
+        ))}
     </section>
   );
 }

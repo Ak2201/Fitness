@@ -220,9 +220,12 @@ function RestAlertDevice() {
     <div className="grid gap-2 rounded-xl bg-surface-2 p-3" data-testid="rest-alert-device">
       {state && <p className="text-sm">{DEVICE_TEXT[state]}</p>}
       {state === "off" && (
-        <Link href="/more/reminders" className={cn(buttonVariants({ variant: "tonal" }), "w-full")}>
-          <Bell aria-hidden /> Turn on notifications
-        </Link>
+        <>
+          <p className={caption}>Save these settings first, then turn notifications on in Reminders.</p>
+          <Link href="/more/reminders" className={cn(buttonVariants({ variant: "tonal" }), "w-full")}>
+            <Bell aria-hidden /> Turn on notifications
+          </Link>
+        </>
       )}
       <p className={caption}>
         The alert arrives within about 10–20 seconds of rest ending, and only says rest is over. On iPhone it works only in the app added to your Home Screen.

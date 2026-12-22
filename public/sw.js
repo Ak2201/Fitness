@@ -110,9 +110,29 @@ function pushNotification(data) {
       renotify: Boolean(tag) && d.renotify === true,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
-      data: { url },
+      // The rest alert brings back the open app as it is (the live workout), instead of moving it to `url`.
+      data: { url, focusOnly: d.onlyWhenAway === true },
     },
   };
+}
+
+/**
+ * What tapping a notification does: reminders move an open app window to their page; the rest alert only focuses it
+ * (so the live workout stays put). With no window open, either opens its page.
+ * @returns {{ action: "focus" | "navigate", index: number, url: string } | { action: "open", url: string }}
+ */
+function clickTarget(data, windows, origin) {
+  const d = data && typeof data === "object" ? data : {};
+  const url = new URL(typeof d.url === "string" && d.url.startsWith("/") && !d.url.startsWith("//") ? d.url : "/dashboard", origin).href;
+  const index = (windows || []).findIndex((w) => {
+    try {
+      return new URL(w.url).origin === origin;
+    } catch {
+      return false;
+    }
+  });
+  if (index < 0) return { action: "open", url };
+  return { action: d.focusOnly === true ? "focus" : "navigate", index, url };
 }
 
 /** True when one of the app's windows is on screen and focused (so the app's own beep already covered it). */
@@ -168,12 +188,13 @@ if (typeof self !== "undefined" && self.addEventListener) {
   });
   self.addEventListener("notificationclick", (event) => {
     event.notification.close();
-    const url = new URL((event.notification.data && event.notification.data.url) || "/dashboard", self.location.origin).href;
     event.waitUntil(
       self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
-        const open = wins.find((w) => new URL(w.url).origin === self.location.origin);
-        if (open) return open.navigate(url).then((w) => (w || open).focus());
-        return self.clients.openWindow(url);
+        const t = clickTarget(event.notification.data, wins, self.location.origin);
+        if (t.action === "open") return self.clients.openWindow(t.url);
+        const open = wins[t.index];
+        if (t.action === "focus") return open.focus();
+        return open.navigate(t.url).then((w) => (w || open).focus());
       }),
     );
   });
@@ -190,4 +211,4 @@ if (typeof self !== "undefined" && self.addEventListener) {
   });
 }
 
-self.__fitplanSw = { strategyFor, keepsOfflineCopy, pushNotification, appInFront, mustShowEveryPush, VERSION };
+self.__fitplanSw = { strategyFor, keepsOfflineCopy, pushNotification, appInFront, mustShowEveryPush, clickTarget, VERSION };

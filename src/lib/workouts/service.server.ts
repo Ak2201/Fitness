@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logFailure } from "@/lib/log";
 import { isDeloadWeek, type ProgressionRule } from "@/lib/training/progression";
+import { swapAvoidedPlanned } from "@/lib/training/avoidSwap";
 import { getUnits } from "@/lib/units/queries";
 import { checkSetValues, type saveSetSchema, type finishWorkoutSchema } from "@/lib/validation/workout";
 import type { Database } from "@/types/database";
@@ -10,6 +11,7 @@ import { plannerInputs, rowsFor } from "./begin.server";
 import { getExerciseHistory, getExerciseInfo, getOpenWorkout, getWorkoutWithSets } from "./queries";
 import { markRecords, RECORD_LABELS, type RecordKind } from "./records";
 import { getRoutine } from "./routineQueries";
+import { getWorkoutSettings } from "./settingsQueries";
 import { routineToWorkout, type RoutineWorkoutRow } from "./routines";
 import type { WorkoutExerciseRow } from "./start";
 import { setVolumeKg } from "./tracking";
@@ -94,14 +96,17 @@ export async function startWorkoutFor(ctx: WorkoutCtx, req: StartRequest, from?:
 
   const { data: session } = await supabase.from("program_sessions").select("*").eq("id", req.id).maybeSingle();
   if (!session || session.kind !== "lifting") return { ok: false, error: "That session isn't in your plan any more." };
-  const [{ data: program }, { data: planned }] = await Promise.all([
+  const [{ data: program }, { data: planned }, settings] = await Promise.all([
     supabase.from("workout_programs").select("created_at, deload_every_weeks, progression").eq("id", session.program_id).maybeSingle(),
     supabase.from("program_exercises").select("exercise_slug, position, sets, rep_min, rep_max, rest_seconds").eq("session_id", session.id).order("position"),
+    getWorkoutSettings(supabase, userId),
   ]);
   const week = program ? programWeekNumber(program.created_at.slice(0, 10), ctx.today) : 1;
   const isDeload = program ? isDeloadWeek(week, program.deload_every_weeks) : false;
   const rule = (program?.progression as unknown as ProgressionRule | undefined) ?? null;
-  const rows = await rowsFor(supabase, userId, planned ?? [], rule, isDeload, null);
+  // Phase 17: exercises on the avoid list are swapped now, before targets are planned (plan sessions only).
+  const swapped = swapAvoidedPlanned(planned ?? [], settings.avoidExercises).planned;
+  const rows = await rowsFor(supabase, userId, swapped, rule, isDeload, null);
   const started = await insertWorkoutRow(ctx, { session_id: session.id, name: session.name, is_deload: isDeload }, from);
   if (started.ok && !started.resumed) await saveExerciseRows(ctx, started.id, rows);
   return started;

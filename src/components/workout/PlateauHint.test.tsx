@@ -54,4 +54,17 @@ describe("PlateauHint", () => {
     show();
     expect(screen.queryByTestId("plateau-hint")).toBeNull();
   });
+
+  it("notes a plan exercise kept on the avoid list, even without a plateau and after 'Not now'", () => {
+    render(
+      <PlateauHintsProvider hints={{ [hint.slug]: hint }} avoided={["leg-press", "barbell-back-squat"]}>
+        <PlateauHint slug="leg-press" />
+      </PlateauHintsProvider>,
+    );
+    expect(screen.getByTestId("avoid-list-note").textContent).toMatch(/On your avoid list/);
+    expect(screen.queryByTestId("plateau-hint")).toBeNull();
+    cleanup();
+    show();
+    expect(screen.queryByTestId("avoid-list-note")).toBeNull();
+  });
 });

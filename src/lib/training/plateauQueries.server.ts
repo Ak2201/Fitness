@@ -26,7 +26,9 @@ export async function getPlateauHints(
   for (let from = 0; from < MAX_ROWS; from += PAGE) {
     const { data, error } = await supabase
       .from("workout_sets")
-      .select("id, workout_log_id, exercise_slug, set_type, weight_kg, reps, workout_logs!inner(performed_on, finished_at, is_deload)")
+      .select(
+        "id, workout_log_id, exercise_slug, set_type, weight_kg, reps, duration_seconds, distance_m, workout_logs!inner(performed_on, finished_at, is_deload)",
+      )
       .in("exercise_slug", input.slugs as string[])
       .neq("workout_log_id", input.workoutId)
       .neq("set_type", "warmup")
@@ -36,9 +38,23 @@ export async function getPlateauHints(
       .range(from, from + PAGE - 1);
     if (error || !data) break;
     for (const r of data) {
-      const w = (Array.isArray(r.workout_logs) ? r.workout_logs[0] : r.workout_logs) as { performed_on: string; finished_at: string | null; is_deload: boolean } | null;
+      const w = (Array.isArray(r.workout_logs) ? r.workout_logs[0] : r.workout_logs) as {
+        performed_on: string;
+        finished_at: string | null;
+        is_deload: boolean;
+      } | null;
       if (!w || !w.finished_at) continue;
-      rows.push({ workoutId: r.workout_log_id, slug: r.exercise_slug, date: w.performed_on, isDeload: w.is_deload, setType: r.set_type, weightKg: r.weight_kg, reps: r.reps });
+      rows.push({
+        workoutId: r.workout_log_id,
+        slug: r.exercise_slug,
+        date: w.performed_on,
+        isDeload: w.is_deload,
+        setType: r.set_type,
+        weightKg: r.weight_kg,
+        reps: r.reps,
+        durationSeconds: r.duration_seconds,
+        distanceM: r.distance_m,
+      });
     }
     if (data.length < PAGE) break;
   }

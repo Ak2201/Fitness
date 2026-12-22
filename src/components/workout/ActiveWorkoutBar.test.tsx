@@ -33,6 +33,9 @@ describe("ActiveWorkoutBar", () => {
     expect(link.getAttribute("href")).toBe(`/workout/log/${W}`);
     expect(link.textContent).toMatch(/2:0\d/);
     expect(link.textContent).toMatch(/rest 4\ds/);
+    expect(link.textContent).toContain("Resume");
+    // The page reserves room for the bar through this marker (bottom stack contract in globals.css).
+    expect(link.closest("[data-dock]")).not.toBeNull();
   });
 
   it("is hidden on the workout screen itself and when nothing is open", async () => {
@@ -40,6 +43,7 @@ describe("ActiveWorkoutBar", () => {
     const { unmount } = render(<ActiveWorkoutBar />);
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByRole("link")).toBeNull();
+    expect(document.querySelector("[data-dock]")).toBeNull();
     unmount();
     pathname = "/food";
     open = null;

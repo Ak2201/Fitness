@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customSlug, patternForMuscle, planCustomExerciseUpdate } from "./custom";
+import { customFromRow, customSlug, patternForMuscle, planCustomExerciseUpdate } from "./custom";
 
 const edit = {
   slug: "custom-0a1b2c3d4e",
@@ -56,5 +56,36 @@ describe("planCustomExerciseUpdate", () => {
   it("refuses to change the tracking type while a routine uses it", () => {
     const r = planCustomExerciseUpdate({ ...edit, trackingType: "duration" }, { trackingType: "weight_reps" }, { loggedSets: 0, routineUses: 2 });
     expect(r).toMatchObject({ ok: false, field: "trackingType" });
+  });
+});
+
+describe("customFromRow", () => {
+  it("maps a row and flags archived ones", () => {
+    expect(
+      customFromRow({
+        slug: "custom-0a1b2c3d4e",
+        name: "Sled Push",
+        primary_muscle: "quads",
+        secondary_muscles: ["glutes", "quads", "wings"],
+        equipment: "machine",
+        mechanic: "compound",
+        tracking_type: "weight_distance",
+        archived_at: "2026-12-20T10:00:00Z",
+      }),
+    ).toEqual({
+      slug: "custom-0a1b2c3d4e",
+      name: "Sled Push",
+      primaryMuscle: "quads",
+      secondaryMuscles: ["glutes"],
+      equipment: "machine",
+      mechanic: "compound",
+      trackingType: "weight_distance",
+      archived: true,
+    });
+  });
+
+  it("falls back to safe values for unknown data", () => {
+    const r = customFromRow({ slug: "custom-x1", name: "Odd", primary_muscle: "neck", secondary_muscles: null, equipment: "rope", mechanic: "?", tracking_type: "?" });
+    expect(r).toMatchObject({ primaryMuscle: "chest", secondaryMuscles: [], equipment: "bodyweight", mechanic: "isolation", trackingType: "weight_reps", archived: false });
   });
 });

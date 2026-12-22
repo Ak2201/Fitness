@@ -1,5 +1,5 @@
-import type { Equipment, Muscle, Pattern } from "@/lib/training/library";
-import type { TrackingType } from "@/lib/workouts/tracking";
+import { EQUIPMENT, MUSCLES, type Equipment, type Muscle, type Pattern } from "@/lib/training/library";
+import { asTrackingType, type TrackingType } from "@/lib/workouts/tracking";
 
 /** A movement pattern for a custom exercise (drives its default weight step). */
 export function patternForMuscle(muscle: Muscle, mechanic: "compound" | "isolation"): Pattern {
@@ -99,5 +99,34 @@ export function planCustomExerciseUpdate(
       pattern: patternForMuscle(edit.primaryMuscle, edit.mechanic),
       tracking_type: edit.trackingType,
     },
+  };
+}
+
+/** A custom exercise row from the database. */
+export interface CustomExerciseRow {
+  slug: string;
+  name: string;
+  primary_muscle: string;
+  secondary_muscles: string[] | null;
+  equipment: string;
+  mechanic: string;
+  tracking_type: string;
+  archived_at?: string | null;
+}
+
+const isMuscle = (m: string): m is Muscle => (MUSCLES as readonly string[]).includes(m);
+
+/** A database row as the edit form and lists use it; unknown values fall back to safe defaults. */
+export function customFromRow(row: CustomExerciseRow): CustomExerciseEdit & { slug: string; archived: boolean } {
+  const primaryMuscle = isMuscle(row.primary_muscle) ? row.primary_muscle : "chest";
+  return {
+    slug: row.slug,
+    name: row.name,
+    primaryMuscle,
+    secondaryMuscles: (row.secondary_muscles ?? []).filter(isMuscle).filter((m) => m !== primaryMuscle),
+    equipment: (EQUIPMENT as readonly string[]).includes(row.equipment) ? (row.equipment as Equipment) : "bodyweight",
+    mechanic: row.mechanic === "compound" ? "compound" : "isolation",
+    trackingType: asTrackingType(row.tracking_type),
+    archived: Boolean(row.archived_at),
   };
 }

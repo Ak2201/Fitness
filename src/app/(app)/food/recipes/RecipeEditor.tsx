@@ -1,11 +1,18 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { History, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { caption, errorText } from "@/components/food/surfaces";
+import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListGroup } from "@/components/ui/list";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
+import { StatGrid, StatTile } from "@/components/ui/stat";
+import { Textarea } from "@/components/ui/textarea";
 import type { CustomFoodRow } from "@/lib/food/custom";
 import type { MealItem } from "@/lib/food/meals";
 import { formatQuantity, totalsFor } from "@/lib/food/nutrition";
@@ -96,10 +103,10 @@ export function RecipeEditor({
           />
         ) : (
           <>
-            <button type="button" onClick={() => setPicking(false)} className="w-fit text-sm text-muted-foreground hover:text-foreground">
+            <Button type="button" variant="ghost" onClick={() => setPicking(false)} className="-ml-2 w-fit px-2 text-sm font-medium text-muted-foreground">
               ← Back to recipe
-            </button>
-            <div className="-mx-4 flex gap-1 overflow-x-auto border-b px-4" role="tablist" aria-label="Find an ingredient">
+            </Button>
+            <div className={segmentedList} role="tablist" aria-label="Find an ingredient">
               {PICK_TABS.map((t) => (
                 <button
                   key={t.key}
@@ -107,15 +114,19 @@ export function RecipeEditor({
                   role="tab"
                   aria-selected={tab === t.key}
                   onClick={() => setTab(t.key)}
-                  className={cn("-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium", tab === t.key ? "border-primary" : "border-transparent text-muted-foreground")}
+                  className={segmentedItem(tab === t.key)}
                 >
-                  {t.label}
+                  <span className="truncate">{t.label}</span>
                 </button>
               ))}
             </div>
             <div role="tabpanel">
               {tab === "search" && <SearchTab onSelect={setSelected} />}
-              {tab === "recent" && (recent.length ? <FoodList items={recent.map((r) => r.item)} onSelect={setSelected} /> : <p className="text-sm text-muted-foreground">Foods you log show up here.</p>)}
+              {tab === "recent" && (recent.length ? <FoodList items={recent.map((r) => r.item)} onSelect={setSelected} /> : (
+                  <EmptyState compact icon={History}>
+                    Foods you log show up here.
+                  </EmptyState>
+                ))}
               {tab === "mine" && <MyFoodsTab foods={customFoods} onSelect={setSelected} />}
             </div>
           </>
@@ -125,85 +136,73 @@ export function RecipeEditor({
   }
 
   return (
-    <div className="grid gap-5">
-      <div className="grid grid-cols-[1fr_6rem] gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="recipe-name">Name</Label>
-          <Input id="recipe-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Chicken curry" className="h-11 text-base" />
+          <Input id="recipe-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Chicken curry" />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="recipe-servings">Servings</Label>
-          <Input id="recipe-servings" type="number" inputMode="decimal" min="0.5" step="0.5" value={servings} onChange={(e) => setServings(e.target.value)} className="h-11 text-base" />
+          <Input id="recipe-servings" type="number" inputMode="decimal" min="0.5" step="0.5" value={servings} onChange={(e) => setServings(e.target.value)} className="tabular-nums" />
         </div>
       </div>
 
-      <section className="grid gap-2" aria-labelledby="ingredients-h">
-        <h2 id="ingredients-h" className="font-semibold">
+      <section className="grid gap-3" aria-labelledby="ingredients-h">
+        <h2 id="ingredients-h" className="text-base font-semibold">
           Ingredients
         </h2>
         {items.length === 0 && <p className="text-sm text-muted-foreground">Add everything that goes in, with the amounts for the whole recipe.</p>}
-        <ul className="divide-y rounded-xl border bg-card">
-          {items.map((i, idx) => (
-            <li key={`${i.sourceId}-${idx}`} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{i.name}</p>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {amount(i)} · {Math.round(totalsFor(i.perUnit, i.quantity).kcal)} kcal
-                </p>
-              </div>
-              <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== idx))} className="grid size-9 place-items-center text-muted-foreground" aria-label={`Remove ${i.name}`}>
-                <Trash2 className="size-4" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-        <Button variant="outline" className="h-11" onClick={() => setPicking(true)}>
+        {items.length > 0 && (
+          <ListGroup>
+            {items.map((i, idx) => (
+              <li key={`${i.sourceId}-${idx}`} className="flex min-h-14 items-center gap-3 py-1.5 pr-2 pl-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] leading-5 font-medium">{i.name}</p>
+                  <p className={cn(caption, "tabular-nums")}>
+                    {amount(i)} · {Math.round(totalsFor(i.perUnit, i.quantity).kcal)} kcal
+                  </p>
+                </div>
+                <Button type="button" variant="ghost" size="icon" onClick={() => setItems((l) => l.filter((_, j) => j !== idx))} className="text-muted-foreground" aria-label={`Remove ${i.name}`}>
+                  <Trash2 aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ListGroup>
+        )}
+        <Button variant="tonal" onClick={() => setPicking(true)}>
           <Plus aria-hidden /> Add ingredient
         </Button>
       </section>
 
       {nutrition && (
-        <div className="grid gap-1 rounded-xl bg-muted/60 p-3" aria-live="polite">
-          <p className="text-xs text-muted-foreground">Per serving (of {formatQuantity(n)})</p>
-          <div className="grid grid-cols-4 gap-2 text-center">
-            {[
-              ["kcal", Math.round(nutrition.perServing.kcal)],
-              ["Protein g", nutrition.perServing.protein],
-              ["Carbs g", nutrition.perServing.carbs],
-              ["Fat g", nutrition.perServing.fat],
-            ].map(([label, v]) => (
-              <div key={label}>
-                <p className="text-lg font-semibold tabular-nums">{v}</p>
-                <p className="text-xs text-muted-foreground">{label}</p>
-              </div>
-            ))}
-          </div>
-          {nutrition.gramsPerServing !== null && <p className="text-xs text-muted-foreground">About {Math.round(nutrition.gramsPerServing)} g per serving.</p>}
+        <div className="grid gap-2" aria-live="polite">
+          <p className={caption}>Per serving (of {formatQuantity(n)})</p>
+          <StatGrid cols={4}>
+            <StatTile surface="card" label="kcal" value={Math.round(nutrition.perServing.kcal)} />
+            <StatTile surface="card" label="Protein g" value={nutrition.perServing.protein} />
+            <StatTile surface="card" label="Carbs g" value={nutrition.perServing.carbs} />
+            <StatTile surface="card" label="Fat g" value={nutrition.perServing.fat} />
+          </StatGrid>
+          {nutrition.gramsPerServing !== null && <p className={caption}>About {Math.round(nutrition.gramsPerServing)} g per serving.</p>}
         </div>
       )}
 
       <label className="grid gap-1.5 text-sm font-medium">
         Notes <span className="font-normal text-muted-foreground">(optional)</span>
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={3} className="rounded-lg border border-input bg-background px-3 py-2 text-base font-normal" />
+        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={3} className="font-normal" />
       </label>
 
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <Button className="h-12" onClick={save} disabled={pending || !name.trim() || items.length === 0 || !(n > 0)}>
-        {pending ? "Saving…" : "Save recipe"}
-      </Button>
+      <p className={caption}>Food you already logged from this recipe keeps its numbers if you change it later.</p>
+
       {recipe &&
         (confirmDelete ? (
-          <div className="flex gap-2">
-            <Button variant="outline" className="h-11 flex-1" onClick={() => setConfirmDelete(false)}>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
               Keep it
             </Button>
             <Button
-              variant="destructive"
-              className="h-11 flex-1"
+              variant="destructive-solid"
               disabled={pending}
               onClick={() =>
                 start(async () => {
@@ -218,11 +217,21 @@ export function RecipeEditor({
             </Button>
           </div>
         ) : (
-          <Button variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>
+          <Button variant="destructive" onClick={() => setConfirmDelete(true)}>
             Delete recipe…
           </Button>
         ))}
-      <p className="text-xs text-muted-foreground">Food you already logged from this recipe keeps its numbers if you change it later.</p>
+
+      {error && (
+        <p role="alert" className={errorText}>
+          {error}
+        </p>
+      )}
+      <StickyActionBar>
+        <Button size="lg" onClick={save} disabled={pending || !name.trim() || items.length === 0 || !(n > 0)}>
+          {pending ? "Saving…" : "Save recipe"}
+        </Button>
+      </StickyActionBar>
     </div>
   );
 }

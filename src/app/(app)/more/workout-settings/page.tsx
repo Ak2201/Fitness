@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Ban } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { ListGroup, ListRow } from "@/components/ui/list";
 import { requireUser } from "@/lib/auth/session";
 import { getUnits } from "@/lib/units/queries";
 import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
@@ -24,5 +26,19 @@ export default function WorkoutSettingsPage() {
 async function WorkoutSettingsContent() {
   const { supabase, userId } = await requireUser();
   const [settings, units] = await Promise.all([getWorkoutSettings(supabase, userId), getUnits(supabase, userId)]);
-  return <WorkoutSettingsForm initial={settings} unit={units.weight} />;
+  return (
+    <>
+      <WorkoutSettingsForm initial={settings} unit={units.weight} />
+      {/* Phase 16: exercises to avoid have their own screen. */}
+      <ListGroup aria-label="More workout settings">
+        <ListRow
+          href="/more/workout-settings/avoid"
+          icon={<Ban aria-hidden />}
+          title="Exercises to avoid"
+          subtitle="Left out of your plan and suggested swaps"
+          value={settings.avoidExercises.length > 0 ? String(settings.avoidExercises.length) : undefined}
+        />
+      </ListGroup>
+    </>
+  );
 }

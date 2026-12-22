@@ -18,6 +18,8 @@ export interface ProgramInput {
   gymDays?: readonly number[];
   /** Days chosen per cardio type; types without days are placed automatically. */
   cardioDays?: Partial<Record<CardioType, readonly number[]>>;
+  /** Exercises to avoid (slugs, from workout settings): left out wherever another option exists. */
+  avoid?: readonly string[];
 }
 
 export interface ProgramSession {
@@ -53,9 +55,10 @@ export function buildProgram(input: ProgramInput, library: readonly Exercise[] =
   const count = exerciseCountForMinutes(input.minutesPerSession);
   const extra = extraSetsForMinutes(input.minutesPerSession);
   const progression = defaultProgression(input.experience);
+  const avoid = new Set(input.avoid ?? []);
 
   const sessions: ProgramSession[] = split.sessions.map((planned, i) => {
-    const exercises = selectSessionExercises(planned.type, planned.variant, count, input.experience, library).map(
+    const exercises = selectSessionExercises(planned.type, planned.variant, count, input.experience, library, avoid).map(
       (e, idx) => prescribe(e, idx, input.experience, input.minutesPerSession, extra),
     );
     return {

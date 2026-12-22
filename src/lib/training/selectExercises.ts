@@ -1,3 +1,4 @@
+import { avoidedLast } from "./avoid";
 import { allowedForLevel, PROGRAM_EXERCISES, type Exercise, type Level } from "./library";
 import { SESSION_TEMPLATES, type SessionType } from "./templates";
 
@@ -21,6 +22,8 @@ function candidates(pattern: Exercise["pattern"], level: Level, library: readonl
 /**
  * Fills the first `count` slots of a session template. Variant B starts one step further down each
  * candidate list, so A and B days differ. Exercises never repeat within a session.
+ * Avoided exercises (Phase 16) are tried only after every other candidate for the slot, so they're left out
+ * whenever there's another option; an empty avoid list gives exactly the same picks as before.
  */
 export function selectSessionExercises(
   type: SessionType,
@@ -28,17 +31,21 @@ export function selectSessionExercises(
   count: number,
   level: Level,
   library: readonly Exercise[] = PROGRAM_EXERCISES,
+  avoid: ReadonlySet<string> = new Set(),
 ): Exercise[] {
   const slots = SESSION_TEMPLATES[type].slice(0, count);
   const used = new Set<string>();
   const picked: Exercise[] = [];
   for (const pattern of slots) {
-    const list = candidates(pattern, level, library);
+    const all = candidates(pattern, level, library);
+    const preferred = all.filter((e) => !avoid.has(e.slug));
     let choice: Exercise | undefined;
-    for (let k = 0; k < list.length && !choice; k++) {
-      const c = list[(variant + k) % list.length];
+    for (let k = 0; k < preferred.length && !choice; k++) {
+      const c = preferred[(variant + k) % preferred.length];
       if (!used.has(c.slug)) choice = c;
     }
+    // Only avoided ones left for this slot: take the first unused one rather than fail.
+    choice ??= avoidedLast(all, avoid).find((c) => !used.has(c.slug));
     if (!choice) throw new Error(`No exercise available for ${pattern} at ${level}`);
     used.add(choice.slug);
     picked.push(choice);

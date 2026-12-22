@@ -5,6 +5,7 @@ import { CalendarDays, Clock, Dumbbell, Gauge } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { AvoidedProgramNote } from "@/components/workout/AvoidedProgramNote";
 import { RoutinePreview } from "@/components/workout/routines/RoutinePreview";
 import { EXERCISES_BY_SLUG } from "@/lib/training/library";
 import { DISCLAIMER } from "@/lib/config";
@@ -49,6 +50,11 @@ async function ProgramContent({ params }: { params: Promise<{ programId: string 
         </ul>
         <p className="text-sm">{program.description}</p>
       </div>
+
+      {/* Phase 16: a note when the program uses exercises on your avoid list. */}
+      <Suspense fallback={null}>
+        <AvoidedProgramNote program={program} />
+      </Suspense>
 
       <SaveProgramButton programId={program.id} programName={program.name.slice(0, 40)} />
 

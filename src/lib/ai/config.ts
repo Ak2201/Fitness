@@ -18,3 +18,11 @@ export function aiConfigured(env: Record<string, string | undefined> = process.e
 export const AI_NOT_CONFIGURED = "AI isn't set up yet. Add ANTHROPIC_API_KEY to the server environment to turn it on.";
 export const AI_DECLINED = "The AI couldn't help with that one. Try rephrasing, or log it manually.";
 export const AI_FAILED = "The AI service didn't respond. Please try again in a moment.";
+
+/**
+ * "Ask coach about this workout" (feature workout_review, Phase 16). The database only accepts the feature names in
+ * ai_usage_feature_check, which doesn't list workout_review yet, so reviews are metered under the coach quota.
+ * When a migration adds 'workout_review' to that check, add it to QUOTAS and point this at it.
+ */
+export const WORKOUT_REVIEW_QUOTA: AiFeature = "coach";
+export const WORKOUT_REVIEW_LIMIT = "You've asked the coach a lot for now. Try again later.";

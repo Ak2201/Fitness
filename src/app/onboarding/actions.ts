@@ -6,6 +6,7 @@ import { buildPlan } from "@/lib/nutrition";
 import { resolveToday, toBodyMetricUpsert, toPlanInput, toPlanInsert, toProfileUpdate } from "@/lib/plans/mapping";
 import { dayTypeColumns, dayTypesFor } from "@/lib/plans/program";
 import { buildProgram } from "@/lib/training";
+import { getWorkoutSettings } from "@/lib/workouts/settingsQueries"; // Phase 16: exercises to avoid
 import { makeOnboardingSchema } from "@/lib/validation/onboarding";
 import { normalizeDays } from "@/lib/validation/schedule";
 
@@ -54,6 +55,7 @@ export async function createPlan(values: unknown, clientToday?: string): Promise
     cardioTypes: v.cardioTypes,
     gymDays: normalizeDays(v.gymDays),
     cardioDays: cardioDaysFor(v.cardioTypes, v.cardioDays),
+    avoid: (await getWorkoutSettings(supabase, userId)).avoidExercises, // Phase 16 (empty for a new user)
   });
 
   const schedule = await supabase.from("training_schedule").upsert(

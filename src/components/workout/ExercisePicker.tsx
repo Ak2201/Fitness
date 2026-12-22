@@ -2,6 +2,7 @@
 
 import { Check, Link2, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { chipClasses, chipRowScroll } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,8 @@ export interface PickerExercise {
   custom?: boolean;
   /** Archived custom exercises are listed only so existing rows keep their names; the picker never offers them. */
   archived?: boolean;
+  /** On the user's avoid list (More → Workout settings): still selectable, marked with a badge. */
+  avoided?: boolean;
 }
 
 const label = (s: string) => s.replace(/_/g, " ");
@@ -118,6 +121,11 @@ export function ExercisePicker({
               {e.custom && " · yours"}
             </span>
           </span>
+          {e.avoided && (
+            <Badge variant="warning" className="shrink-0">
+              Avoided
+            </Badge>
+          )}
           <span
             aria-hidden
             className={cn(

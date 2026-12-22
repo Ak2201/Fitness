@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import type { ExerciseMenuView } from "./ExerciseActions";
 import { useOutbox } from "./Outbox";
 import { useShowRpe } from "./rpePref";
+import { PlateauHint } from "./PlateauHint";
 import { PlatesSheet } from "./PlatesSheet";
 import { useWarmupOptions } from "./PlateSettings";
 import { Sheet } from "./Sheet";
@@ -723,6 +724,8 @@ export function ExerciseCard({
             <Trend className="mt-px size-4 shrink-0 text-brand-text" aria-hidden /> <span>{ex.explanation}</span>
           </p>
         )}
+        {/* Phase 16: plateau hint (live workout only; hints come from the log page). */}
+        {!editing && <PlateauHint slug={ex.slug} />}
       </header>
 
       <div>

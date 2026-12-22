@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ArrowDownRight, ArrowUpRight, Pencil, Repeat, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { WorkoutReview } from "@/components/ai/WorkoutReview";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatGrid } from "@/components/ui/stat";
@@ -16,6 +17,7 @@ import { RoutineUpdatePrompt, SaveAsRoutine } from "@/components/workout/routine
 import { ShareWorkout } from "@/components/workout/share/ShareWorkout";
 import { cardSurface, StatCell } from "@/components/workout/StatCell";
 import { StravaSendSlot } from "@/components/strava/StravaSendSlot";
+import { aiConfigured } from "@/lib/ai/config";
 import { requireUser } from "@/lib/auth/session";
 import { formatVolume } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
@@ -200,6 +202,9 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
       </section>
 
       {workout.notes && <p className={cn(cardSurface, "p-4 text-sm")}>{workout.notes}</p>}
+
+      {/* Phase 16: "Ask coach about this workout" (numbers rebuilt on the server; hidden behind a note without an API key). */}
+      <WorkoutReview workoutId={workout.id} aiEnabled={aiConfigured()} />
 
       <WorkoutPhotos workoutId={workout.id} />
 

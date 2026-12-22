@@ -29,6 +29,12 @@ export interface WorkoutCtx {
   today: string;
 }
 
+/**
+ * Where a workout was started. "watch" only for the watch app (it saves the workout to Apple Health itself), so the
+ * FitPlan Sync Shortcut doesn't save it again; everything else is "web" (the column default).
+ */
+export type LoggedFrom = "web" | "watch";
+
 export type StartRequest = { kind: "session"; id: string } | { kind: "routine"; id: string } | { kind: "empty" };
 export type StartResult = { ok: true; id: string; resumed: boolean } | { ok: false; error: string };
 export type Result = { ok: true; id?: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
@@ -39,10 +45,11 @@ const NOT_FOUND = "That workout isn't available any more.";
 async function insertWorkoutRow(
   ctx: WorkoutCtx,
   values: { session_id: string | null; name: string; is_deload: boolean; routine_id?: string | null },
+  from?: LoggedFrom,
 ): Promise<StartResult> {
   const { data, error } = await ctx.supabase
     .from("workout_logs")
-    .insert({ ...values, performed_on: ctx.today })
+    .insert({ ...values, performed_on: ctx.today, ...(from === "watch" ? { logged_from: "watch" as const } : {}) })
     .select("id")
     .single();
   if (error?.code === "23505") {
@@ -68,19 +75,19 @@ async function saveExerciseRows(ctx: WorkoutCtx, workoutId: string, rows: readon
  * Starts a workout from a plan session, a routine, or empty; or returns the one already in progress
  * (`resumed`). Each set's target is worked out now from history and stored with the workout.
  */
-export async function startWorkoutFor(ctx: WorkoutCtx, req: StartRequest): Promise<StartResult> {
+export async function startWorkoutFor(ctx: WorkoutCtx, req: StartRequest, from?: LoggedFrom): Promise<StartResult> {
   const open = await getOpenWorkout(ctx.supabase);
   if (open) return { ok: true, id: open.id, resumed: true };
   const { supabase, userId } = ctx;
 
-  if (req.kind === "empty") return insertWorkoutRow(ctx, { session_id: null, name: "Workout", is_deload: false });
+  if (req.kind === "empty") return insertWorkoutRow(ctx, { session_id: null, name: "Workout", is_deload: false }, from);
 
   if (req.kind === "routine") {
     const routine = await getRoutine(supabase, req.id);
     if (!routine || routine.exercises.length === 0) return { ok: false, error: "That routine has no exercises." };
     const inputs = await plannerInputs(supabase, userId, routine.exercises.map((e) => e.exerciseSlug), null);
     const rows = routineToWorkout({ exercises: routine.exercises, ...inputs });
-    const started = await insertWorkoutRow(ctx, { session_id: null, routine_id: routine.id, name: routine.name.slice(0, 40), is_deload: false });
+    const started = await insertWorkoutRow(ctx, { session_id: null, routine_id: routine.id, name: routine.name.slice(0, 40), is_deload: false }, from);
     if (started.ok && !started.resumed) await saveExerciseRows(ctx, started.id, rows);
     return started;
   }
@@ -95,7 +102,7 @@ export async function startWorkoutFor(ctx: WorkoutCtx, req: StartRequest): Promi
   const isDeload = program ? isDeloadWeek(week, program.deload_every_weeks) : false;
   const rule = (program?.progression as unknown as ProgressionRule | undefined) ?? null;
   const rows = await rowsFor(supabase, userId, planned ?? [], rule, isDeload, null);
-  const started = await insertWorkoutRow(ctx, { session_id: session.id, name: session.name, is_deload: isDeload });
+  const started = await insertWorkoutRow(ctx, { session_id: session.id, name: session.name, is_deload: isDeload }, from);
   if (started.ok && !started.resumed) await saveExerciseRows(ctx, started.id, rows);
   return started;
 }

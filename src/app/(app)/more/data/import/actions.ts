@@ -113,7 +113,8 @@ export async function importWorkoutBatch(input: unknown): Promise<({ ok: true } 
   if (rows.logs.length === 0) return { ok: true, ...rows.counts };
 
   const ids = rows.logs.map((l) => l.id);
-  const logs = await supabase.from("workout_logs").insert(rows.logs);
+  // Marked as imported so the FitPlan Sync Shortcut never saves them to Apple Health (Phase 16).
+  const logs = await supabase.from("workout_logs").insert(rows.logs.map((l) => ({ ...l, logged_from: "import" as const })));
   if (logs.error) return failed("logs", logs.error);
   // No transaction across calls: if a later insert fails, remove this batch's workouts (their rows cascade).
   const undo = async () => {

@@ -138,6 +138,7 @@ describe("POST /api/watch/workouts", () => {
     expect(r).toEqual({ status: 200, id: WORKOUT, resumed: false });
     expect(service.startWorkoutFor.mock.calls[0][0].today).toBe("2026-12-02");
     expect(service.startWorkoutFor.mock.calls[0][1]).toEqual({ kind: "routine", id: WORKOUT });
+    expect(service.startWorkoutFor.mock.calls[0][2]).toBe("watch"); // so the FitPlan Sync Shortcut doesn't save it to Health again
   });
 
   it("rejects unknown kinds and bad ids", async () => {

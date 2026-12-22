@@ -16,6 +16,8 @@ export interface PickerExercise {
   primaryMuscle: string;
   equipment: string;
   custom?: boolean;
+  /** Archived custom exercises are listed only so existing rows keep their names; the picker never offers them. */
+  archived?: boolean;
 }
 
 const label = (s: string) => s.replace(/_/g, " ");

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { EXERCISES } from "@/lib/training/library";
 import { getUnits } from "@/lib/units/queries";
 import type { Database } from "@/types/database";
-import { getCustomExercises } from "./queries";
+import { getAllCustomExercises } from "./queries";
 import type { SetType } from "./records";
 import { parseRoutineSets, performedExercises, type RoutineExercise } from "./routines";
 import { asTrackingType, type TrackingType } from "./tracking";
@@ -113,9 +113,11 @@ export async function getPerformed(supabase: Client, workoutId: string) {
 
 /** What the routine editor needs: the exercise list (library + custom), each one's tracking type, folders and units. */
 export async function getEditorData(supabase: Client, userId: string) {
-  const [custom, { folders }, units] = await Promise.all([getCustomExercises(supabase), getRoutineLibrary(supabase), getUnits(supabase, userId)]);
+  // Archived custom exercises stay in the list (flagged) so routines that still use them keep their name and
+  // tracking type; the picker hides flagged ones.
+  const [custom, { folders }, units] = await Promise.all([getAllCustomExercises(supabase), getRoutineLibrary(supabase), getUnits(supabase, userId)]);
   const library = [
-    ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
+    ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, archived: Boolean(c.archived_at) })),
     ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
   ];
   const types: Record<string, TrackingType> = Object.fromEntries([

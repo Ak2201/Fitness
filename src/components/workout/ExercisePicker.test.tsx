@@ -79,3 +79,15 @@ describe("ExercisePicker", () => {
     expect(onPick).toHaveBeenCalledWith("custom-0a1b2c3d4e");
   });
 });
+
+describe("ExercisePicker with archived exercises", () => {
+  it("never offers an archived custom exercise", async () => {
+    const user = userEvent.setup();
+    const { dialog } = renderPicker({
+      exercises: [...library, { slug: "custom-aaaaaaaaaa", name: "Retired Press", primaryMuscle: "chest", equipment: "barbell", custom: true, archived: true }],
+    });
+    await user.type(within(dialog).getByLabelText("Search exercises"), "Retired");
+    expect(within(dialog).queryByRole("button", { name: /Retired Press/ })).toBeNull();
+    expect(within(dialog).getByText("No exercises match.")).toBeTruthy();
+  });
+});

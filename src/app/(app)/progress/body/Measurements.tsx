@@ -101,7 +101,7 @@ export function Measurements({ rows, today, unit = "cm" }: { rows: (MeasurementR
               >
                 <span className="text-[13px] leading-[18px] text-muted-foreground">{SITE_LABELS[s.site]}</span>
                 <span className="type-stat">{formatLength(s.latest.cm, unit)}</span>
-                {change(since4Weeks(s), "in 4 weeks", unit) ?? change(sinceStart(s), "since start", unit) ?? <span className="text-[13px] leading-[18px] text-muted-foreground">first entry</span>}
+                {change(since4Weeks(s), unit === "in" ? "over 4 weeks" : "in 4 weeks", unit) ?? change(sinceStart(s), "since start", unit) ?? <span className="text-[13px] leading-[18px] text-muted-foreground">first entry</span>}
                 {site === s.site && <Check className="absolute top-3 right-3 size-4 text-brand-text" aria-hidden />}
               </button>
             </li>

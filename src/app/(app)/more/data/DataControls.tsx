@@ -39,7 +39,7 @@ export function DataControls() {
       setPhotoState("Preparing…");
       const r = await photoDownloadLinks();
       if (!r.ok) return setPhotoState(r.error);
-      if (r.files.length === 0) return setPhotoState("You don't have any progress photos.");
+      if (r.files.length === 0) return setPhotoState("You don't have any photos.");
       const files: Record<string, Uint8Array> = {};
       for (const [i, f] of r.files.entries()) {
         setPhotoState(`Downloading ${i + 1} of ${r.files.length}…`);
@@ -47,7 +47,7 @@ export function DataControls() {
         if (!res.ok) return setPhotoState("A photo couldn't be downloaded. Please try again.");
         files[f.name] = new Uint8Array(await res.arrayBuffer());
       }
-      files["README.txt"] = strToU8("Your FitPlan progress photos, named date-pose.jpg.\n");
+      files["README.txt"] = strToU8("Your FitPlan photos. Progress photos are named date-pose.jpg; workout photos are in workouts/, named date-n.jpg.\n");
       saveFile(new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: "application/zip" }), `fitplan-photos-${new Date().toISOString().slice(0, 10)}.zip`);
       setPhotoState(`Saved ${r.files.length} ${r.files.length === 1 ? "photo" : "photos"}.`);
     });

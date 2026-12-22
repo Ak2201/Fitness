@@ -11,26 +11,40 @@ import { lastDot } from "@/components/progress/lastDot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusMessage } from "@/components/ui/status";
-import { MEASUREMENT_SITES, measurementSummary, SITE_HINTS, SITE_LABELS, type MeasurementRow, type MeasurementSite } from "@/lib/progress/measurements";
+import {
+  displayLength,
+  formatLength,
+  lengthDelta,
+  MEASUREMENT_SITES,
+  measurementSummary,
+  SITE_HINTS,
+  SITE_LABELS,
+  type LengthUnit,
+  type MeasurementRow,
+  type MeasurementSite,
+} from "@/lib/progress/measurements";
 import { cn } from "@/lib/utils";
 import { deleteMeasurement, saveMeasurements } from "./actions";
 
 const S1 = "var(--viz-series-1)";
-const change = (n: number | null, label: string) => {
+const change = (n: number | null, label: string, unit: LengthUnit) => {
   if (n === null) return null;
   const Icon = n < 0 ? ArrowDownRight : n > 0 ? ArrowUpRight : Minus;
   return (
     <span className="flex items-center gap-0.5 text-[13px] leading-[18px] text-muted-foreground tabular-nums">
       <Icon className="size-3.5" aria-hidden />
       {n > 0 ? "+" : n < 0 ? "−" : ""}
-      {Math.abs(n)} cm {label}
+      {Math.abs(n)} {unit} {label}
     </span>
   );
 };
 
-export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: string })[]; today: string }) {
+export function Measurements({ rows, today, unit = "cm" }: { rows: (MeasurementRow & { id: string })[]; today: string; unit?: LengthUnit }) {
   const router = useRouter();
   const summary = useMemo(() => measurementSummary(rows, today), [rows, today]);
+  // Stored in cm; shown (and typed) in the user's unit. Changes are differences of the shown values.
+  const since4Weeks = (s: (typeof summary)[number]) => (s.fourWeeksAgoCm === null ? null : lengthDelta(s.fourWeeksAgoCm, s.latest.cm, unit));
+  const sinceStart = (s: (typeof summary)[number]) => (s.points.length > 1 ? lengthDelta(s.startCm, s.latest.cm, unit) : null);
   const [site, setSite] = useState<MeasurementSite>(summary[0]?.site ?? "waist");
   const [form, setForm] = useState<Record<string, string>>({ date: today });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -43,7 +57,7 @@ export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: st
     e.preventDefault();
     start(async () => {
       setErrors({});
-      const input: Record<string, unknown> = { date: form.date };
+      const input: Record<string, unknown> = { date: form.date, unit };
       for (const s of MEASUREMENT_SITES) if (form[s]?.trim()) input[s] = Number(form[s].replace(",", "."));
       const r = await saveMeasurements(input);
       if (!r.ok) {
@@ -86,8 +100,8 @@ export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: st
                 )}
               >
                 <span className="text-[13px] leading-[18px] text-muted-foreground">{SITE_LABELS[s.site]}</span>
-                <span className="type-stat">{s.latest.cm} cm</span>
-                {change(s.since4Weeks, "in 4 weeks") ?? change(s.sinceStart, "since start") ?? <span className="text-[13px] leading-[18px] text-muted-foreground">first entry</span>}
+                <span className="type-stat">{formatLength(s.latest.cm, unit)}</span>
+                {change(since4Weeks(s), unit === "in" ? "over 4 weeks" : "in 4 weeks", unit) ?? change(sinceStart(s), "since start", unit) ?? <span className="text-[13px] leading-[18px] text-muted-foreground">first entry</span>}
                 {site === s.site && <Check className="absolute top-3 right-3 size-4 text-brand-text" aria-hidden />}
               </button>
             </li>
@@ -97,31 +111,31 @@ export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: st
 
       {chart && chart.points.length > 1 && (
         <figure className="grid gap-2">
-          <div className={chartBox} role="img" aria-label={`${SITE_LABELS[chart.site]} over time: latest ${chart.latest.cm} cm.`}>
+          <div className={chartBox} role="img" aria-label={`${SITE_LABELS[chart.site]} over time: latest ${formatLength(chart.latest.cm, unit)}.`}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chart.points} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
+              <LineChart data={chart.points.map((p) => ({ date: p.date, value: displayLength(p.cm, unit) }))} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
                 <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
                 <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fill: "var(--viz-axis)", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={24} />
                 <YAxis domain={["dataMin - 2", "dataMax + 2"]} tick={{ fill: "var(--viz-axis)", fontSize: 11 }} axisLine={false} tickLine={false} width={44} allowDecimals={false} />
                 <Tooltip
                   cursor={{ stroke: "var(--viz-axis)", strokeWidth: 1 }}
                   content={({ active, payload }) => {
-                    const p = payload?.[0]?.payload as { date: string; cm: number } | undefined;
-                    return active && p ? <TooltipBox title={shortDate(p.date)} rows={[{ label: SITE_LABELS[chart.site], value: `${p.cm} cm`, color: S1 }]} /> : null;
+                    const p = payload?.[0]?.payload as { date: string; value: number } | undefined;
+                    return active && p ? <TooltipBox title={shortDate(p.date)} rows={[{ label: SITE_LABELS[chart.site], value: `${p.value} ${unit}`, color: S1 }]} /> : null;
                   }}
                 />
-                <Line dataKey="cm" stroke={S1} strokeWidth={2} dot={lastDot(chart.points.length, S1)} activeDot={{ r: 4 }} isAnimationActive={false} />
+                <Line dataKey="value" stroke={S1} strokeWidth={2} dot={lastDot(chart.points.length, S1)} activeDot={{ r: 4 }} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
           <details className="group min-w-0">
             <DisclosureSummary>Show as table</DisclosureSummary>
-            {/* Up to eight columns: the table scrolls inside its own box, never the page. */}
+            {/* Up to eleven columns: the table scrolls inside its own box, never the page. */}
             <div className="overflow-x-auto">
             <table className={cn(dataTable, "[&_td]:pr-2 [&_th]:pr-2")}>
               <thead>
                 <tr>
-                  <th>Date</th>
+                  <th>Date <span className="font-normal text-muted-foreground">({unit})</span></th>
                   {summary.map((s) => (
                     <th key={s.site}>
                       {SITE_LABELS[s.site]}
@@ -138,7 +152,7 @@ export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: st
                       <td className="whitespace-nowrap">{shortDate(r.date)}</td>
                       {summary.map((s) => (
                         <td key={s.site}>
-                          {r[s.site] ?? "–"}
+                          {r[s.site] === null ? "–" : displayLength(r[s.site] as number, unit)}
                         </td>
                       ))}
                       <td className="text-right">
@@ -177,7 +191,7 @@ export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: st
             {MEASUREMENT_SITES.map((s) => (
               <label key={s} className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                 <span>
-                  {SITE_LABELS[s]} <span className="font-normal text-muted-foreground">cm</span>
+                  {SITE_LABELS[s]} <span className="font-normal text-muted-foreground">{unit}</span>
                 </span>
                 <Input
                   inputMode="decimal"

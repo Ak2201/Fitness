@@ -11,6 +11,7 @@ import { StatGrid } from "@/components/ui/stat";
 import { StatusMessage } from "@/components/ui/status";
 import { Confetti } from "@/components/workout/Confetti";
 import { DeleteWorkout } from "@/components/workout/DeleteWorkout";
+import { WorkoutPhotos } from "@/components/workout/photos/WorkoutPhotos";
 import { RoutineUpdatePrompt, SaveAsRoutine } from "@/components/workout/routines/AfterWorkout";
 import { ShareWorkout } from "@/components/workout/share/ShareWorkout";
 import { cardSurface, StatCell } from "@/components/workout/StatCell";
@@ -198,6 +199,8 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
       </section>
 
       {workout.notes && <p className={cn(cardSurface, "p-4 text-sm")}>{workout.notes}</p>}
+
+      <WorkoutPhotos workoutId={workout.id} />
 
       {routineChange && routineChange.lines.length > 0 && (
         <RoutineUpdatePrompt

@@ -5,8 +5,17 @@ const ops: Op[] = [];
 let respond: (op: Op) => { data?: unknown; error?: { code: string } | null };
 const revalidated: string[] = [];
 
+const removedFiles: string[][] = [];
 function fakeSupabase() {
   return {
+    storage: {
+      from: () => ({
+        remove: async (paths: string[]) => {
+          removedFiles.push(paths);
+          return { data: null, error: null };
+        },
+      }),
+    },
     from(table: string) {
       const op: Op = { table, calls: [] };
       ops.push(op);
@@ -44,6 +53,7 @@ const form = { workoutId: WORKOUT, name: "Push day", notes: "Felt strong", date:
 beforeEach(() => {
   ops.length = 0;
   revalidated.length = 0;
+  removedFiles.length = 0;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2027-01-26T12:00:00Z"));
   respond = (op) => {
@@ -117,6 +127,21 @@ describe("deleteWorkout", () => {
     expect(call(del, "eq")).toEqual(["id", WORKOUT]);
     expect(call(del, "not")).toEqual(["finished_at", "is", null]);
     expect(revalidated).toContain("/workout");
+    expect(removedFiles).toEqual([]); // no photos, no storage call
+  });
+
+  it("removes the workout's photo files after deleting it", async () => {
+    respond = (op) =>
+      op.table === "workout_photos" ? { data: [{ storage_path: "u/workouts/a.jpg" }, { storage_path: "u/workouts/b.jpg" }] } : call(op, "delete") ? { data: [{ id: WORKOUT }] } : {};
+    await deleteWorkout({ id: WORKOUT }).catch(() => undefined);
+    expect(call(find("workout_photos", "select"), "eq")).toEqual(["workout_log_id", WORKOUT]);
+    expect(removedFiles).toEqual([["u/workouts/a.jpg", "u/workouts/b.jpg"]]);
+  });
+
+  it("keeps the photo files when the workout wasn't deleted", async () => {
+    respond = (op) => (op.table === "workout_photos" ? { data: [{ storage_path: "u/workouts/a.jpg" }] } : { data: [] });
+    expect(await deleteWorkout({ id: WORKOUT })).toMatchObject({ ok: false });
+    expect(removedFiles).toEqual([]);
   });
 
   it("says so when nothing was deleted (in progress, gone, or someone else's)", async () => {

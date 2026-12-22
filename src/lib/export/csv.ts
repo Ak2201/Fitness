@@ -27,7 +27,7 @@ ${names.map((n) => `  ${n}.csv`).join("\n")}
 
 Dates are YYYY-MM-DD; times are UTC. Weights in kg, lengths in cm, energy in kcal.
 Food entries keep the nutrition per unit as it was when you logged them.
-Progress photos aren't in this file: download them from Your data → Download photos.
+Progress and workout photos aren't in this file: download them from Your data → Download photos.
 Shortcut keys and notification subscriptions are left out on purpose (they're secrets).
 `;
 

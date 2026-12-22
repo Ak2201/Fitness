@@ -153,3 +153,28 @@ export function makeLogPlanSchema(today: string) {
       .max(4),
   });
 }
+
+/**
+ * Add food opened from a "Close the gap" idea: `pick=<source>:<id>` plus the suggested amount
+ * (`unit` label and `qty`). Only identifies the food; every number comes from the server's own copy.
+ * A bad unit or qty is just dropped (the picker opens at its usual amount).
+ */
+export const gapPickSchema = z
+  .object({
+    pick: z
+      .string()
+      .max(80)
+      .regex(/^(usda|off|custom|builtin):[A-Za-z0-9-]{1,64}$/),
+    unit: z.string().trim().min(1).max(60).optional().catch(undefined),
+    qty: z.coerce.number().positive().max(100).optional().catch(undefined),
+  })
+  .transform(({ pick, unit, qty }) => {
+    const i = pick.indexOf(":");
+    return {
+      source: pick.slice(0, i) as "usda" | "off" | "custom" | "builtin",
+      sourceId: pick.slice(i + 1),
+      unitLabel: unit,
+      quantity: qty,
+    };
+  });
+export type GapPick = z.infer<typeof gapPickSchema>;

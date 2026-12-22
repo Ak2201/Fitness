@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoBounds, easeInOut, frame, poseAt, STILL_AT } from "./engine";
+import { demoBounds, demoStage, easeInOut, frame, poseAt, STILL_AT } from "./engine";
 import { FAMILIES, FAMILY_IDS } from "./families";
 import { ankleAngles, anchorPoint, FLOOR_Y, JOINT_LIMITS, pose, solve, VIEW_H, VIEW_W } from "./skeleton";
 import type { DemoSpec, Pose } from "./types";
@@ -179,6 +179,29 @@ describe("demoBounds", () => {
           expect(p.x).toBeLessThan(b.x + b.w);
           expect(p.y).toBeGreaterThan(b.y);
           expect(p.y).toBeLessThan(b.y + b.h);
+        }
+      }
+    }
+  });
+});
+
+describe("demoStage", () => {
+  it("is a 4:3 box inside the scene that keeps every joint and the floor in view", async () => {
+    const { FAMILIES } = await import("./families");
+    const { FLOOR_Y, VIEW_H, VIEW_W } = await import("./skeleton");
+    for (const f of Object.values(FAMILIES)) {
+      const b = demoStage({ family: f.id });
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.w).toBeLessThanOrEqual(VIEW_W + 0.01);
+      expect(b.y + b.h).toBeLessThanOrEqual(VIEW_H + 0.01);
+      expect(b.y + b.h).toBeGreaterThanOrEqual(FLOOR_Y);
+      expect(Math.abs(b.w / b.h - 4 / 3)).toBeLessThan(0.02);
+      for (let i = 0; i < 12; i++) {
+        for (const p of Object.values(frame({ family: f.id, equipment: "bodyweight", source: "override" }, i / 12).joints)) {
+          expect(p.x, f.id).toBeGreaterThanOrEqual(b.x - 0.01);
+          expect(p.x, f.id).toBeLessThanOrEqual(b.x + b.w + 0.01);
+          expect(p.y, f.id).toBeGreaterThanOrEqual(b.y - 0.01);
         }
       }
     }

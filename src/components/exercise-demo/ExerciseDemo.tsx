@@ -2,7 +2,7 @@
 
 import { Pause, Play } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { demoBounds, familyOf, frame, STILL_AT } from "@/lib/exercises/demo/engine";
+import { demoBounds, demoStage, familyOf, frame, STILL_AT } from "@/lib/exercises/demo/engine";
 import { demoAriaLabel, demoCues } from "@/lib/exercises/demo/mapping";
 import { VIEW_H, VIEW_W } from "@/lib/exercises/demo/skeleton";
 import type { DemoSpec, Shape, Tone } from "@/lib/exercises/demo/types";
@@ -54,9 +54,9 @@ function ShapeEl({ s }: { s: Shape }) {
 }
 
 /** The drawing for one moment of the loop. */
-export function DemoFrame({ spec, t, className, crop = false }: { spec: DemoSpec; t: number; className?: string; crop?: boolean }) {
+export function DemoFrame({ spec, t, className, crop = false }: { spec: DemoSpec; t: number; className?: string; crop?: boolean | "stage" }) {
   const shapes = useMemo(() => frame(spec, t).shapes, [spec, t]);
-  const box = useMemo(() => (crop ? demoBounds(spec) : { x: 0, y: 0, w: VIEW_W, h: VIEW_H }), [crop, spec]);
+  const box = useMemo(() => (crop === "stage" ? demoStage(spec) : crop ? demoBounds(spec) : { x: 0, y: 0, w: VIEW_W, h: VIEW_H }), [crop, spec]);
   return (
     <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} className={className} aria-hidden focusable="false">
       {shapes.map((s, i) => (
@@ -168,7 +168,7 @@ export function ExerciseDemo({
           <img src={imageUrl} alt={label} className="aspect-[4/3] w-full object-contain" />
         ) : (
           <div role="img" aria-label={label} aria-describedby={showCues ? cuesId : undefined}>
-            <DemoFrame spec={spec} t={t} className="aspect-[4/3] w-full" />
+            <DemoFrame spec={spec} t={t} className="aspect-[4/3] w-full" crop="stage" />
           </div>
         )}
         {!imageUrl && (

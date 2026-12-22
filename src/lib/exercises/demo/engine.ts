@@ -1,5 +1,5 @@
 import { FAMILIES } from "./families";
-import { dir, FLOOR_Y, place, round, solve } from "./skeleton";
+import { dir, FLOOR_Y, place, round, solve, VIEW_H, VIEW_W } from "./skeleton";
 import type { DemoSpec, Equipment, Family, Joints, Point, Pose, SceneItem, Shape, Tone } from "./types";
 
 /** Smooth start and stop between two key poses (sine in-out): 0 → 0, 1 → 1. */
@@ -329,5 +329,41 @@ export function demoBounds(spec: Pick<DemoSpec, "family">): { x: number; y: numb
   const cy = (minY + maxY) / 2;
   const box = { x: round(cx - side / 2), y: round(cy - side / 2), w: round(side), h: round(side) };
   boundsCache.set(f.id, box);
+  return box;
+}
+
+/**
+ * A 4:3 view box for the large demo: everything the figure reaches during its loop, with room for equipment, the floor
+ * kept in view, and never outside the full scene. The full scene alone leaves most movements small in a wide frame.
+ */
+const stageCache = new Map<string, { x: number; y: number; w: number; h: number }>();
+export function demoStage(spec: Pick<DemoSpec, "family">): { x: number; y: number; w: number; h: number } {
+  const f = familyOf(spec);
+  const cached = stageCache.get(f.id);
+  if (cached) return cached;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  for (let i = 0; i < 24; i++) {
+    const { joints } = frame({ family: f.id, equipment: "bodyweight", source: "override" }, i / 24);
+    for (const p of Object.values(joints)) {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+    }
+  }
+  const bottom = Math.min(VIEW_H, FLOOR_Y + 6);
+  let h = bottom - (minY - 14);
+  let w = Math.max(h * (4 / 3), maxX - minX + 36);
+  h = w * (3 / 4);
+  if (w > VIEW_W) {
+    w = VIEW_W;
+    h = VIEW_H;
+  }
+  const cx = (minX + maxX) / 2;
+  const x = Math.min(Math.max(cx - w / 2, 0), VIEW_W - w);
+  const y = Math.min(Math.max(bottom - h, 0), VIEW_H - h);
+  const box = { x: round(x), y: round(y), w: round(w), h: round(h) };
+  stageCache.set(f.id, box);
   return box;
 }

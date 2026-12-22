@@ -7,6 +7,25 @@ import { loadAnyRest, REST_EVENT } from "@/lib/workouts/restStore";
 
 const ENDPOINT = "/api/workout/rest-alert";
 const TIMEOUT_MS = 8000;
+const SUBSCRIPTION_WAIT_MS = 1500;
+
+/**
+ * This browser's push subscription endpoint, so the server alerts only this device. Undefined when there is none or
+ * the service worker isn't ready within a moment (the server then alerts every device, as before). Never throws.
+ */
+export async function currentPushEndpoint(): Promise<string | undefined> {
+  try {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), SUBSCRIPTION_WAIT_MS)));
+    const reg = await Promise.race([navigator.serviceWorker.ready, timeout]);
+    clearTimeout(timer);
+    const sub = await reg?.pushManager?.getSubscription();
+    return typeof sub?.endpoint === "string" && sub.endpoint ? sub.endpoint : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Sets (seconds) or clears (null) the server's rest-over alert. Resolves to whether it worked; never throws and never
@@ -16,10 +35,12 @@ export async function sendRestAlert(seconds: number | null): Promise<boolean> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
   const signal = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(TIMEOUT_MS) : undefined;
   try {
+    const endpoint = seconds === null ? undefined : await currentPushEndpoint();
+    const body = endpoint ? { seconds, endpoint } : { seconds };
     const res =
       seconds === null
         ? await fetch(ENDPOINT, { method: "DELETE", signal })
-        : await fetch(ENDPOINT, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seconds }), signal });
+        : await fetch(ENDPOINT, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     // 409: the setting was switched off on another device; nothing to report.
     if (!res.ok && res.status !== 409) logFailure("rest-alert", seconds === null ? "clear" : "set", { status: res.status });
     return res.ok;

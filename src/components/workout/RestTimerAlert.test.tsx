@@ -73,7 +73,40 @@ describe("useRestAlert", () => {
 });
 
 describe("sendRestAlert", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "serviceWorker");
+  });
+
+  const withSubscription = (endpoint: string | null) =>
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => (endpoint ? { endpoint } : null) } }) },
+    });
+
+  it("sends this browser's push endpoint with the seconds, so only this device is alerted", async () => {
+    withSubscription("https://push.example/phone");
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await sendRestAlert(90)).toBe(true);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ seconds: 90, endpoint: "https://push.example/phone" });
+  });
+
+  it("leaves the endpoint out when the browser has no subscription", async () => {
+    withSubscription(null);
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await sendRestAlert(90)).toBe(true);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ seconds: 90 });
+  });
+
+  it("doesn't wait forever for a service worker that never becomes ready", async () => {
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: new Promise(() => {}) } });
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await sendRestAlert(90)).toBe(true);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ seconds: 90 });
+  }, 5000);
 
   it("PUTs only the seconds left, DELETEs to clear", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));

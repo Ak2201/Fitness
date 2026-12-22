@@ -1,18 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleRestAlert } from "./route.server";
 
-function fakeDb(settings: unknown = { restAlertPush: true }) {
+const PHONE = "https://push.example/phone";
+
+function fakeDb(settings: unknown = { restAlertPush: true }, subscriptions: { user_id: string; endpoint: string }[] = [{ user_id: "u1", endpoint: PHONE }]) {
   const upsert = vi.fn().mockResolvedValue({ error: null });
   const eq = vi.fn().mockResolvedValue({ error: null });
   const del = vi.fn(() => ({ eq }));
+  const subFilters: [string, unknown][] = [];
+  const subQuery = {
+    select: () => subQuery,
+    eq: (col: string, v: unknown) => {
+      subFilters.push([col, v]);
+      return subQuery;
+    },
+    maybeSingle: async () => ({
+      data: subscriptions.find((r) => subFilters.every(([c, v]) => (r as Record<string, unknown>)[c] === v)) ?? null,
+      error: null,
+    }),
+  };
   const supabase = {
     from: vi.fn((table: string) => {
-      if (table === "profiles")
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { workout_settings: settings } }) }) }) };
+      if (table === "profiles") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { workout_settings: settings } }) }) }) };
+      if (table === "push_subscriptions") {
+        subFilters.length = 0;
+        return subQuery;
+      }
       return { upsert, delete: del };
     }),
   };
-  return { supabase, upsert, del, eq };
+  return { supabase, upsert, del, eq, subFilters };
 }
 const req = (method: string, body?: unknown, type = "application/json") =>
   new Request("https://fitplan.example/api/workout/rest-alert", {
@@ -39,10 +56,36 @@ describe("PUT/DELETE /api/workout/rest-alert", () => {
     const res = await handleRestAlert(req("PUT", { seconds: 90 }), user());
     expect(res.status).toBe(200);
     expect(db.upsert).toHaveBeenCalledWith(
-      { user_id: "u1", created_at: "2026-12-22T10:00:00.000Z", due_at: "2026-12-22T10:01:30.000Z" },
+      { user_id: "u1", created_at: "2026-12-22T10:00:00.000Z", due_at: "2026-12-22T10:01:30.000Z", endpoint: null },
       { onConflict: "user_id" },
     );
     vi.useRealTimers();
+  });
+
+  it("stores this device's endpoint when it is one of the user's push subscriptions", async () => {
+    const res = await handleRestAlert(req("PUT", { seconds: 90, endpoint: PHONE }), user());
+    expect(res.status).toBe(200);
+    expect(db.upsert.mock.calls[0][0]).toMatchObject({ user_id: "u1", endpoint: PHONE });
+    expect(db.subFilters).toEqual(
+      expect.arrayContaining([
+        ["user_id", "u1"],
+        ["endpoint", PHONE],
+      ]),
+    );
+  });
+
+  it("refuses an endpoint that isn't one of the user's subscriptions (someone else's, or never saved)", async () => {
+    db = fakeDb({ restAlertPush: true }, [{ user_id: "u2", endpoint: "https://push.example/theirs" }]);
+    for (const endpoint of ["https://push.example/theirs", "https://push.example/unknown"])
+      expect((await handleRestAlert(req("PUT", { seconds: 90, endpoint }), user())).status).toBe(400);
+    expect(db.upsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed endpoints before touching the database", async () => {
+    for (const endpoint of ["http://push.example/phone", "https://push.example/" + "a".repeat(1000)])
+      expect((await handleRestAlert(req("PUT", { seconds: 90, endpoint }), user())).status).toBe(400);
+    expect(db.supabase.from).not.toHaveBeenCalledWith("push_subscriptions");
+    expect(db.upsert).not.toHaveBeenCalled();
   });
 
   it("rejects bad lengths, extra fields and non-JSON posts", async () => {

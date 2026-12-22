@@ -357,14 +357,14 @@ isOneToOne: false
                   ]
                 },"rest_alerts": {
                   Row: {
-                    "created_at": string,"due_at": string,"user_id": string
+                    "created_at": string,"due_at": string,"endpoint": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"due_at": string,"user_id"?: string
+                    "created_at"?: string,"due_at": string,"endpoint"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"due_at"?: string,"user_id"?: string
+                    "created_at"?: string,"due_at"?: string,"endpoint"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     

@@ -58,6 +58,8 @@ const service = {
 };
 vi.mock("@/lib/workouts/service.server", () => service);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const strava = { scheduleStravaAutoUpload: vi.fn() };
+vi.mock("@/lib/strava/after.server", () => strava);
 
 const workouts = await import("./workouts/route");
 const sets = await import("./workouts/[id]/sets/route");
@@ -87,6 +89,7 @@ beforeEach(() => {
   state.clients = [];
   state.updates = [];
   for (const f of Object.values(service)) f.mockReset();
+  strava.scheduleStravaAutoUpload.mockReset();
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -133,7 +136,9 @@ describe("POST /api/watch/workouts", () => {
   it("starts from a routine with today in the watch's time zone", async () => {
     service.startWorkoutFor.mockResolvedValue({ ok: true, id: WORKOUT, resumed: false });
     vi.useFakeTimers({ now: new Date("2026-12-01T20:00:00Z"), toFake: ["Date"] });
-    const r = await json(await workouts.POST(req("POST", { kind: "routine", id: WORKOUT }, { authorization: `Bearer ${ACCESS}`, "x-time-zone": "Asia/Kolkata" })));
+    const r = await json(
+      await workouts.POST(req("POST", { kind: "routine", id: WORKOUT }, { authorization: `Bearer ${ACCESS}`, "x-time-zone": "Asia/Kolkata" })),
+    );
     vi.useRealTimers();
     expect(r).toEqual({ status: 200, id: WORKOUT, resumed: false });
     expect(service.startWorkoutFor.mock.calls[0][0].today).toBe("2026-12-02");
@@ -168,7 +173,11 @@ describe("sets", () => {
 
   it("PUT explains values that don't fit the exercise", async () => {
     service.saveSetFor.mockResolvedValue({ ok: false, error: "Enter reps", fieldErrors: { reps: "Enter reps" } });
-    expect(await json(await sets.PUT(req("PUT", { ...set, reps: null }), params()))).toMatchObject({ status: 400, error: "Enter reps", fieldErrors: { reps: "Enter reps" } });
+    expect(await json(await sets.PUT(req("PUT", { ...set, reps: null }), params()))).toMatchObject({
+      status: 400,
+      error: "Enter reps",
+      fieldErrors: { reps: "Enter reps" },
+    });
     expect((await sets.PUT(req("PUT", { ...set, weightKg: 5000 }), params())).status).toBe(400);
     expect((await sets.PUT(req("PUT", set), params("nope"))).status).toBe(404);
   });
@@ -189,9 +198,31 @@ describe("finish and discard", () => {
     expect(service.finishWorkoutFor.mock.calls[0][1]).toEqual({ workoutId: WORKOUT, notes: undefined });
   });
 
-  it("finish refuses an empty workout with the reason", async () => {
+  it("finish queues the Strava auto-upload with the watch's own client, like the web finish", async () => {
+    service.finishWorkoutFor.mockResolvedValue({ ok: true, id: WORKOUT });
+    service.summaryFor.mockResolvedValue({ name: "Push", durationSeconds: 3600, sets: 12, volumeKg: 5400, records: [] });
+    strava.scheduleStravaAutoUpload.mockResolvedValue(undefined);
+    const r = req("POST", {}, { authorization: `Bearer ${ACCESS}`, "x-time-zone": "Asia/Kolkata" });
+    expect((await finish.POST(r, params())).status).toBe(200);
+    expect(strava.scheduleStravaAutoUpload).toHaveBeenCalledTimes(1);
+    const [client, userId, workoutId, zone] = strava.scheduleStravaAutoUpload.mock.calls[0];
+    expect(client).toBe(service.finishWorkoutFor.mock.calls[0][0]); // the bearer-token (RLS) client, never a service key
+    expect([userId, workoutId, zone]).toEqual([USER, WORKOUT, "Asia/Kolkata"]); // the watch's zone: it sends no cookie
+  });
+
+  it("finish still succeeds if scheduling the Strava upload blows up", async () => {
+    service.finishWorkoutFor.mockResolvedValue({ ok: true, id: WORKOUT });
+    service.summaryFor.mockResolvedValue({ name: "Push", durationSeconds: 3600, sets: 12, volumeKg: 5400, records: [] });
+    strava.scheduleStravaAutoUpload.mockRejectedValue(new Error("boom"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await json(await finish.POST(req("POST", {}), params()))).toMatchObject({ status: 200, summary: { sets: 12 } });
+    spy.mockRestore();
+  });
+
+  it("finish refuses an empty workout with the reason (and uploads nothing)", async () => {
     service.finishWorkoutFor.mockResolvedValue({ ok: false, error: "Log at least one set, or discard this workout." });
     expect(await json(await finish.POST(req("POST", {}), params()))).toMatchObject({ status: 400, error: /at least one set/ });
+    expect(strava.scheduleStravaAutoUpload).not.toHaveBeenCalled();
   });
 
   it("GET returns 404 for a workout that isn't the user's (RLS hides it)", async () => {
@@ -237,7 +268,12 @@ describe("POST /api/watch/pair", () => {
 describe("POST /api/watch/session", () => {
   it("refreshes while the watch is listed, and says signed out otherwise", async () => {
     state.refresh.mockResolvedValue({ data: { session: { access_token: ACCESS, refresh_token: "r2", expires_at: 1 } }, error: null });
-    expect(await json(await session.POST(req("POST", { refreshToken: "r1-refresh" }, {})))).toEqual({ status: 200, accessToken: ACCESS, refreshToken: "r2", expiresAt: 1 });
+    expect(await json(await session.POST(req("POST", { refreshToken: "r1-refresh" }, {})))).toEqual({
+      status: 200,
+      accessToken: ACCESS,
+      refreshToken: "r2",
+      expiresAt: 1,
+    });
     state.device = null;
     expect(await json(await session.POST(req("POST", { refreshToken: "r1-refresh" }, {})))).toMatchObject({ status: 401, signedOut: true });
     state.refresh.mockResolvedValue({ data: { session: null }, error: { code: "refresh_token_not_found" } });

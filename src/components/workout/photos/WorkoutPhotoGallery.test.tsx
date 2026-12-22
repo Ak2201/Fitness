@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const deleteWorkoutPhoto = vi.fn(async (_: unknown) => ({ ok: true as const }));
+const deleteWorkoutPhoto = vi.fn<(input: unknown) => Promise<{ ok: true }>>(async () => ({ ok: true }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 vi.mock("@/app/(app)/workout/history/photoActions", () => ({ addWorkoutPhoto: vi.fn(), deleteWorkoutPhoto: (i: unknown) => deleteWorkoutPhoto(i) }));

@@ -12,6 +12,7 @@ import { StatusMessage } from "@/components/ui/status";
 import { Confetti } from "@/components/workout/Confetti";
 import { DeleteWorkout } from "@/components/workout/DeleteWorkout";
 import { RoutineUpdatePrompt, SaveAsRoutine } from "@/components/workout/routines/AfterWorkout";
+import { ShareWorkout } from "@/components/workout/share/ShareWorkout";
 import { cardSurface, StatCell } from "@/components/workout/StatCell";
 import { requireUser } from "@/lib/auth/session";
 import { formatVolume } from "@/lib/units";
@@ -20,6 +21,7 @@ import { getExerciseHistory, getExerciseInfo, getPreviousVolume, getWorkoutWithS
 import { markRecords, RECORD_LABELS, type RecordKind } from "@/lib/workouts/records";
 import { getPerformed, getRoutine, getRoutineLibrary } from "@/lib/workouts/routineQueries";
 import { describeDiff, diffRoutine } from "@/lib/workouts/routines";
+import { buildShareCard } from "@/lib/workouts/shareCard";
 import { formatSet, type TrackingType } from "@/lib/workouts/tracking";
 import { formatElapsed, liveStats } from "@/lib/workouts/viewModel";
 import { cn } from "@/lib/utils";
@@ -204,6 +206,22 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
           changes={routineChange.lines}
         />
       )}
+
+      {/* Share as an image (Phase 15): the card's text is built here, the image is drawn in the browser. */}
+      <ShareWorkout
+        card={buildShareCard(
+          {
+            name: workout.name,
+            performedOn: workout.performed_on,
+            durationSeconds: seconds,
+            volumeKg: stats.volumeKg,
+            setsDone: stats.setsDone,
+            records: records.length,
+            exercises: slugs.map((slug) => ({ name: name(slug), trackingType: typeOf(slug), sets: sets.filter((s) => s.exercise_slug === slug).map((s) => ({ ...values(s), setType: s.set_type })) })),
+          },
+          units,
+        )}
+      />
 
       <div className="grid gap-3 min-[30rem]:grid-cols-2">
         <SaveAsRoutine workoutId={workout.id} defaultName={workout.name} folders={library.folders} />

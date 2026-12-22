@@ -9,15 +9,18 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HistoryList } from "@/components/workout/HistoryList";
 import { cardSurface } from "@/components/workout/StatCell";
-import { calendarDayClass, CalendarWeekdays } from "@/components/workout/WorkoutCalendar";
+import { calendarDayClass, CalendarViewToggle, CalendarWeekdays } from "@/components/workout/WorkoutCalendar";
+import { HistoryYearCard } from "@/components/workout/stats/HistoryYearCard";
 import { requireUser } from "@/lib/auth/session";
 import { getUserToday } from "@/lib/time/server";
 import { formatVolume } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
-import { monthSchema } from "@/lib/validation/workout";
+import { monthSchema, yearSchema } from "@/lib/validation/workout";
 import { monthGrid, weekStreak } from "@/lib/workouts/calendar";
 import { getRecentWorkouts, getWorkoutsBetween } from "@/lib/workouts/queries";
-import { monthRange, shiftMonth } from "@/lib/workouts/stats";
+import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
+import { monthRange, shiftMonth, yearCalendar } from "@/lib/workouts/stats";
+import { getYearCalendarData } from "@/lib/workouts/statsQueries";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Workout history" };
@@ -42,7 +45,16 @@ async function HistoryIndex({ searchParams }: { searchParams: Promise<Record<str
   const parsed = monthSchema.safeParse(sp.month);
   const month = parsed.success && parsed.data <= thisMonth ? parsed.data : thisMonth;
   const { from, to } = monthRange(month);
-  const [items, units, recent] = await Promise.all([getWorkoutsBetween(supabase, from, to), getUnits(supabase, userId), getRecentWorkouts(supabase, 120)]);
+  // Year view (?view=year&year=2026): a 12-month heat map instead of the month calendar and list.
+  const yearParsed = yearSchema.safeParse(sp.year);
+  const year = sp.view === "year" ? (yearParsed.success && yearParsed.data <= today.slice(0, 4) ? yearParsed.data : today.slice(0, 4)) : null;
+  const [items, units, recent, yearData, settings] = await Promise.all([
+    year ? Promise.resolve([]) : getWorkoutsBetween(supabase, from, to),
+    getUnits(supabase, userId),
+    getRecentWorkouts(supabase, 120),
+    year ? getYearCalendarData(supabase, year) : null,
+    year ? getWorkoutSettings(supabase, userId) : null,
+  ]);
   const streak = weekStreak(today, recent.map((w) => w.performed_on));
   const byDay = new Map<string, number>();
   for (const w of items) byDay.set(w.performedOn, (byDay.get(w.performedOn) ?? 0) + 1);
@@ -68,6 +80,17 @@ async function HistoryIndex({ searchParams }: { searchParams: Promise<Record<str
         }
       />
 
+      <CalendarViewToggle view={year ? "year" : "month"} month={month} year={year ?? month.slice(0, 4)} />
+      {year && yearData && settings ? (
+        <HistoryYearCard
+          year={year}
+          months={yearCalendar(year, yearData.dates, settings.firstDayOfWeek)}
+          today={today}
+          first={settings.firstDayOfWeek}
+          hasPrev={yearData.firstYear !== null && String(Number(year) - 1) >= yearData.firstYear}
+        />
+      ) : (
+      <>
       <section className={cn(cardSurface, "p-3")} aria-label={`Calendar for ${monthName(month)}`}>
         <div className="mb-2 flex items-center justify-between">
           <Link href={`/workout/history?month=${prev}`} className={monthNav} aria-label={`Previous month, ${monthName(prev)}`}>
@@ -107,6 +130,8 @@ async function HistoryIndex({ searchParams }: { searchParams: Promise<Record<str
       </section>
 
       {items.length > 0 ? <HistoryList items={items} units={units} /> : <EmptyState icon={Dumbbell}>No finished workouts in {monthName(month)}.</EmptyState>}
+      </>
+      )}
     </>
   );
 }

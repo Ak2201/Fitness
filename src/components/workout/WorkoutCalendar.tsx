@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
 import { DAY_SHORT } from "@/lib/training/schedule";
 import { calendarWeeks } from "@/lib/workouts/calendar";
 import { cn } from "@/lib/utils";
@@ -53,5 +54,19 @@ export function WorkoutCalendar({ today, workouts }: { today: string; workouts: 
         })}
       </div>
     </div>
+  );
+}
+
+/** Month / Year switch above the history calendar (links, so the view is in the URL). */
+export function CalendarViewToggle({ view, month, year }: { view: "month" | "year"; month: string; year: string }) {
+  return (
+    <nav aria-label="Calendar view" className={segmentedList}>
+      <Link href={`/workout/history?month=${month}`} aria-current={view === "month" ? "page" : undefined} className={segmentedItem(view === "month")}>
+        Month
+      </Link>
+      <Link href={`/workout/history?view=year&year=${year}`} aria-current={view === "year" ? "page" : undefined} className={segmentedItem(view === "year")}>
+        Year
+      </Link>
+    </nav>
   );
 }

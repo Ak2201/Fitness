@@ -1,6 +1,6 @@
 import type { Goal } from "@/lib/nutrition";
 import { buildCardioPlan, type CardioPlan, type CardioType } from "./cardio";
-import { EXERCISES, type Exercise, type Level } from "./library";
+import { PROGRAM_EXERCISES, type Exercise, type Level } from "./library";
 import { defaultProgression, type ProgressionRule } from "./progression";
 import { liftingDays, recoveryDayFor } from "./schedule";
 import { prescribe, selectSessionExercises, type Prescription } from "./selectExercises";
@@ -38,7 +38,7 @@ export interface Program {
 }
 
 /** The whole weekly program, deterministic for a given input. Plain data (JSON-safe). */
-export function buildProgram(input: ProgramInput, library: readonly Exercise[] = EXERCISES): Program {
+export function buildProgram(input: ProgramInput, library: readonly Exercise[] = PROGRAM_EXERCISES): Program {
   const split = chooseSplit(input.trainingDays);
   let days = liftingDays(input.trainingDays);
   let recoveryDay = recoveryDayFor(input.trainingDays);

@@ -1,10 +1,15 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Trash2, Utensils } from "lucide-react";
 import { useState, useTransition } from "react";
 import { deleteSavedMeal, logSavedMeal } from "@/app/(app)/food/actions";
+import { caption, errorText, rowSurface } from "@/components/food/surfaces";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ListGroup } from "@/components/ui/list";
 import type { Meal } from "@/lib/food/nutrition";
 import type { SavedMealView } from "@/lib/food/queries";
+import { cn } from "@/lib/utils";
 
 /** One tap logs a whole saved meal into the chosen meal and day. */
 export function SavedMealsTab({ meals, date, meal, onLogged }: { meals: SavedMealView[]; date: string; meal: Meal; onLogged: () => void }) {
@@ -15,10 +20,10 @@ export function SavedMealsTab({ meals, date, meal, onLogged }: { meals: SavedMea
 
   if (list.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <EmptyState compact icon={Utensils}>
         <span className="block text-sm font-semibold text-foreground">Saved meals</span>
         No saved meals yet. On the Food page, open the ⋯ menu of a meal you&apos;ve logged and choose <span className="font-medium text-foreground">Save as a meal</span>.
-      </p>
+      </EmptyState>
     );
   }
 
@@ -41,47 +46,45 @@ export function SavedMealsTab({ meals, date, meal, onLogged }: { meals: SavedMea
   return (
     <div className="grid gap-2">
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className={errorText}>
           {error}
         </p>
       )}
-      <ul className="grid gap-2">
+      <ListGroup>
         {list.map((m) => (
-          <li key={m.id} className="rounded-xl border bg-card">
+          <li key={m.id}>
             {confirming === m.id ? (
-              <div className="flex items-center gap-2 p-3 text-sm">
-                <span className="flex-1">Delete &quot;{m.name}&quot;? Food you already logged stays.</span>
-                <button type="button" className="h-9 rounded-lg border px-3" onClick={() => setConfirming(null)}>
-                  Keep
-                </button>
-                <button type="button" className="h-9 rounded-lg bg-destructive px-3 text-white" disabled={pending} onClick={() => remove(m.id)}>
-                  Delete
-                </button>
+              <div className="grid gap-3 bg-danger-soft p-4">
+                <p className="text-sm">Delete &quot;{m.name}&quot;? Food you already logged stays.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button type="button" variant="outline" onClick={() => setConfirming(null)}>
+                    Keep
+                  </Button>
+                  <Button type="button" variant="destructive-solid" disabled={pending} onClick={() => remove(m.id)}>
+                    Delete
+                  </Button>
+                </div>
               </div>
             ) : (
-              <div className="flex items-center">
-                <button
-                  type="button"
-                  onClick={() => log(m.id)}
-                  disabled={pending}
-                  className="grid flex-1 gap-0.5 px-4 py-3 text-left active:scale-[0.99]"
-                  aria-label={`Log ${m.name}`}
-                >
-                  <span className="font-medium">{m.name}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {m.summary.count} {m.summary.count === 1 ? "item" : "items"} · {Math.round(m.summary.kcal)} kcal · P {Math.round(m.summary.protein)} g ·
-                    C {Math.round(m.summary.carbs)} g · F {Math.round(m.summary.fat)} g
+              <div className="flex items-center pr-2">
+                <button type="button" onClick={() => log(m.id)} disabled={pending} className={cn(rowSurface, "w-auto min-w-0 flex-1 disabled:opacity-60")} aria-label={`Log ${m.name}`}>
+                  <span className="grid min-w-0 flex-1 gap-0.5">
+                    <span className="truncate text-[15px] leading-5 font-medium">{m.name}</span>
+                    <span className={cn(caption, "tabular-nums")}>
+                      {m.summary.count} {m.summary.count === 1 ? "item" : "items"} · {Math.round(m.summary.kcal)} kcal · P {Math.round(m.summary.protein)} g ·
+                      C {Math.round(m.summary.carbs)} g · F {Math.round(m.summary.fat)} g
+                    </span>
+                    <span className={cn(caption, "truncate")}>{m.items.map((i) => i.name).join(", ")}</span>
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">{m.items.map((i) => i.name).join(", ")}</span>
                 </button>
-                <button type="button" onClick={() => setConfirming(m.id)} className="grid size-11 place-items-center text-muted-foreground" aria-label={`Delete ${m.name}`}>
-                  <Trash2 className="size-4" aria-hidden />
-                </button>
+                <Button type="button" variant="ghost" size="icon" onClick={() => setConfirming(m.id)} className="text-muted-foreground" aria-label={`Delete ${m.name}`}>
+                  <Trash2 aria-hidden />
+                </Button>
               </div>
             )}
           </li>
         ))}
-      </ul>
+      </ListGroup>
     </div>
   );
 }

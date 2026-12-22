@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { requireUser } from "@/lib/auth/session";
 import { dayLabel, resolveDayParam } from "@/lib/food/dates";
 import { MEALS, type Meal } from "@/lib/food/nutrition";
@@ -34,11 +33,8 @@ async function AddFoodContent({ searchParams }: { searchParams: PageProps<"/food
   const initialPick = resolveGapPick(pick.success ? pick.data : null, { builtins: BUILTIN_BY_SLUG, recent, frequent, customFoods });
 
   return (
-    <div className="grid gap-4">
-      <Link href={`/food?date=${date}`} className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> {dayLabel(date, today)}
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Add food</h1>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <PageHeader title="Add food" back={{ href: `/food?date=${date}`, label: dayLabel(date, today) }} />
       <AddFood
         date={date}
         initialMeal={meal}

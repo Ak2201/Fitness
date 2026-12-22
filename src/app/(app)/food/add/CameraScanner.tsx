@@ -2,6 +2,8 @@
 
 import { Camera, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { errorText } from "@/components/food/surfaces";
+import { Button } from "@/components/ui/button";
 import { normalizeScan, PRODUCT_FORMATS } from "@/lib/food/barcode";
 
 interface Detected {
@@ -110,8 +112,8 @@ export function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
   return (
     <div className="grid gap-2">
       {state === "scanning" || state === "starting" ? (
-        <div className="relative overflow-hidden rounded-xl bg-black">
-          <video ref={video} className="aspect-[4/3] w-full object-cover" playsInline muted aria-label="Camera view for scanning a barcode" />
+        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-black">
+          <video ref={video} className="size-full object-cover" playsInline muted aria-label="Camera view for scanning a barcode" />
           <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-lg border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" aria-hidden />
           <p className="absolute inset-x-0 bottom-2 text-center text-sm text-white" role="status">
             {state === "starting" ? "Starting camera…" : "Point at the barcode"}
@@ -122,7 +124,7 @@ export function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
               stop();
               setState("idle");
             }}
-            className="absolute top-2 right-2 grid size-10 place-items-center rounded-full bg-black/60 text-white"
+            className="absolute top-2 right-2 grid size-11 place-items-center rounded-full bg-black/60 text-white"
             aria-label="Stop scanning"
           >
             <X className="size-5" aria-hidden />
@@ -132,13 +134,13 @@ export function CameraScanner({ onCode }: { onCode: (code: string) => void }) {
         <>
           {/* The video element must exist before the stream is attached. */}
           <video ref={video} className="hidden" playsInline muted />
-          <button type="button" onClick={start} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-primary font-medium text-primary-foreground active:scale-[0.99]">
-            <Camera className="size-5" aria-hidden /> Scan with camera
-          </button>
+          <Button type="button" size="lg" onClick={start}>
+            <Camera aria-hidden /> Scan with camera
+          </Button>
         </>
       )}
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className={errorText}>
           {error}
         </p>
       )}

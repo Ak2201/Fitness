@@ -1,8 +1,12 @@
 "use client";
 
-import { ArrowLeft, MessageSquareText, ScanBarcode, Zap } from "lucide-react";
+import { ChevronLeft, History, MessageSquareText, Repeat, ScanBarcode, Zap, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { chipClasses, chipRowScroll } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
 import type { CustomFoodRow } from "@/lib/food/custom";
 import { MEAL_LABELS, MEALS, type Meal } from "@/lib/food/nutrition";
 import type { RecipeView, SavedMealView } from "@/lib/food/queries";
@@ -61,11 +65,15 @@ export function AddFood({ date, initialMeal, recent, frequent = [], customFoods,
     const r = list.find((x) => x.item === item)!;
     setSelected({ item, initial: { unitLabel: r.lastUnit, quantity: r.lastQuantity } });
   };
-  const empty = (text: string) => <p className="rounded-2xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{text}</p>;
+  const empty = (icon: LucideIcon, text: string) => (
+    <EmptyState compact icon={icon}>
+      {text}
+    </EmptyState>
+  );
 
   return (
     <div className="grid gap-4">
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Meal">
+      <div className={chipRowScroll} role="radiogroup" aria-label="Meal">
         {MEALS.map((m) => (
           <button
             key={m}
@@ -73,10 +81,7 @@ export function AddFood({ date, initialMeal, recent, frequent = [], customFoods,
             role="radio"
             aria-checked={meal === m}
             onClick={() => setMeal(m)}
-            className={cn(
-              "h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium transition-colors",
-              meal === m ? "border-brand bg-brand text-brand-foreground" : "bg-card hover:bg-muted",
-            )}
+            className={chipClasses({ selected: meal === m })}
           >
             {MEAL_LABELS[m]}
           </button>
@@ -95,9 +100,9 @@ export function AddFood({ date, initialMeal, recent, frequent = [], customFoods,
         />
       ) : tab === "type" || tab === "quick" || tab === "barcode" ? (
         <div className="grid gap-4">
-          <button type="button" onClick={() => setTab("recent")} className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="size-4" aria-hidden /> Back to search
-          </button>
+          <Button type="button" variant="ghost" onClick={() => setTab("recent")} className="-ml-2 w-fit gap-1 px-2 text-sm font-medium text-muted-foreground">
+            <ChevronLeft className="size-4" aria-hidden /> Back to search
+          </Button>
           {tab === "type" && <TypeFoodTab date={date} meal={meal} onLogged={done} />}
           {tab === "quick" && <QuickAddTab date={date} meal={meal} onLogged={done} />}
           {tab === "barcode" && <BarcodeTab onSelect={(item) => setSelected({ item })} />}
@@ -110,16 +115,14 @@ export function AddFood({ date, initialMeal, recent, frequent = [], customFoods,
             <>
               <div className="grid grid-cols-3 gap-2">
                 {WAYS.map(({ key, label, icon: Icon }) => (
-                  <button key={key} type="button" onClick={() => setTab(key)} className="flex flex-col items-center gap-1.5 rounded-2xl border bg-card py-3 text-sm font-medium transition-colors hover:bg-muted">
-                    <span className="grid size-10 place-items-center rounded-full bg-brand/10 text-brand-text" aria-hidden>
-                      <Icon className="size-5" />
-                    </span>
+                  <Button key={key} type="button" variant="secondary" onClick={() => setTab(key)} className="h-16 min-w-0 flex-col gap-1 rounded-xl px-2 text-sm font-medium">
+                    <Icon className="size-5 text-muted-foreground" aria-hidden />
                     {label}
-                  </button>
+                  </Button>
                 ))}
               </div>
 
-              <div className="flex gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="Your foods">
+              <div className={segmentedList} role="tablist" aria-label="Your foods">
                 {TABS.map((t) => (
                   <button
                     key={t.key}
@@ -127,19 +130,19 @@ export function AddFood({ date, initialMeal, recent, frequent = [], customFoods,
                     role="tab"
                     aria-selected={tab === t.key}
                     onClick={() => setTab(t.key)}
-                    className={cn("h-9 flex-1 rounded-xl text-sm font-medium transition-colors", tab === t.key ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                    className={cn(segmentedItem(tab === t.key), "px-1")}
                   >
-                    {t.label}
+                    <span className="truncate">{t.label}</span>
                   </button>
                 ))}
               </div>
 
               <div role="tabpanel">
-                {tab === "recent" && (recent.length ? <FoodList items={recent.map((r) => r.item)} onSelect={pickRecent(recent)} /> : empty("Foods you log show up here for one-tap logging."))}
+                {tab === "recent" && (recent.length ? <FoodList items={recent.map((r) => r.item)} onSelect={pickRecent(recent)} /> : empty(History, "Foods you log show up here for one-tap logging."))}
                 {tab === "frequent" &&
-                  (frequent.length ? <FoodList items={frequent.map((r) => r.item)} onSelect={pickRecent(frequent)} /> : empty("Foods you log often show up here."))}
+                  (frequent.length ? <FoodList items={frequent.map((r) => r.item)} onSelect={pickRecent(frequent)} /> : empty(Repeat, "Foods you log often show up here."))}
                 {tab === "meals" && (
-                  <div className="grid gap-5">
+                  <div className="grid gap-6">
                     <SavedMealsTab meals={savedMeals} date={date} meal={meal} onLogged={done} />
                     <RecipesSection recipes={recipes} date={date} meal={meal} onLogged={done} />
                   </div>

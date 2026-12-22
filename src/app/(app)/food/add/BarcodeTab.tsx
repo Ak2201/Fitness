@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { caption, errorText } from "@/components/food/surfaces";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,18 +58,16 @@ export function BarcodeTab({
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
             aria-invalid={Boolean(error)}
-            className="h-11 text-base tabular-nums"
+            className="tabular-nums"
           />
-          <p className="text-sm text-muted-foreground">
-            Or type the digits under the barcode. Looked up in Open Food Facts.
-          </p>
+          <p className={caption}>Or type the digits under the barcode. Looked up in Open Food Facts.</p>
         </div>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className={errorText}>
             {error}
           </p>
         )}
-        <Button type="submit" className="h-11" disabled={loading || !valid}>
+        <Button type="submit" variant="secondary" size="lg" disabled={loading || !valid}>
           {loading ? "Looking up…" : "Look up"}
         </Button>
       </form>

@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
 import { getUserTimeZone, getUserToday } from "@/lib/time/server";
 import { MAX_DURATION_SECONDS, planEditedTimes } from "@/lib/workouts/editTimes";
+import { WORKOUT_PHOTO_BUCKET } from "@/lib/workouts/photos";
 import { editWorkoutSchema, idSchema } from "@/lib/validation/workout";
 import type { ActionResult } from "../actions";
 
@@ -84,6 +85,11 @@ export async function deleteWorkout(input: unknown): Promise<ActionResult> {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error.issues);
   const { supabase } = await requireUser();
+
+  // Photo files don't cascade with their rows: note them now, remove them once the workout is deleted.
+  const { data: photos } = await supabase.from("workout_photos").select("storage_path").eq("workout_log_id", parsed.data.id);
+  const photoPaths = (photos ?? []).map((p) => p.storage_path);
+
   const { data, error } = await supabase
     .from("workout_logs")
     .delete()
@@ -92,6 +98,10 @@ export async function deleteWorkout(input: unknown): Promise<ActionResult> {
     .select("id");
   if (error) return failed("deleteWorkout", error.code);
   if (!data || data.length === 0) return GONE;
+  if (photoPaths.length > 0) {
+    const { error: fileError } = await supabase.storage.from(WORKOUT_PHOTO_BUCKET).remove(photoPaths);
+    if (fileError) logFailure("workout", "deleteWorkout.photos", fileError); // files stay in the user's folder; account deletion still removes them
+  }
   refreshDerivedPages();
   redirect("/workout");
 }

@@ -74,22 +74,27 @@ export function builtinCandidates(foods: readonly BuiltinFood[]): GapCandidate[]
     .map((f) => ({ item: builtinToItem(f), category: f.category, amounts: f.servings.map((s) => ({ unitLabel: s.label, quantity: 1 })) }));
 }
 
-/** The user's frequent foods at their usual amount (or one unit if that's too much). */
-export function frequentCandidates(list: readonly RecentFood[]): GapCandidate[] {
-  return list
-    .filter((r) => SAFE_ID.test(r.item.sourceId))
-    .map((r) => {
-      const amounts: GapAmount[] = [{ unitLabel: r.lastUnit, quantity: r.lastQuantity }];
-      if (r.lastUnit !== "g" && r.lastQuantity > 1) amounts.push({ unitLabel: r.lastUnit, quantity: 1 });
-      return { item: r.item, category: null, amounts };
-    });
+/**
+ * The user's frequent foods at their usual amount (or one unit if that's too much). Built-in ones
+ * keep their category, so toppings stay out and the one-per-category rule still applies.
+ */
+export function frequentCandidates(list: readonly RecentFood[], builtins: readonly BuiltinFood[] = []): GapCandidate[] {
+  const categoryOf = new Map(builtins.map((f) => [f.slug, f.category]));
+  return list.flatMap((r) => {
+    if (!SAFE_ID.test(r.item.sourceId)) return [];
+    const category = r.item.source === "builtin" ? (categoryOf.get(r.item.sourceId) ?? null) : null;
+    if (category && NEVER.has(category)) return [];
+    const amounts: GapAmount[] = [{ unitLabel: r.lastUnit, quantity: r.lastQuantity }];
+    if (r.lastUnit !== "g" && r.lastQuantity > 1) amounts.push({ unitLabel: r.lastUnit, quantity: 1 });
+    return [{ item: r.item, category, amounts }];
+  });
 }
 
 /** Frequent foods first, then built-ins, without repeats. */
 export function gapCandidates(frequent: readonly RecentFood[], builtins: readonly BuiltinFood[]): GapCandidate[] {
   const seen = new Set<string>();
   const out: GapCandidate[] = [];
-  for (const c of [...frequentCandidates(frequent), ...builtinCandidates(builtins)]) {
+  for (const c of [...frequentCandidates(frequent, builtins), ...builtinCandidates(builtins)]) {
     const k = keyOf(c.item);
     if (seen.has(k)) continue;
     seen.add(k);
@@ -141,7 +146,10 @@ export function suggestGapFoods(input: {
   candidates: readonly GapCandidate[];
   limit?: number;
 }): GapResult {
-  const { kcalLeft, proteinLeft, slotBudget, candidates, limit = 3 } = input;
+  const { slotBudget, candidates, limit = 3 } = input;
+  // Whole numbers, like the rings show (so "80 kcal left" never sits beside "you're close").
+  const kcalLeft = Math.round(input.kcalLeft);
+  const proteinLeft = Math.round(input.proteinLeft);
   const mode = proteinLeft >= PROTEIN_SHORT_G ? "protein" : "light";
 
   if (kcalLeft < 0) {
@@ -181,7 +189,7 @@ export function suggestGapFoods(input: {
     picked.push(s);
   }
 
-  const left = `fits your ${fmt(kcalLeft)} kcal left`;
+  const left = (kcal: number) => `${kcal > kcalLeft ? "close to" : "fits"} your ${fmt(kcalLeft)} kcal left`;
   const ideas: GapIdea[] = picked.map((s) => ({
     key: keyOf(s.c.item),
     name: s.c.item.name,
@@ -190,7 +198,7 @@ export function suggestGapFoods(input: {
     quantity: s.amount.quantity,
     kcal: Math.round(s.kcal),
     protein: s.protein,
-    why: mode === "protein" ? `+${fmt(s.protein)} g protein, ${left}` : `Light at ${fmt(s.kcal)} kcal, ${left}`,
+    why: mode === "protein" ? `+${fmt(s.protein)} g protein, ${left(Math.round(s.kcal))}` : `Light at ${fmt(s.kcal)} kcal, ${left(Math.round(s.kcal))}`,
     pick: keyOf(s.c.item),
   }));
 
@@ -204,9 +212,14 @@ export function suggestGapFoods(input: {
   return { status: "ideas", mode, ideas, message };
 }
 
-/** Add food, opened on this idea's food and amount. */
+/**
+ * Add food, opened on this idea's food and amount. Built-ins carry their serving label (our own
+ * text); the user's own foods carry only the amount, and the server uses their usual unit.
+ */
 export function gapLink(idea: Pick<GapIdea, "pick" | "unitLabel" | "quantity">, meal: Meal, date: string): string {
-  const q = new URLSearchParams({ meal, date, pick: idea.pick, unit: idea.unitLabel, qty: String(idea.quantity) });
+  const q = new URLSearchParams({ meal, date, pick: idea.pick });
+  if (idea.pick.startsWith("builtin:")) q.set("unit", idea.unitLabel);
+  q.set("qty", String(idea.quantity));
   return `/food/add?${q.toString()}`;
 }
 
@@ -220,18 +233,21 @@ export function resolveGapPick(
 ): { item: FoodItem; initial?: GapAmount } | null {
   if (!pick) return null;
   let item: FoodItem | undefined;
+  let unitLabel: string | undefined;
   if (pick.source === "builtin") {
     const f = lists.builtins.get(pick.sourceId);
     item = f && builtinToItem(f);
+    unitLabel = pick.unitLabel;
   } else {
     const key = `${pick.source}:${pick.sourceId}`;
-    item = [...lists.frequent, ...lists.recent].find((r) => keyOf(r.item) === key)?.item;
+    const logged = [...lists.frequent, ...lists.recent].find((r) => keyOf(r.item) === key);
+    item = logged?.item;
+    unitLabel = logged?.lastUnit;
     if (!item && pick.source === "custom") {
       const row = lists.customFoods.find((c) => c.id === pick.sourceId);
       item = row && customFoodToItem(row);
     }
   }
   if (!item) return null;
-  const initial = pick.unitLabel && pick.quantity ? { unitLabel: pick.unitLabel, quantity: pick.quantity } : undefined;
-  return initial ? { item, initial } : { item };
+  return unitLabel && pick.quantity ? { item, initial: { unitLabel, quantity: pick.quantity } } : { item };
 }

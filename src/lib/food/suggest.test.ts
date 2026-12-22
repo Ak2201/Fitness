@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BuiltinFood } from "./builtin";
+import { builtinToItem, type BuiltinFood } from "./builtin";
 import { BUILTIN_BY_SLUG, BUILTIN_FOODS } from "./builtinData";
 import type { RecentFood } from "./recent";
 import { builtinCandidates, frequentCandidates, gapCandidates, gapLink, resolveGapPick, slotForHour, suggestGapFoods, type GapCandidate } from "./suggest";
@@ -214,5 +214,55 @@ describe("resolveGapPick", () => {
     expect(resolveGapPick(null, lists)).toBeNull();
     expect(resolveGapPick(gapPickSchema.parse({ pick: "builtin:not-a-food" }), lists)).toBeNull();
     expect(resolveGapPick(gapPickSchema.parse({ pick: "usda:12345" }), lists)).toBeNull();
+  });
+});
+
+describe("review fixes", () => {
+  const gramFood: RecentFood = {
+    key: "usda:171077",
+    item: { source: "usda", sourceId: "171077", name: "Chicken breast", brand: null, kind: "generic", note: null, per100g: { kcal: 165, protein: 31, carbs: 0, fat: 3.6 }, servings: [] },
+    lastUnit: "g",
+    lastQuantity: 150,
+  };
+
+  it("round-trips a gram-logged frequent food over 100 g, without the unit in the link", () => {
+    const r = suggestGapFoods({ kcalLeft: 400, proteinLeft: 40, candidates: gapCandidates([gramFood], []) });
+    expect(r.ideas[0]).toMatchObject({ servingLabel: "150 g", quantity: 150, kcal: 248 });
+    const url = new URL(gapLink(r.ideas[0], "lunch", "2026-12-22"), "http://x");
+    expect(url.searchParams.has("unit")).toBe(false);
+    const pick = gapPickSchema.parse({ pick: url.searchParams.get("pick"), unit: url.searchParams.get("unit"), qty: url.searchParams.get("qty") });
+    const resolved = resolveGapPick(pick, { builtins: BUILTIN_BY_SLUG, recent: [], frequent: [gramFood], customFoods: [] });
+    expect(resolved).toEqual({ item: gramFood.item, initial: { unitLabel: "g", quantity: 150 } });
+  });
+
+  it("ignores a unit label sent for a non built-in food", () => {
+    const pick = gapPickSchema.parse({ pick: "usda:171077", unit: "1 bucket", qty: "2" });
+    expect(resolveGapPick(pick, { builtins: BUILTIN_BY_SLUG, recent: [], frequent: [gramFood], customFoods: [] })?.initial).toEqual({ unitLabel: "g", quantity: 2 });
+  });
+
+  it("keeps toppings out even when they're frequent, and applies one per category", () => {
+    const logged = (slug: string, unit: string): RecentFood => {
+      const item = builtinToItem(BUILTIN_BY_SLUG.get(slug)!);
+      return { key: `builtin:${slug}`, item, lastUnit: unit, lastQuantity: 1 };
+    };
+    const ghee = BUILTIN_FOODS.find((f) => f.category === "Fats")!;
+    const cands = frequentCandidates([logged(ghee.slug, ghee.servings[0].label)], BUILTIN_FOODS);
+    expect(cands).toEqual([]);
+    const fruits = BUILTIN_FOODS.filter((f) => f.category === "Fruit").slice(0, 2);
+    const both = frequentCandidates(
+      fruits.map((f) => logged(f.slug, f.servings[0].label)),
+      BUILTIN_FOODS,
+    );
+    expect(both.map((c) => c.category)).toEqual(["Fruit", "Fruit"]);
+    const r = suggestGapFoods({ kcalLeft: 600, proteinLeft: 0, candidates: both });
+    expect(r.ideas).toHaveLength(1);
+  });
+
+  it("rounds what's left like the rings and words near-fits honestly", () => {
+    expect(suggestGapFoods({ kcalLeft: 79.6, proteinLeft: 10, candidates: [] }).status).toBe("none");
+    expect(suggestGapFoods({ kcalLeft: 79.4, proteinLeft: 10, candidates: [] }).status).toBe("close");
+    expect(suggestGapFoods({ kcalLeft: -0.4, proteinLeft: 10, candidates: [] }).status).toBe("close");
+    const r = suggestGapFoods({ kcalLeft: 160, proteinLeft: 40, candidates: builtinCandidates([food("chicken", "Non-veg", 165, 31)]) });
+    expect(r.ideas[0].why).toBe("+31 g protein, close to your 160 kcal left");
   });
 });

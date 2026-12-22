@@ -500,7 +500,7 @@ function RatePreview({ values, unit }: { values: Watched; unit: WeightUnit }) {
       </p>
       {/* Pace warnings are shown right here, in full; the live region above announces them, so no extra role. */}
       {tooFast || aggressive ? (
-        <Alert variant={tooFast ? "destructive" : "warning"} role={undefined} className="bg-card">
+        <Alert variant={tooFast ? "destructive" : "warning"} role={undefined}>
           <CircleAlert aria-hidden />
           <AlertDescription className="text-foreground">{note}</AlertDescription>
         </Alert>

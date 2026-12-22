@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Activity, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Dumbbell, Ruler, Scale, Utensils } from "lucide-react";
+import { Activity, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Dumbbell, Ruler, Scale, Utensils } from "lucide-react";
 import { AdjustmentCard } from "@/components/ai/AdjustmentCard";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { buttonVariants } from "@/components/ui/button";
+import { StatGrid, StatTile } from "@/components/ui/stat";
+import { cn } from "@/lib/utils";
 import { requireUser } from "@/lib/auth/session";
 import { bodyWeightDelta, formatBodyWeight } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
@@ -21,11 +24,12 @@ const signed = (n: number, unit: string) => `${n > 0 ? "+" : n < 0 ? "−" : "±
 
 export default function WeekPage({ searchParams }: PageProps<"/progress/week">) {
   return (
-    <div className="grid gap-5">
-      <Link href="/progress" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      {/* The title sits in the week switcher below (it depends on the week), so the back link stands alone here. */}
+      <Link href="/progress" className="-mb-5 -ml-2 inline-flex h-11 w-fit items-center gap-1 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors duration-(--dur-fast) hover:text-foreground">
         <ChevronLeft className="size-4" aria-hidden /> Progress
       </Link>
-      <Suspense fallback={<PageSkeleton hero={false} cards={4} />}>
+      <Suspense fallback={<PageSkeleton variant="stats" />}>
         <WeekContent searchParams={searchParams} />
       </Suspense>
     </div>
@@ -42,7 +46,7 @@ async function WeekContent({ searchParams }: { searchParams: PageProps<"/progres
   if (!data) {
     return (
       <p className="text-sm text-muted-foreground">
-        <Link href="/onboarding" className="underline">
+        <Link href="/onboarding" className="font-medium text-brand-text underline underline-offset-4">
           Set up your plan
         </Link>{" "}
         to get a weekly check-in.
@@ -85,53 +89,47 @@ async function WeekContent({ searchParams }: { searchParams: PageProps<"/progres
   return (
     <>
       <header className="flex items-center justify-between gap-2">
-        <Link href={`/progress/week?week=${prev}`} className="grid size-10 place-items-center rounded-full border" aria-label="Previous week">
-          <ChevronLeft className="size-4" aria-hidden />
+        <Link href={`/progress/week?week=${prev}`} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "text-muted-foreground")} aria-label="Previous week">
+          <ChevronLeft className="size-5" aria-hidden />
         </Link>
-        <div className="text-center">
-          <h1 className="text-xl font-semibold tracking-tight">{weekStart === thisWeek ? "This week" : "Weekly check-in"}</h1>
-          <p className="text-sm text-muted-foreground">
+        <div className="min-w-0 text-center">
+          <h1 className="type-title truncate">{weekStart === thisWeek ? "This week" : "Weekly check-in"}</h1>
+          <p className="text-sm text-muted-foreground tabular-nums">
             {fmtDay(s.range.start)} – {fmtDay(addDays(weekStart, 6))}
             {!s.range.complete && ` · so far (${s.range.days} ${s.range.days === 1 ? "day" : "days"})`}
           </p>
         </div>
         {weekStart < thisWeek ? (
-          <Link href={`/progress/week?week=${next}`} className="grid size-10 place-items-center rounded-full border" aria-label="Next week">
-            <ChevronRight className="size-4" aria-hidden />
+          <Link href={`/progress/week?week=${next}`} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "text-muted-foreground")} aria-label="Next week">
+            <ChevronRight className="size-5" aria-hidden />
           </Link>
         ) : (
-          <span className="size-10" aria-hidden />
+          <span className="size-11 shrink-0" aria-hidden />
         )}
       </header>
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <StatGrid className="sm:grid-cols-3">
         {tiles.map((t) => (
-          <div key={t.label} className="rounded-xl border bg-card p-3">
-            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <t.icon className="size-3.5" aria-hidden /> {t.label}
-            </dt>
-            <dd className="mt-0.5 text-lg font-semibold tabular-nums">{t.value}</dd>
-            <dd className="truncate text-xs text-muted-foreground">{t.detail}</dd>
-          </div>
+          <StatTile key={t.label} surface="card" icon={<t.icon aria-hidden />} label={t.label} value={t.value} hint={t.detail} />
         ))}
-      </dl>
+      </StatGrid>
 
       {(s.wins.length > 0 || s.watch.length > 0) && (
-        <section className="grid gap-3 rounded-xl border bg-card p-4" aria-label="How the week went">
+        <section className="grid gap-3 rounded-2xl border border-border/70 bg-card p-4 text-sm shadow-card" aria-label="How the week went">
           {s.wins.length > 0 && (
-            <ul className="grid gap-1.5 text-sm">
+            <ul className="grid gap-2.5">
               {s.wins.map((w) => (
-                <li key={w} className="flex gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="Went well" /> {w}
+                <li key={w} className="flex gap-2.5">
+                  <CircleCheck className="mt-0.5 size-4 shrink-0 text-success-text" aria-label="Went well" /> <span className="min-w-0">{w}</span>
                 </li>
               ))}
             </ul>
           )}
           {s.watch.length > 0 && (
-            <ul className="grid gap-1.5 text-sm">
+            <ul className="grid gap-2.5">
               {s.watch.map((w) => (
-                <li key={w} className="flex gap-2">
-                  <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-label="To watch" /> {w}
+                <li key={w} className="flex gap-2.5">
+                  <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning-text" aria-label="To watch" /> <span className="min-w-0">{w}</span>
                 </li>
               ))}
             </ul>
@@ -141,7 +139,7 @@ async function WeekContent({ searchParams }: { searchParams: PageProps<"/progres
 
       {weekStart >= addDays(thisWeek, -7) && <AdjustmentCard unit={units.weight} />}
       <ExplainWeek weekStart={weekStart} available={aiConfigured()} />
-      <p className="text-center text-xs text-muted-foreground">{DISCLAIMER}</p>
+      <p className="text-center text-[13px] leading-[18px] text-muted-foreground">{DISCLAIMER}</p>
     </>
   );
 }

@@ -1,4 +1,9 @@
 import { Award, Calendar, Camera, Droplet, Dumbbell, Lock, Medal, Target, Timer, Trophy, Utensils, Weight, type LucideIcon } from "lucide-react";
+import { SectionHeader } from "@/components/layout/SectionHeader";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconTile } from "@/components/ui/icon-tile";
+import { ListGroup } from "@/components/ui/list";
+import { ProgressBar } from "@/components/ui/progress";
 import type { Achievement, AchievementIcon } from "@/lib/progress/achievements";
 import { formatNumber, formatVolume, kgToUnit, type WeightUnit } from "@/lib/units";
 
@@ -45,26 +50,33 @@ export function AchievementList({ items, unit }: { items: Achievement[]; unit: W
   const earned = items.filter((a) => a.earnedOn).sort((a, b) => b.earnedOn!.localeCompare(a.earnedOn!));
   const locked = items.filter((a) => !a.earnedOn);
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-6">
       <section aria-labelledby="earned-h" className="grid gap-3">
-        <h2 id="earned-h" className="flex items-center gap-2 font-semibold">
-          <Award className="size-5 text-brand-text" aria-hidden /> Earned <span className="text-sm font-normal text-muted-foreground">({earned.length} of {items.length})</span>
-        </h2>
+        <div className="grid gap-2">
+          <h2 id="earned-h" className="flex items-center gap-2 text-base font-semibold">
+            <Award className="size-4 shrink-0 text-brand-text" aria-hidden /> Earned{" "}
+            <span className="font-normal text-muted-foreground tabular-nums">
+              ({earned.length} of {items.length})
+            </span>
+          </h2>
+          {/* Decorative: the heading already says "N of M". */}
+          <ProgressBar value={items.length > 0 ? earned.length / items.length : 0} decorative className="bg-surface-3" />
+        </div>
         {earned.length === 0 ? (
-          <p className="rounded-3xl border bg-card p-4 text-sm text-muted-foreground">No badges yet. Your first one is just a workout or a logged meal away.</p>
+          <EmptyState icon={Award}>No badges yet. Your first one is just a workout or a logged meal away.</EmptyState>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-2 gap-3">
             {earned.map((a) => {
               const Icon = ICONS[a.icon];
               return (
-                <li key={a.id} className="flex items-center gap-3 rounded-3xl border bg-card p-3">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-brand-foreground" aria-hidden>
-                    <Icon className="size-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-medium">{titleFor(a, unit)}</p>
-                    <p className="text-xs text-muted-foreground">{a.description}</p>
-                    <p className="text-xs font-medium text-brand-text">Earned {fmtDate(a.earnedOn!)}</p>
+                <li key={a.id} className="grid min-w-0 content-start gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card">
+                  <IconTile size="lg" solid>
+                    <Icon />
+                  </IconTile>
+                  <div className="grid min-w-0 gap-0.5">
+                    <p className="text-[15px] leading-5 font-medium">{titleFor(a, unit)}</p>
+                    <p className="text-[13px] leading-[18px] text-muted-foreground">{a.description}</p>
+                    <p className="text-[13px] leading-[18px] font-medium text-brand-text tabular-nums">Earned {fmtDate(a.earnedOn!)}</p>
                   </div>
                 </li>
               );
@@ -75,23 +87,21 @@ export function AchievementList({ items, unit }: { items: Achievement[]; unit: W
 
       {locked.length > 0 && (
         <section aria-labelledby="locked-h" className="grid gap-3">
-          <h2 id="locked-h" className="flex items-center gap-2 font-semibold">
-            <Lock className="size-4 text-muted-foreground" aria-hidden /> Up next
-          </h2>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <SectionHeader id="locked-h" icon={Lock} title="Up next" />
+          <ListGroup>
             {locked.map((a) => {
               const Icon = ICONS[a.icon];
               const p = a.progress;
               const pct = p && p.target > 0 ? Math.min(100, Math.round((p.current / p.target) * 100)) : 0;
               const title = titleFor(a, unit);
               return (
-                <li key={a.id} className="flex items-center gap-3 rounded-3xl border bg-card p-3">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground" aria-hidden>
-                    <Icon className="size-5" />
-                  </span>
+                <li key={a.id} className="flex items-center gap-3 px-4 py-3">
+                  <IconTile size="lg">
+                    <Icon />
+                  </IconTile>
                   <div className="grid min-w-0 flex-1 gap-1">
-                    <p className="font-medium">{title}</p>
-                    <p className="text-xs text-muted-foreground">{a.description}</p>
+                    <p className="text-[15px] leading-5 font-medium">{title}</p>
+                    <p className="text-[13px] leading-[18px] text-muted-foreground">{a.description}</p>
                     {p && (
                       <>
                         <div
@@ -101,18 +111,18 @@ export function AchievementList({ items, unit }: { items: Achievement[]; unit: W
                           aria-valuemax={100}
                           aria-valuenow={pct}
                           aria-valuetext={progressText(p, unit)}
-                          className="h-1.5 overflow-hidden rounded-full bg-muted"
+                          className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2"
                         >
-                          <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                          <div className="animate-bar h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
                         </div>
-                        <p className="text-xs text-muted-foreground tabular-nums">{progressText(p, unit)}</p>
+                        <p className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">{progressText(p, unit)}</p>
                       </>
                     )}
                   </div>
                 </li>
               );
             })}
-          </ul>
+          </ListGroup>
         </section>
       )}
     </div>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
 import { getUnits } from "@/lib/units/queries";
@@ -14,14 +13,8 @@ const num = (v: number | string | null) => (v === null ? null : Number(v));
 
 export default function BodyPage() {
   return (
-    <div className="grid gap-5">
-      <Link href="/progress" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" aria-hidden /> Progress
-      </Link>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Body</h1>
-        <p className="mt-1 text-sm text-muted-foreground">The scale is one signal. The tape and photos show changes the scale misses.</p>
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader title="Body" back={{ href: "/progress", label: "Progress" }} description="The scale is one signal. The tape and photos show changes the scale misses." />
       <Suspense fallback={<PageSkeleton hero={false} cards={2} />}>
         <BodyContent />
       </Suspense>

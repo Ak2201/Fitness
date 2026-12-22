@@ -23,7 +23,7 @@ export function DayPicker({ legend, hint, value, onChange, error, id, size = "md
   return (
     <fieldset className="grid gap-2" aria-describedby={error ? errorId : undefined}>
       <legend className={cn("font-medium", size === "md" ? "text-sm" : "text-xs text-muted-foreground")}>{legend}</legend>
-      {hint && <p className="-mt-1 text-sm text-muted-foreground">{hint}</p>}
+      {hint && <p className="-mt-1 text-[13px] leading-[18px] text-muted-foreground">{hint}</p>}
       <div className="mt-1 grid grid-cols-7 gap-1.5">
         {DAY_SHORT.map((short, i) => {
           const d = i + 1;
@@ -32,10 +32,11 @@ export function DayPicker({ legend, hint, value, onChange, error, id, size = "md
             <label
               key={d}
               className={cn(
-                "flex cursor-pointer items-center justify-center rounded-lg border font-medium transition-all duration-150 active:scale-95",
-                "hover:bg-muted/60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-                size === "md" ? "h-11 text-sm" : "h-9 text-xs",
-                checked && "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
+                "flex h-11 min-w-0 cursor-pointer items-center justify-center rounded-lg border font-medium transition-[color,background-color,border-color,transform] duration-(--dur-fast) active:scale-[0.96]",
+                "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+                size === "md" ? "text-sm" : "text-xs",
+                // Selected = ink chip (the checkbox's checked state carries it for screen readers).
+                checked ? "border-transparent bg-foreground font-semibold text-background" : "border-border-strong/40 bg-card text-foreground hover:bg-surface-2",
               )}
             >
               <input

@@ -17,7 +17,7 @@ export function CheckboxChips<T extends string>({ legend, hint, options, value, 
   return (
     <fieldset className="grid gap-2">
       <legend className="text-sm font-medium">{legend}</legend>
-      {hint && <p className="-mt-1 text-sm text-muted-foreground">{hint}</p>}
+      {hint && <p className="-mt-1 text-[13px] leading-[18px] text-muted-foreground">{hint}</p>}
       <div className="mt-1 flex flex-wrap gap-2">
         {options.map((o) => {
           const checked = value.includes(o.value);
@@ -25,9 +25,10 @@ export function CheckboxChips<T extends string>({ legend, hint, options, value, 
             <label
               key={o.value}
               className={cn(
-                "inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
-                "hover:bg-muted/60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-                checked && "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
+                "inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors duration-(--dur-fast) active:scale-[0.98]",
+                "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+                // A selected chip is ink (not orange), with a check so it is never colour alone.
+                checked ? "border-transparent bg-foreground text-background" : "border-border-strong/40 bg-card text-foreground hover:bg-surface-2",
               )}
             >
               <input type="checkbox" className="sr-only" checked={checked} onChange={() => toggle(o.value)} />

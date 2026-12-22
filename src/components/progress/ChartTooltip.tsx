@@ -1,7 +1,7 @@
 /** Shared tooltip shell: text in text colours; a small swatch carries series identity. */
 export function TooltipBox({ title, rows }: { title: string; rows: { label: string; value: string; color?: string; dashed?: boolean }[] }) {
   return (
-    <div className="rounded-lg border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
+    <div className="rounded-xl border border-border/70 bg-popover px-3 py-2 text-[13px] leading-[18px] text-popover-foreground shadow-raised">
       <p className="mb-1 font-medium">{title}</p>
       {rows.map((r) => (
         <p key={r.label} className="flex items-center gap-2">

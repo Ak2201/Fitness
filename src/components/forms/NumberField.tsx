@@ -11,7 +11,7 @@ type Props = Omit<ComponentProps<"input">, "type"> & {
   error?: string;
 };
 
-/** Numeric input with a unit suffix, mobile decimal keypad, and inline error. */
+/** Numeric input (48 px) with the unit inside its right edge, mobile decimal keypad, and inline hint or error. */
 export function NumberField({ id, label, unit, hint, error, className, ...input }: Props) {
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
@@ -25,11 +25,11 @@ export function NumberField({ id, label, unit, hint, error, className, ...input 
           step="any"
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
-          className="h-11 pr-14 text-base"
+          className={unit ? "pr-14" : undefined}
           {...input}
         />
         {unit && (
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
+          <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-sm text-muted-foreground">
             {unit}
           </span>
         )}
@@ -38,7 +38,7 @@ export function NumberField({ id, label, unit, hint, error, className, ...input 
         <FieldError id={`${id}-error`} message={error} />
       ) : (
         hint && (
-          <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          <p id={`${id}-hint`} className="text-[13px] leading-[18px] text-muted-foreground">
             {hint}
           </p>
         )

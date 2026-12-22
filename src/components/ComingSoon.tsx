@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
 
 interface Props {
   icon: LucideIcon;
@@ -13,14 +14,14 @@ interface Props {
 /** Placeholder for features delivered in later phases, describing what will appear here. */
 export function ComingSoon({ icon: Icon, title, phase, description, bullets }: Props) {
   return (
-    <Card className="border-dashed bg-background/60">
+    <Card variant="outline">
       <CardContent className="flex gap-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
-          <Icon className="size-5" aria-hidden />
-        </span>
+        <IconTile size="lg">
+          <Icon />
+        </IconTile>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-medium">{title}</h3>
+            <h3 className="text-[15px] leading-5 font-semibold">{title}</h3>
             <Badge variant="secondary">Phase {phase}</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>

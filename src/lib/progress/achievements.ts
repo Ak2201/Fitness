@@ -238,6 +238,23 @@ function weightBadge(input: AchievementInput): Achievement | null {
   );
 }
 
+/**
+ * When the current weight goal began: plan versions made by schedule changes or calorie adjustments keep
+ * the same start and target weight, so walk back from the newest version while those stay the same.
+ * Returns the created_at of the earliest version in that run, or null without plans.
+ */
+export function goalStartedAt(versions: readonly { version: number; createdAt: string; startKg: number; targetKg: number | null }[]): string | null {
+  const sorted = [...versions].sort((a, b) => b.version - a.version);
+  const latest = sorted[0];
+  if (!latest) return null;
+  let start = latest;
+  for (const v of sorted.slice(1)) {
+    if (v.startKg !== latest.startKg || v.targetKg !== latest.targetKg) break;
+    start = v;
+  }
+  return start.createdAt;
+}
+
 /** Every badge in display order. */
 export function achievements(input: AchievementInput): Achievement[] {
   const weight = weightBadge(input);

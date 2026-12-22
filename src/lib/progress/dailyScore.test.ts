@@ -51,6 +51,13 @@ describe("dailyScore", () => {
     expect(s.parts).toEqual([]);
   });
 
+  it("a quiet rest day with nothing else logged has no score yet", () => {
+    const s = dailyScore({ calories: null, protein: null, training: { gymDay: false, workoutsDone: 0 }, water: null, steps: null });
+    expect(s.score).toBeNull();
+    const done = dailyScore({ calories: null, protein: null, training: { gymDay: true, workoutsDone: 1 }, water: null, steps: null });
+    expect(done.score).toBe(100);
+  });
+
   it("leaves out parts without data and re-weights the rest to 100", () => {
     const s = dailyScore({ ...full, water: null, steps: null });
     expect(s.parts.map((p) => p.id)).toEqual(["calories", "protein", "training"]);

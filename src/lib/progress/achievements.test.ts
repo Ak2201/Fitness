@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/nutrition";
 import type { ExerciseLookup, StatsSet, StatsWorkout } from "@/lib/workouts/stats";
-import { achievements, longestRunReached, type AchievementInput } from "./achievements";
+import { achievements, goalStartedAt, longestRunReached, type AchievementInput } from "./achievements";
 
 const lookup: ExerciseLookup = (slug) =>
   slug === "plank"
@@ -190,5 +190,19 @@ describe("achievements", () => {
       expect(byId({ ...empty, weight: { ...plan, targetKg: 90, weighIns: [] } }).has("weight-halfway")).toBe(false);
       expect(byId({ ...empty, weight: { ...plan, targetKg: null, weighIns: [] } }).has("weight-halfway")).toBe(false);
     });
+  });
+});
+
+describe("goalStartedAt", () => {
+  const v = (version: number, createdAt: string, startKg: number, targetKg: number | null) => ({ version, createdAt, startKg, targetKg });
+
+  it("walks back through versions that kept the same start and target weight", () => {
+    const versions = [v(1, "2026-01-01T00:00:00Z", 95, 85), v(2, "2026-03-01T00:00:00Z", 90, 80), v(3, "2026-04-01T00:00:00Z", 90, 80), v(4, "2026-05-01T00:00:00Z", 90, 80)];
+    expect(goalStartedAt(versions)).toBe("2026-03-01T00:00:00Z");
+  });
+
+  it("uses the newest version when its goal changed, and null without plans", () => {
+    expect(goalStartedAt([v(1, "2026-01-01T00:00:00Z", 90, 80), v(2, "2026-02-01T00:00:00Z", 90, 78)])).toBe("2026-02-01T00:00:00Z");
+    expect(goalStartedAt([])).toBeNull();
   });
 });

@@ -153,7 +153,9 @@ export function dailyScore(input: DailyScoreInput): DailyScore {
     if (id === "water" && input.water && input.water.goalMl > 0) raw.push(waterPart(input.water));
     if (id === "steps" && input.steps && input.steps.goal > 0) raw.push(stepsPart(input.steps));
   }
-  if (raw.length === 0) return { score: null, headline: headlineFor(null), parts: [] };
+  // A rest day with nothing else logged isn't a score yet: show the empty state, not 100 for doing nothing.
+  const onlyQuietRest = raw.length === 1 && raw[0].id === "training" && input.training && !input.training.gymDay && input.training.workoutsDone === 0;
+  if (raw.length === 0 || onlyQuietRest) return { score: null, headline: headlineFor(null), parts: [] };
 
   const max = scaleTo100(raw.map((p) => SCORE_WEIGHTS[p.id]));
   const parts = raw.map((p, i) => ({ id: p.id, label: p.label, detail: p.detail, maxPoints: max[i], points: Math.round(p.fraction * max[i]) }));

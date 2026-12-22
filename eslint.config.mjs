@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Claude Code worktrees (parallel builders) live here and hold their own .next output.
+    ".claude/**",
+    // Apple Watch app build output.
+    "watch/build/**",
   ]),
 ]);
 

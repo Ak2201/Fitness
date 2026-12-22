@@ -15,6 +15,7 @@ function fakeSupabase() {
       const b = {
         select: () => b,
         order: () => b,
+        not: () => b,
         then: (resolve: (v: unknown) => void) => resolve({ data: tables[table] ?? [], error: null }),
       };
       return b;
@@ -28,8 +29,10 @@ function fakeSupabase() {
             const folder = p.slice(0, i);
             folders[folder] = (folders[folder] ?? []).filter((e) => e.name !== p.slice(i + 1));
           }
-          // Once the workouts folder is empty, Storage stops listing it in the parent.
-          if ((folders[`${U}/workouts`] ?? []).length === 0) folders[U] = (folders[U] ?? []).filter((e) => e.name !== "workouts");
+          // Once a sub-folder is empty, Storage stops listing it in the parent.
+          for (const sub of ["workouts", "exercises"]) {
+            if ((folders[`${U}/${sub}`] ?? []).length === 0) folders[U] = (folders[U] ?? []).filter((e) => e.name !== sub);
+          }
           return { data: null, error: null };
         },
         createSignedUrls: async (paths: string[]) => {
@@ -69,6 +72,14 @@ describe("deleteAccount", () => {
     expect(rpcCalls).toEqual(["delete_my_account"]);
   });
 
+  it("removes custom exercise pictures too", async () => {
+    folders[U] = [{ name: "exercises", id: null }, ...files("p", 1)];
+    folders[`${U}/exercises`] = files("e", 2);
+    expect(await deleteAccount({ confirm: "DELETE" })).toEqual({ ok: true });
+    expect(folders[`${U}/exercises`]).toEqual([]);
+    expect(folders[U]).toEqual([]);
+  });
+
   it("stops even if a sub-folder entry is still listed (it isn't a file)", async () => {
     folders[U] = [{ name: "something-else", id: null }, ...files("p", 2)];
     expect(await deleteAccount({ confirm: "DELETE" })).toEqual({ ok: true });
@@ -106,6 +117,14 @@ describe("photoDownloadLinks", () => {
       ],
     });
     expect(signedPaths).toHaveLength(1);
+  });
+
+  it("adds custom exercise pictures as exercises/<slug>.jpg", async () => {
+    tables.exercises = [{ slug: "custom-sled-push", image_path: `${U}/exercises/x.jpg` }];
+    expect(await photoDownloadLinks()).toEqual({
+      ok: true,
+      files: [{ name: "exercises/custom-sled-push.jpg", url: `https://signed.test/${U}/exercises/x.jpg` }],
+    });
   });
 
   it("is empty without signing anything when there are no photos", async () => {

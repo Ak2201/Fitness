@@ -7,25 +7,27 @@ import { logFailure } from "@/lib/log";
 
 const BUCKET = "progress-photos";
 
-/** Short-lived links (5 minutes) to every progress and workout photo, so the browser can zip them itself. */
+/** Short-lived links (5 minutes) to every progress and workout photo and custom exercise picture, so the browser can zip them itself. */
 export async function photoDownloadLinks(): Promise<{ ok: true; files: { name: string; url: string }[] } | { ok: false; error: string }> {
   const { supabase } = await requireUser();
-  const [{ data: photos, error }, { data: workoutPhotos, error: workoutError }] = await Promise.all([
+  const [{ data: photos, error }, { data: workoutPhotos, error: workoutError }, { data: exerciseRows, error: exerciseError }] = await Promise.all([
     supabase.from("progress_photos").select("taken_on, pose, storage_path").order("taken_on"),
     supabase.from("workout_photos").select("storage_path, created_at, workout_logs(performed_on)").order("created_at"),
+    supabase.from("exercises").select("slug, image_path").not("image_path", "is", null).not("user_id", "is", null).order("slug"),
   ]);
-  if (error || workoutError) return { ok: false, error: "Couldn't list your photos." };
+  if (error || workoutError || exerciseError) return { ok: false, error: "Couldn't list your photos." };
   const workouts = (workoutPhotos ?? []).map((w) => ({ storage_path: w.storage_path, performed_on: w.workout_logs?.performed_on ?? null }));
-  const paths = [...(photos ?? []), ...workouts].map((p) => p.storage_path);
+  const exercises = (exerciseRows ?? []).flatMap((e) => (e.image_path ? [{ slug: e.slug, image_path: e.image_path }] : []));
+  const paths = [...[...(photos ?? []), ...workouts].map((p) => p.storage_path), ...exercises.map((e) => e.image_path)];
   if (paths.length === 0) return { ok: true, files: [] };
   const { data: signed, error: signError } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 300);
   if (signError) return { ok: false, error: "Couldn't prepare your photos." };
   const urls = new Map((signed ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
-  return { ok: true, files: photoExportFiles(photos ?? [], workouts, urls) };
+  return { ok: true, files: photoExportFiles(photos ?? [], workouts, urls, exercises) };
 }
 
 /**
- * Deletes the account and everything in it. Photo files first (through Storage): the workouts sub-folder, then the
+ * Deletes the account and everything in it. Photo files first (through Storage): the workouts and exercises sub-folders, then the
  * user's own folder, in pages of 100. Then the account, which removes every row via ON DELETE CASCADE. Needs the
  * word DELETE typed exactly.
  */

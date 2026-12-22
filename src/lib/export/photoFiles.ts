@@ -1,11 +1,12 @@
 /**
  * Photo files for "Download photos" and account deletion. Progress photos live at '<user id>/<file>' and
- * workout photos at '<user id>/workouts/<file>' in the private progress-photos bucket.
+ * workout photos at '<user id>/workouts/<file>', custom exercise pictures at '<user id>/exercises/<file>', all in the
+ * private progress-photos bucket.
  */
 
-/** Folders to empty when the account is deleted: the workouts sub-folder first, then the user's folder. */
+/** Folders to empty when the account is deleted: the sub-folders first, then the user's folder. */
 export function photoFolders(userId: string): string[] {
-  return [`${userId}/workouts`, userId];
+  return [`${userId}/workouts`, `${userId}/exercises`, userId];
 }
 
 /**
@@ -16,11 +17,15 @@ export function storageFilePaths(folder: string, entries: readonly { name: strin
   return entries.filter((e) => e.id !== null && e.id !== undefined).map((e) => `${folder}/${e.name}`);
 }
 
-/** Names inside the photo ZIP: 'date-pose.jpg' for progress photos, 'workouts/date-n.jpg' for workout photos. */
+/**
+ * Names inside the photo ZIP: 'date-pose.jpg' for progress photos, 'workouts/date-n.jpg' for workout photos and
+ * 'exercises/<exercise slug>.jpg' for custom exercise pictures.
+ */
 export function photoExportFiles(
   progress: readonly { taken_on: string; pose: string; storage_path: string }[],
   workouts: readonly { performed_on: string | null; storage_path: string }[],
   urlFor: ReadonlyMap<string, string>,
+  exercises: readonly { slug: string; image_path: string }[] = [],
 ): { name: string; url: string }[] {
   const seen = new Map<string, number>();
   const files: { name: string; url: string }[] = [];
@@ -39,6 +44,11 @@ export function photoExportFiles(
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
     files.push({ name: `${base}-${n}.jpg`, url });
+  }
+  for (const e of exercises) {
+    const url = urlFor.get(e.image_path);
+    // Slugs are already safe file names (lower-case letters, digits and dashes).
+    if (url && /^[a-z0-9-]{1,80}$/.test(e.slug)) files.push({ name: `exercises/${e.slug}.jpg`, url });
   }
   return files;
 }

@@ -4,8 +4,8 @@ import { photoExportFiles, photoFolders, storageFilePaths } from "./photoFiles";
 const U = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 describe("photoFolders", () => {
-  it("covers the workouts sub-folder first, then the user's own folder", () => {
-    expect(photoFolders(U)).toEqual([`${U}/workouts`, U]);
+  it("covers the workouts and exercises sub-folders first, then the user's own folder", () => {
+    expect(photoFolders(U)).toEqual([`${U}/workouts`, `${U}/exercises`, U]);
   });
 });
 
@@ -55,5 +55,14 @@ describe("photoExportFiles", () => {
     expect(photoExportFiles([{ taken_on: "2026-11-01", pose: "side", storage_path: "missing" }], [{ performed_on: null, storage_path: "w1" }], urls)).toEqual([
       { name: "workouts/workout-1.jpg", url: "https://x.test/w1" },
     ]);
+  });
+  it("names custom exercise pictures exercises/<slug>.jpg and skips unsigned ones", () => {
+    const signed = new Map([["e1", "https://x.test/e1"]]);
+    expect(
+      photoExportFiles([], [], signed, [
+        { slug: "custom-sled-push", image_path: "e1" },
+        { slug: "custom-other", image_path: "missing" },
+      ]),
+    ).toEqual([{ name: "exercises/custom-sled-push.jpg", url: "https://x.test/e1" }]);
   });
 });

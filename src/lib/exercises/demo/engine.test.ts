@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { easeInOut, frame, poseAt, STILL_AT } from "./engine";
+import { demoBounds, easeInOut, frame, poseAt, STILL_AT } from "./engine";
 import { FAMILIES, FAMILY_IDS } from "./families";
 import { ankleAngles, anchorPoint, FLOOR_Y, JOINT_LIMITS, pose, solve, VIEW_H, VIEW_W } from "./skeleton";
 import type { DemoSpec, Pose } from "./types";
@@ -165,5 +165,22 @@ describe("frame", () => {
 
   it("falls back to the stance family for an unknown family id", () => {
     expect(() => frame({ family: "nope", equipment: "bodyweight", source: "fallback" }, 0)).not.toThrow();
+  });
+});
+
+describe("demoBounds", () => {
+  it("is a square that contains every joint of the loop with a margin", () => {
+    for (const id of ["squat", "pull_up", "push_up", "lateral_raise"]) {
+      const b = demoBounds({ family: id });
+      expect(b.w).toBe(b.h);
+      for (let i = 0; i < 12; i++) {
+        for (const p of Object.values(frame({ family: id, equipment: "bodyweight", source: "override" }, i / 12).joints)) {
+          expect(p.x).toBeGreaterThan(b.x);
+          expect(p.x).toBeLessThan(b.x + b.w);
+          expect(p.y).toBeGreaterThan(b.y);
+          expect(p.y).toBeLessThan(b.y + b.h);
+        }
+      }
+    }
   });
 });

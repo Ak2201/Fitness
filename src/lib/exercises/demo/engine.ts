@@ -301,3 +301,28 @@ function drawScene(out: Shape[], s: SceneItem, j: Joints) {
       return;
   }
 }
+
+/**
+ * A square view box around everything the figure reaches during its loop (plus a margin), for small thumbnails where
+ * the full scene would leave the figure tiny.
+ */
+export function demoBounds(spec: Pick<DemoSpec, "family">): { x: number; y: number; w: number; h: number } {
+  const f = familyOf(spec);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < 12; i++) {
+    const { joints } = frame({ family: f.id, equipment: "bodyweight", source: "override" }, i / 12);
+    for (const p of Object.values(joints)) {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+  }
+  const side = Math.max(maxX - minX, maxY - minY) + 16;
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  return { x: round(cx - side / 2), y: round(cy - side / 2), w: round(side), h: round(side) };
+}

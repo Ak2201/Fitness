@@ -20,7 +20,7 @@ export function WeekStrip({ days, date, today }: { days: StripDay[]; date: strin
         <div className="min-w-0 text-center">
           <h1 className="type-title truncate">{dayLabel(date, today)}</h1>
           {date !== today && (
-            <Link href="/food" className="inline-flex min-h-6 items-center text-[13px] leading-[18px] font-medium text-brand-text">
+            <Link href="/food" className="relative inline-flex min-h-6 items-center text-[13px] leading-[18px] font-medium text-brand-text after:absolute after:-inset-x-2 after:-inset-y-2.5">
               Back to today
             </Link>
           )}

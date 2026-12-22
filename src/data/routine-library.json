@@ -1,0 +1,378 @@
+[
+  {
+    "id": "full-body-3",
+    "name": "Full body, 3 days",
+    "level": "beginner",
+    "daysPerWeek": 3,
+    "equipment": "gym",
+    "minutes": 60,
+    "description": "Two full-body workouts you swap between, three times a week (A, B, A, then B, A, B). Every big muscle gets trained often with plenty of rest in between, which suits your first months of lifting.",
+    "routines": [
+      {
+        "name": "Full body A",
+        "notes": "Start light and add a little each time you hit the top of the rep range.",
+        "exercises": [
+          { "slug": "goblet-squat", "sets": 3, "reps": [8, 12], "rest": 120, "warmup": 1 },
+          { "slug": "dumbbell-bench-press", "sets": 3, "reps": [8, 12], "rest": 120 },
+          { "slug": "lat-pulldown", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "dumbbell-romanian-deadlift", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "dumbbell-lateral-raise", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "plank", "sets": 2, "seconds": 30, "rest": 60 }
+        ]
+      },
+      {
+        "name": "Full body B",
+        "exercises": [
+          { "slug": "leg-press", "sets": 3, "reps": [10, 12], "rest": 120, "warmup": 1 },
+          { "slug": "seated-dumbbell-shoulder-press", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "seated-cable-row", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "lying-leg-curl", "sets": 2, "reps": [10, 15], "rest": 60 },
+          { "slug": "dumbbell-curl", "sets": 2, "reps": [10, 15], "rest": 60 },
+          { "slug": "cable-triceps-pushdown", "sets": 2, "reps": [10, 15], "rest": 60 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upper-lower-4",
+    "name": "Upper / lower, 4 days",
+    "level": "intermediate",
+    "daysPerWeek": 4,
+    "equipment": "gym",
+    "minutes": 65,
+    "description": "Upper body and lower body on separate days, each twice a week. One day of each pair leans heavier, the other uses more reps, so you build strength and size side by side.",
+    "routines": [
+      {
+        "name": "Upper A (heavier)",
+        "exercises": [
+          { "slug": "barbell-bench-press", "sets": 4, "reps": [5, 8], "rest": 150, "warmup": 2 },
+          { "slug": "barbell-row", "sets": 4, "reps": [6, 8], "rest": 150 },
+          { "slug": "overhead-press", "sets": 3, "reps": [6, 8], "rest": 120 },
+          { "slug": "lat-pulldown", "sets": 3, "reps": [8, 10], "rest": 90 },
+          { "slug": "skull-crusher", "sets": 2, "reps": [8, 12], "rest": 60 },
+          { "slug": "barbell-curl", "sets": 2, "reps": [8, 12], "rest": 60 }
+        ]
+      },
+      {
+        "name": "Lower A (heavier)",
+        "exercises": [
+          { "slug": "barbell-back-squat", "sets": 4, "reps": [5, 8], "rest": 180, "warmup": 2 },
+          { "slug": "romanian-deadlift", "sets": 3, "reps": [6, 10], "rest": 150 },
+          { "slug": "leg-press", "sets": 3, "reps": [10, 12], "rest": 120 },
+          { "slug": "seated-leg-curl", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "standing-calf-raise", "sets": 3, "reps": [10, 15], "rest": 60 }
+        ]
+      },
+      {
+        "name": "Upper B (more reps)",
+        "exercises": [
+          { "slug": "incline-dumbbell-press", "sets": 3, "reps": [8, 12], "rest": 120 },
+          { "slug": "chest-supported-row", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "seated-dumbbell-shoulder-press", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "cable-fly", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "face-pull", "sets": 3, "reps": [12, 15], "rest": 60 },
+          { "slug": "hammer-curl", "sets": 2, "reps": [10, 15], "rest": 60 },
+          { "slug": "overhead-cable-extension", "sets": 2, "reps": [10, 15], "rest": 60 }
+        ]
+      },
+      {
+        "name": "Lower B (more reps)",
+        "exercises": [
+          { "slug": "conventional-deadlift", "sets": 3, "reps": [5, 6], "rest": 180, "warmup": 2 },
+          { "slug": "bulgarian-split-squat", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "leg-extension", "sets": 3, "reps": [12, 15], "rest": 60 },
+          { "slug": "lying-leg-curl", "sets": 3, "reps": [10, 15], "rest": 60 },
+          { "slug": "seated-calf-raise", "sets": 3, "reps": [12, 20], "rest": 60 },
+          { "slug": "hanging-knee-raise", "sets": 3, "reps": [10, 15], "rest": 60 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "push-pull-legs-6",
+    "name": "Push / pull / legs, 6 days",
+    "level": "advanced",
+    "daysPerWeek": 6,
+    "equipment": "gym",
+    "minutes": 70,
+    "description": "Pressing, pulling and leg days, each done twice a week. Lots of weekly sets for every muscle, so it fits people who already train regularly and recover well.",
+    "routines": [
+      {
+        "name": "Push",
+        "exercises": [
+          { "slug": "barbell-bench-press", "sets": 4, "reps": [6, 8], "rest": 150, "warmup": 2 },
+          { "slug": "overhead-press", "sets": 3, "reps": [6, 10], "rest": 120 },
+          { "slug": "incline-dumbbell-press", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "cable-lateral-raise", "sets": 3, "reps": [12, 15], "rest": 60 },
+          { "slug": "pec-deck", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "cable-triceps-pushdown", "sets": 3, "reps": [10, 15], "rest": 60 }
+        ]
+      },
+      {
+        "name": "Pull",
+        "exercises": [
+          { "slug": "pull-up", "sets": 3, "reps": [6, 10], "rest": 120 },
+          { "slug": "barbell-row", "sets": 4, "reps": [6, 10], "rest": 120, "warmup": 1 },
+          { "slug": "close-grip-lat-pulldown", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "face-pull", "sets": 3, "reps": [12, 15], "rest": 60 },
+          { "slug": "reverse-pec-deck", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "incline-dumbbell-curl", "sets": 3, "reps": [10, 12], "rest": 60 }
+        ]
+      },
+      {
+        "name": "Legs",
+        "exercises": [
+          { "slug": "barbell-back-squat", "sets": 4, "reps": [6, 8], "rest": 180, "warmup": 2 },
+          { "slug": "romanian-deadlift", "sets": 3, "reps": [8, 10], "rest": 150 },
+          { "slug": "hack-squat", "sets": 3, "reps": [10, 12], "rest": 120 },
+          { "slug": "seated-leg-curl", "sets": 3, "reps": [10, 15], "rest": 60 },
+          { "slug": "leg-extension", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "standing-calf-raise", "sets": 4, "reps": [10, 15], "rest": 60 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "beginner-dumbbell-3",
+    "name": "Dumbbell starter, 3 days",
+    "level": "beginner",
+    "daysPerWeek": 3,
+    "equipment": "dumbbells",
+    "minutes": 45,
+    "description": "A pair of dumbbells and a bench is all you need. Two simple full-body days you swap between, with movements that are easy to learn and safe to push.",
+    "routines": [
+      {
+        "name": "Dumbbell day A",
+        "exercises": [
+          { "slug": "goblet-squat", "sets": 3, "reps": [10, 12], "rest": 90, "warmup": 1 },
+          { "slug": "dumbbell-bench-press", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "one-arm-dumbbell-row", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "dumbbell-lateral-raise", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "dumbbell-curl", "sets": 2, "reps": [10, 12], "rest": 60 },
+          { "slug": "dead-bug", "sets": 2, "reps": [8, 12], "rest": 45 }
+        ]
+      },
+      {
+        "name": "Dumbbell day B",
+        "exercises": [
+          { "slug": "dumbbell-romanian-deadlift", "sets": 3, "reps": [10, 12], "rest": 90, "warmup": 1 },
+          { "slug": "seated-dumbbell-shoulder-press", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "reverse-lunge", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "push-up", "sets": 2, "reps": [6, 15], "rest": 60 },
+          { "slug": "dumbbell-overhead-extension", "sets": 2, "reps": [10, 12], "rest": 60 },
+          { "slug": "plank", "sets": 2, "seconds": 30, "rest": 45 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dumbbell-upper-lower-4",
+    "name": "Dumbbell upper / lower, 4 days",
+    "level": "intermediate",
+    "daysPerWeek": 4,
+    "equipment": "dumbbells",
+    "minutes": 55,
+    "description": "For a home or hotel setup with adjustable dumbbells. Upper and lower days twice a week, with enough variety to keep making progress past the starter stage.",
+    "routines": [
+      {
+        "name": "Dumbbell upper",
+        "exercises": [
+          { "slug": "dumbbell-bench-press", "sets": 4, "reps": [8, 10], "rest": 120, "warmup": 1 },
+          { "slug": "chest-supported-row", "sets": 4, "reps": [8, 12], "rest": 90 },
+          { "slug": "arnold-press", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "dumbbell-fly", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "bent-over-rear-delt-raise", "sets": 3, "reps": [12, 15], "rest": 60 },
+          { "slug": "hammer-curl", "sets": 2, "reps": [10, 12], "rest": 60 },
+          { "slug": "dumbbell-overhead-extension", "sets": 2, "reps": [10, 12], "rest": 60 }
+        ]
+      },
+      {
+        "name": "Dumbbell lower",
+        "exercises": [
+          { "slug": "goblet-squat", "sets": 4, "reps": [8, 12], "rest": 120, "warmup": 1 },
+          { "slug": "dumbbell-romanian-deadlift", "sets": 4, "reps": [8, 12], "rest": 120 },
+          { "slug": "bulgarian-split-squat", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "step-up", "sets": 2, "reps": [10, 12], "rest": 60 },
+          { "slug": "glute-bridge", "sets": 3, "reps": [12, 20], "rest": 60 },
+          { "slug": "side-plank", "sets": 2, "seconds": 30, "rest": 45 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "home-bodyweight-3",
+    "name": "Home bodyweight, 3 days",
+    "level": "beginner",
+    "daysPerWeek": 3,
+    "equipment": "bodyweight",
+    "minutes": 35,
+    "description": "No weights needed: a floor, a sturdy table or bar for rows and knee raises, and a chair. Make it harder over time by adding reps, slowing down, or pausing at the hardest point.",
+    "routines": [
+      {
+        "name": "Bodyweight A",
+        "exercises": [
+          { "slug": "push-up", "sets": 3, "reps": [6, 15], "rest": 60 },
+          { "slug": "inverted-row", "sets": 3, "reps": [6, 12], "rest": 60 },
+          { "slug": "glute-bridge", "sets": 3, "reps": [12, 20], "rest": 45 },
+          { "slug": "bench-dip", "sets": 2, "reps": [8, 15], "rest": 45 },
+          { "slug": "plank", "sets": 3, "seconds": 30, "rest": 45 }
+        ]
+      },
+      {
+        "name": "Bodyweight B",
+        "exercises": [
+          { "slug": "inverted-row", "sets": 3, "reps": [6, 12], "rest": 60 },
+          { "slug": "push-up", "sets": 3, "reps": [6, 15], "rest": 60 },
+          { "slug": "glute-bridge", "sets": 3, "reps": [15, 25], "rest": 45 },
+          { "slug": "hanging-knee-raise", "sets": 2, "reps": [6, 12], "rest": 60 },
+          { "slug": "side-plank", "sets": 2, "seconds": 30, "rest": 45 },
+          { "slug": "jump-rope", "sets": 3, "seconds": 60, "rest": 60 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "strength-5s-3",
+    "name": "Strength in sets of 5, 3 days",
+    "level": "intermediate",
+    "daysPerWeek": 3,
+    "equipment": "gym",
+    "minutes": 60,
+    "description": "A few big barbell lifts done for heavy sets of five, with long rests. Two workouts you swap between. Few exercises, steady small weight jumps, and a focus on getting stronger.",
+    "routines": [
+      {
+        "name": "Strength A",
+        "notes": "Rest fully between sets. Add weight only when every set gets all five reps with good form.",
+        "exercises": [
+          { "slug": "barbell-back-squat", "sets": 5, "reps": [5, 5], "rest": 180, "warmup": 2 },
+          { "slug": "barbell-bench-press", "sets": 5, "reps": [5, 5], "rest": 180, "warmup": 2 },
+          { "slug": "barbell-row", "sets": 5, "reps": [5, 5], "rest": 150 }
+        ]
+      },
+      {
+        "name": "Strength B",
+        "notes": "Rest fully between sets. Add weight only when every set gets all five reps with good form.",
+        "exercises": [
+          { "slug": "barbell-back-squat", "sets": 5, "reps": [5, 5], "rest": 180, "warmup": 2 },
+          { "slug": "overhead-press", "sets": 5, "reps": [5, 5], "rest": 180, "warmup": 1 },
+          { "slug": "conventional-deadlift", "sets": 1, "reps": [5, 5], "rest": 180, "warmup": 3 },
+          { "slug": "chin-up", "sets": 3, "reps": [5, 8], "rest": 120 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "glutes-legs-4",
+    "name": "Glutes & legs focus, 4 days",
+    "level": "intermediate",
+    "daysPerWeek": 4,
+    "equipment": "gym",
+    "minutes": 60,
+    "description": "Two lower-body days built around the glutes and hamstrings, plus two shorter upper-body days to keep things balanced.",
+    "routines": [
+      {
+        "name": "Glutes & hamstrings",
+        "exercises": [
+          { "slug": "barbell-hip-thrust", "sets": 4, "reps": [8, 12], "rest": 120, "warmup": 1 },
+          { "slug": "romanian-deadlift", "sets": 3, "reps": [8, 10], "rest": 120 },
+          { "slug": "bulgarian-split-squat", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "lying-leg-curl", "sets": 3, "reps": [10, 15], "rest": 60 },
+          { "slug": "hip-abduction-machine", "sets": 3, "reps": [12, 20], "rest": 60 },
+          { "slug": "cable-kickback", "sets": 2, "reps": [12, 15], "rest": 45 }
+        ]
+      },
+      {
+        "name": "Upper body 1",
+        "exercises": [
+          { "slug": "machine-chest-press", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "lat-pulldown", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "machine-shoulder-press", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "seated-cable-row", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "cable-crunch", "sets": 3, "reps": [10, 15], "rest": 45 }
+        ]
+      },
+      {
+        "name": "Quads & glutes",
+        "exercises": [
+          { "slug": "barbell-back-squat", "sets": 4, "reps": [6, 10], "rest": 150, "warmup": 2 },
+          { "slug": "leg-press", "sets": 3, "reps": [10, 15], "rest": 120 },
+          { "slug": "dumbbell-walking-lunge", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "cable-pull-through", "sets": 3, "reps": [12, 15], "rest": 60 },
+          { "slug": "leg-extension", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "standing-calf-raise", "sets": 3, "reps": [10, 15], "rest": 45 }
+        ]
+      },
+      {
+        "name": "Upper body 2",
+        "exercises": [
+          { "slug": "incline-dumbbell-press", "sets": 3, "reps": [8, 12], "rest": 90 },
+          { "slug": "one-arm-dumbbell-row", "sets": 3, "reps": [10, 12], "rest": 90 },
+          { "slug": "dumbbell-lateral-raise", "sets": 3, "reps": [12, 15], "rest": 60 },
+          { "slug": "face-pull", "sets": 2, "reps": [12, 15], "rest": 60 },
+          { "slug": "pallof-press", "sets": 2, "reps": [10, 12], "rest": 45 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "quick-30-3",
+    "name": "Quick 30-minute workouts, 3 days",
+    "level": "beginner",
+    "daysPerWeek": 3,
+    "equipment": "gym",
+    "minutes": 30,
+    "description": "For busy weeks. Exercises come in pairs (supersets): do one set of each back to back, then rest. You get a full-body session done in about half an hour.",
+    "routines": [
+      {
+        "name": "Quick A",
+        "exercises": [
+          { "slug": "goblet-squat", "sets": 3, "reps": [10, 12], "rest": 0, "superset": 1 },
+          { "slug": "lat-pulldown", "sets": 3, "reps": [10, 12], "rest": 75, "superset": 1 },
+          { "slug": "dumbbell-bench-press", "sets": 3, "reps": [8, 12], "rest": 0, "superset": 2 },
+          { "slug": "seated-cable-row", "sets": 3, "reps": [10, 12], "rest": 75, "superset": 2 },
+          { "slug": "cable-crunch", "sets": 2, "reps": [12, 15], "rest": 45 }
+        ]
+      },
+      {
+        "name": "Quick B",
+        "exercises": [
+          { "slug": "dumbbell-romanian-deadlift", "sets": 3, "reps": [10, 12], "rest": 0, "superset": 1 },
+          { "slug": "seated-dumbbell-shoulder-press", "sets": 3, "reps": [8, 12], "rest": 75, "superset": 1 },
+          { "slug": "leg-press", "sets": 3, "reps": [10, 15], "rest": 0, "superset": 2 },
+          { "slug": "chest-supported-row", "sets": 3, "reps": [10, 12], "rest": 75, "superset": 2 },
+          { "slug": "dumbbell-curl", "sets": 2, "reps": [10, 12], "rest": 0, "superset": 3 },
+          { "slug": "cable-triceps-pushdown", "sets": 2, "reps": [10, 12], "rest": 45, "superset": 3 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "core-conditioning-2",
+    "name": "Core & conditioning, 2 days",
+    "level": "beginner",
+    "daysPerWeek": 2,
+    "equipment": "bodyweight",
+    "minutes": 30,
+    "description": "Two short sessions to add next to your lifting or on their own: core work that protects your back, and easy cardio to build your engine.",
+    "routines": [
+      {
+        "name": "Core circuit",
+        "exercises": [
+          { "slug": "dead-bug", "sets": 3, "reps": [8, 12], "rest": 30 },
+          { "slug": "plank", "sets": 3, "seconds": 40, "rest": 30 },
+          { "slug": "side-plank", "sets": 2, "seconds": 30, "rest": 30 },
+          { "slug": "hanging-knee-raise", "sets": 3, "reps": [8, 15], "rest": 45 },
+          { "slug": "glute-bridge", "sets": 2, "reps": [12, 20], "rest": 45 }
+        ]
+      },
+      {
+        "name": "Conditioning",
+        "notes": "Keep the run at a pace where you could still talk.",
+        "exercises": [
+          { "slug": "jump-rope", "sets": 5, "seconds": 60, "rest": 60 },
+          { "slug": "outdoor-run", "sets": 1, "seconds": 1200, "rest": 0 }
+        ]
+      }
+    ]
+  }
+]

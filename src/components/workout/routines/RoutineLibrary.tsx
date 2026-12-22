@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, ClipboardCopy, ClipboardList, Folder, FolderPlus, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ClipboardCopy, ClipboardList, Compass, Folder, FolderPlus, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { startWorkout } from "@/app/(app)/workout/actions";
 import { copyPlanSession, createFolder, deleteFolder, moveFolder, renameFolder, startRoutine } from "@/app/(app)/workout/routines/actions";
 import { SectionHeader } from "@/components/layout/SectionHeader";
+import { ListGroup, ListRow } from "@/components/ui/list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -139,6 +140,11 @@ export function RoutineLibrary({
           </div>
         }
       />
+
+      {/* Explore: ready-made programs (Phase 15) */}
+      <ListGroup>
+        <ListRow href="/workout/routines/explore" icon={<Compass />} iconTone="brand" title="Explore programs" subtitle="Ready-made routines to save and start" />
+      </ListGroup>
 
       {openWorkout && (
         <p className="text-sm text-muted-foreground">

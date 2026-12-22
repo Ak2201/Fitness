@@ -1,17 +1,27 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Gauge, GripVertical, Link2, Link2Off, NotebookPen, Repeat, Timer, Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
-import { moveExercise, removeExercise, setRestTime, setSuperset, updateExerciseNote } from "@/app/(app)/workout/actions";
+import { ArrowDown, ArrowUp, Gauge, GripVertical, Link2, Link2Off, NotebookPen, Pin, PinOff, Repeat, Timer, Trash2 } from "lucide-react";
+import { useId, useState, useTransition } from "react";
+import { moveExercise, pinExerciseNote, removeExercise, setRestTime, setSuperset, supersetWith, updateExerciseNote } from "@/app/(app)/workout/actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatRest } from "@/lib/training/format";
+import { WARMUP_REST_CHOICES } from "@/lib/workouts/liveLogger";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 import { cn } from "@/lib/utils";
 import { setShowRpe, useShowRpe } from "./rpePref";
 import { Sheet } from "./Sheet";
 
-type View = "menu" | "rest" | "note" | "remove";
+type View = "menu" | "rest" | "note" | "remove" | "superset";
+
+/** Another exercise in the same workout, for "Superset with…". */
+export interface SupersetCandidate {
+  id: string;
+  name: string;
+  group: number | null;
+  /** "Superset A" when it's already in one. */
+  label: string | null;
+}
 export type ExerciseMenuView = "menu" | "rest" | "note";
 const REST_CHOICES = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
@@ -28,7 +38,13 @@ export function ExerciseActions({
   allowReplaceLogged = false,
   onReorder,
   initialView = "menu",
+  others,
+  settingsShowRpe = false,
 }: {
+  /** The workout's other exercises: "Superset with…" lets you pick any of them. Without it, only the next one. */
+  others?: readonly SupersetCandidate[];
+  /** The RPE column is on for the account (Workout settings), so this device's switch can't hide it. */
+  settingsShowRpe?: boolean;
   /** Open straight on the rest-time or note panel (from the lines under the exercise name). */
   initialView?: ExerciseMenuView;
   /** Opens the drag-to-reorder list for all exercises. */
@@ -48,6 +64,10 @@ export function ExerciseActions({
   const [view, setView] = useState<View>(initialView);
   const showRpe = useShowRpe();
   const [rest, setRest] = useState(ex.restSeconds);
+  const warmupLabel = useId();
+  const [warmupRest, setWarmupRest] = useState<number | null>(ex.warmupRestSeconds ?? null);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const inMyGroup = (o: SupersetCandidate) => ex.supersetGroup !== null && o.group === ex.supersetGroup;
   const [remember, setRemember] = useState(true);
   const [note, setNote] = useState(ex.notes ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -85,27 +105,40 @@ export function ExerciseActions({
               <GripVertical className="size-5" aria-hidden /> Reorder exercises
             </button>
           )}
+          {others ? (
+            <button type="button" className={item} onClick={() => setView("superset")} disabled={pending || others.length === 0}>
+              <Link2 className="size-5" aria-hidden /> Superset with…
+            </button>
+          ) : (
+            !ex.supersetGroup && (
+              <button type="button" className={item} onClick={() => run(() => setSuperset({ id: ex.id, join: true }))} disabled={isLast || pending}>
+                <Link2 className="size-5" aria-hidden /> Superset with next exercise
+              </button>
+            )
+          )}
           {ex.supersetGroup ? (
             <button type="button" className={item} onClick={() => run(() => setSuperset({ id: ex.id, join: false }))} disabled={pending}>
               <Link2Off className="size-5" aria-hidden /> Remove from superset
             </button>
-          ) : (
-            <button type="button" className={item} onClick={() => run(() => setSuperset({ id: ex.id, join: true }))} disabled={isLast || pending}>
-              <Link2 className="size-5" aria-hidden /> Superset with next exercise
-            </button>
-          )}
+          ) : null}
           <button type="button" className={item} onClick={() => setView("rest")}>
-            <Timer className="size-5" aria-hidden /> Rest timer <span className="ml-auto text-sm font-normal text-muted-foreground tabular-nums">{formatRest(ex.restSeconds)}</span>
+            <Timer className="size-5" aria-hidden /> Rest timer{" "}
+            <span className="ml-auto text-sm font-normal text-muted-foreground tabular-nums">
+              {formatRest(ex.restSeconds)}
+              {ex.warmupRestSeconds != null && ` · warm-up ${formatRest(ex.warmupRestSeconds)}`}
+            </span>
           </button>
           <button type="button" className={item} onClick={() => setView("note")}>
             <NotebookPen className="size-5" aria-hidden /> {ex.notes ? "Edit note" : "Add note"}
           </button>
           <label className={cn(item, "cursor-pointer")}>
             <Gauge className="size-5" aria-hidden /> Show RPE column
+            {settingsShowRpe && <span className="text-[13px] font-normal text-muted-foreground">on in Workout settings</span>}
             <input
               type="checkbox"
               role="switch"
-              checked={showRpe}
+              checked={showRpe || settingsShowRpe}
+              disabled={settingsShowRpe}
               onChange={(e) => setShowRpe(e.target.checked)}
               className="ml-auto size-5 rounded-[6px] accent-(--brand)"
             />
@@ -134,18 +167,87 @@ export function ExerciseActions({
               </button>
             ))}
           </div>
+          <div className="grid gap-2">
+            <p id={warmupLabel} className="text-sm font-medium">
+              Warm-up rest <span className="font-normal text-muted-foreground">(Off = same as above)</span>
+            </p>
+            <div className="grid grid-cols-4 gap-2" role="group" aria-labelledby={warmupLabel}>
+              {WARMUP_REST_CHOICES.map((s) => (
+                <button
+                  key={s ?? "off"}
+                  type="button"
+                  onClick={() => setWarmupRest(s)}
+                  aria-pressed={warmupRest === s}
+                  aria-label={s === null ? "Warm-up rest off" : `Warm-up rest ${formatRest(s)}`}
+                  className={cn(
+                    "h-11 rounded-lg border text-sm font-medium tabular-nums transition-colors duration-(--dur-fast) active:scale-[0.98]",
+                    warmupRest === s ? "border-transparent bg-foreground text-background" : "border-border-strong/40 bg-card hover:bg-surface-2",
+                  )}
+                >
+                  {s === null ? "Off" : formatRest(s)}
+                </button>
+              ))}
+            </div>
+          </div>
           <label className="flex min-h-11 items-center gap-3 text-sm">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-5 shrink-0 rounded-[6px] accent-(--brand)" />
             Use this for {ex.name} in future workouts
           </label>
-          <Button size="lg" disabled={pending} onClick={() => run(() => setRestTime({ id: ex.id, restSeconds: rest, remember }))}>
+          <Button size="lg" disabled={pending} onClick={() => run(() => setRestTime({ id: ex.id, restSeconds: rest, warmupRestSeconds: warmupRest, remember }))}>
             Save rest time
+          </Button>
+        </div>
+      )}
+
+      {view === "superset" && others && (
+        <div className="grid gap-4">
+          <p className="text-sm text-muted-foreground">Pick the exercises to do back to back with {ex.name}. They move next to each other.</p>
+          <div className="-mx-4 grid divide-y divide-border/70" role="group" aria-label="Exercises to superset with">
+            {others.map((o) => {
+              const fixed = inMyGroup(o);
+              return (
+                <label key={o.id} className={cn(item, "cursor-pointer", fixed && "cursor-default")}>
+                  <input
+                    type="checkbox"
+                    checked={fixed || picked.has(o.id)}
+                    disabled={fixed}
+                    onChange={(e) =>
+                      setPicked((p) => {
+                        const n = new Set(p);
+                        if (e.target.checked) n.add(o.id);
+                        else n.delete(o.id);
+                        return n;
+                      })
+                    }
+                    className="size-5 shrink-0 rounded-[6px] accent-(--brand)"
+                  />
+                  <span className="min-w-0 flex-1 truncate">{o.name}</span>
+                  {o.label && <span className="shrink-0 text-[13px] font-normal text-muted-foreground">{fixed ? "In this superset" : o.label}</span>}
+                </label>
+              );
+            })}
+          </div>
+          <Button size="lg" disabled={pending || picked.size === 0} onClick={() => run(() => supersetWith({ id: ex.id, withIds: [...picked] }))}>
+            Save superset
           </Button>
         </div>
       )}
 
       {view === "note" && (
         <div className="grid gap-4">
+          {ex.pinnedNote && (
+            <div className="grid gap-2 rounded-xl bg-surface-2 p-3">
+              <p className="flex items-start gap-1.5 text-sm">
+                <Pin className="mt-0.5 size-3.5 shrink-0 text-brand-text" aria-hidden />
+                <span className="min-w-0 break-words">
+                  <span className="font-medium">Pinned:</span> {ex.pinnedNote}
+                </span>
+              </p>
+              <Button variant="outline" className="bg-card" disabled={pending} onClick={() => run(() => pinExerciseNote({ id: ex.id, note: null }))}>
+                <PinOff aria-hidden /> Unpin note
+              </Button>
+            </div>
+          )}
           <Textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -157,6 +259,12 @@ export function ExerciseActions({
           <Button size="lg" disabled={pending} onClick={() => run(() => updateExerciseNote({ id: ex.id, notes: note }))}>
             Save note
           </Button>
+          {ex.pinnedNote !== undefined && (
+            <Button variant="tonal" disabled={pending || note.trim() === ""} onClick={() => run(() => pinExerciseNote({ id: ex.id, note }))}>
+              <Pin aria-hidden /> Pin note
+            </Button>
+          )}
+          {ex.pinnedNote !== undefined && <p className="-mt-2 text-[13px] leading-[18px] text-muted-foreground">A pinned note shows every time you do {ex.name}.</p>}
         </div>
       )}
 

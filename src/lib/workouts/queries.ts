@@ -171,6 +171,11 @@ export async function getExerciseHistory(
   sessionsPerExercise = 4,
   /** Only count workouts that started before this time (for looking back at an old workout). */
   before?: string,
+  /**
+   * routineId: take the sessions ("Previous" column) only from finished workouts of this routine (workout setting
+   * "Previous from the same routine"). Bests stay all-time, so live records are never false.
+   */
+  opts: { routineId?: string | null } = {},
 ): Promise<{ history: Map<string, PastSession[]>; bests: Map<string, ExerciseBests> }> {
   const history = new Map<string, PastSession[]>();
   const bests = new Map<string, ExerciseBests>();
@@ -209,32 +214,78 @@ export async function getExerciseHistory(
         type,
       ),
     );
-    const byWorkout = [...new Set(mine.map((s) => s.workout_log_id))]
-      .map((id) => finished.get(id)!)
-      .sort((a, b) => (a.started_at < b.started_at ? 1 : -1))
-      .slice(0, sessionsPerExercise);
-    history.set(
-      slug,
-      byWorkout
-        .map((w) => ({
-          date: w.performed_on,
-          isDeload: w.is_deload,
-          sets: mine
-            .filter((s) => s.workout_log_id === w.id && s.set_type !== "warmup")
-            .sort((a, b) => a.set_number - b.set_number)
-            .map((s) => ({
-              weightKg: Number(s.weight_kg ?? 0),
-              reps: s.reps ?? 0,
-              rpe: numOrNull(s.rpe),
-              targetReps: s.target_reps,
-              durationSeconds: s.duration_seconds,
-              distanceM: numOrNull(s.distance_m),
-            })),
-        }))
-        .filter((p) => p.sets.length > 0),
-    );
+    history.set(slug, sessionsFrom(mine, finished, sessionsPerExercise));
   }
+  if (opts.routineId) return { history: await routineSessions(supabase, slugs, opts.routineId, excludeWorkoutId, sessionsPerExercise, before), bests };
   return { history, bests };
+}
+
+type HistorySetRow = {
+  workout_log_id: string;
+  set_number: number;
+  weight_kg: number | string | null;
+  reps: number | null;
+  duration_seconds: number | null;
+  distance_m: number | string | null;
+  rpe: number | string | null;
+  set_type: string;
+  target_reps: number | null;
+};
+type HistoryWorkout = { id: string; performed_on: string; started_at: string; is_deload: boolean };
+
+/** One exercise's sets → its newest finished sessions' working sets (newest first). */
+function sessionsFrom(mine: readonly HistorySetRow[], finished: ReadonlyMap<string, HistoryWorkout>, n: number): PastSession[] {
+  return [...new Set(mine.map((s) => s.workout_log_id))]
+    .flatMap((id) => (finished.has(id) ? [finished.get(id)!] : []))
+    .sort((a, b) => (a.started_at < b.started_at ? 1 : -1))
+    .slice(0, n)
+    .map((w) => ({
+      date: w.performed_on,
+      isDeload: w.is_deload,
+      sets: mine
+        .filter((s) => s.workout_log_id === w.id && s.set_type !== "warmup")
+        .sort((a, b) => a.set_number - b.set_number)
+        .map((s) => ({
+          weightKg: Number(s.weight_kg ?? 0),
+          reps: s.reps ?? 0,
+          rpe: numOrNull(s.rpe),
+          targetReps: s.target_reps,
+          durationSeconds: s.duration_seconds,
+          distanceM: numOrNull(s.distance_m),
+        })),
+    }))
+    .filter((p) => p.sets.length > 0);
+}
+
+/** Sessions from the newest finished workouts of one routine only (its own query, so other workouts can't crowd it out). */
+async function routineSessions(
+  supabase: Client,
+  slugs: readonly string[],
+  routineId: string,
+  excludeWorkoutId: string | null,
+  sessionsPerExercise: number,
+  before?: string,
+): Promise<Map<string, PastSession[]>> {
+  const out = new Map<string, PastSession[]>(slugs.map((slug) => [slug, []]));
+  let wq = supabase
+    .from("workout_logs")
+    .select("id, performed_on, started_at, is_deload")
+    .eq("routine_id", routineId)
+    .not("finished_at", "is", null)
+    .order("started_at", { ascending: false })
+    .limit(60);
+  if (before) wq = wq.lt("started_at", before);
+  const { data: workouts } = await wq;
+  const finished = new Map((workouts ?? []).filter((w) => w.id !== excludeWorkoutId).map((w) => [w.id, w]));
+  if (finished.size === 0) return out;
+  const { data: sets } = await supabase
+    .from("workout_sets")
+    .select("workout_log_id, exercise_slug, set_number, weight_kg, reps, duration_seconds, distance_m, rpe, set_type, target_reps")
+    .in("workout_log_id", [...finished.keys()])
+    .in("exercise_slug", slugs as string[])
+    .limit(3000);
+  for (const slug of slugs) out.set(slug, sessionsFrom((sets ?? []).filter((s) => s.exercise_slug === slug), finished, sessionsPerExercise));
+  return out;
 }
 
 /** Name/equipment for library and custom exercises (custom ones come from the database, RLS-scoped). */
@@ -279,11 +330,19 @@ export async function getAllCustomExercises(supabase: Client) {
 
 /** Per-exercise rest time and weight step the user set. */
 export async function getExercisePrefs(supabase: Client, slugs: readonly string[]) {
-  const out = new Map<string, { restSeconds: number | null; incrementKg: number | null; note: string | null }>();
+  const out = new Map<string, { restSeconds: number | null; incrementKg: number | null; note: string | null; warmupRestSeconds: number | null }>();
   if (slugs.length === 0) return out;
-  const { data } = await supabase.from("exercise_prefs").select("exercise_slug, rest_seconds, increment_kg, note").in("exercise_slug", slugs as string[]);
+  const { data } = await supabase
+    .from("exercise_prefs")
+    .select("exercise_slug, rest_seconds, increment_kg, note, warmup_rest_seconds")
+    .in("exercise_slug", slugs as string[]);
   for (const p of data ?? []) {
-    out.set(p.exercise_slug, { restSeconds: p.rest_seconds, incrementKg: p.increment_kg === null ? null : Number(p.increment_kg), note: p.note });
+    out.set(p.exercise_slug, {
+      restSeconds: p.rest_seconds,
+      incrementKg: p.increment_kg === null ? null : Number(p.increment_kg),
+      note: p.note,
+      warmupRestSeconds: p.warmup_rest_seconds ?? null,
+    });
   }
   return out;
 }

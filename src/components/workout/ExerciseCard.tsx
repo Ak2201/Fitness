@@ -1,14 +1,16 @@
 "use client";
 
-import { Check, ChevronRight, CloudOff, Disc3, Flame, Link2, MoreHorizontal, Plus, Timer, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
+import { Check, ChevronRight, CloudOff, Disc3, Flame, Link2, MoreHorizontal, Pause, Pin, Play, Plus, Timer, Trash2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { addWarmupSets, deleteSet } from "@/app/(app)/workout/actions";
 import { setKey, type QueuedSet } from "@/lib/offline/outbox";
 import { primeBeep } from "@/lib/workouts/beep";
 import { formatRest } from "@/lib/training/format";
 import { DEFAULT_UNITS, displayWeight, distanceInputToM, formatDuration, formatNumber, parseDuration, weightInputToKg, type Units } from "@/lib/units";
+import { isZeroRepSet, showRpeColumn, stopwatchSeconds } from "@/lib/workouts/liveLogger";
 import { markRecords, RECORD_LABELS, type SetType } from "@/lib/workouts/records";
+import { DEFAULT_WORKOUT_SETTINGS, restAfterSet, type WorkoutSettings } from "@/lib/workouts/settings";
 import { distanceColumn, distanceInputText, formatSet, TRACKING_FIELDS, weightColumn, type SetValues, type TrackingType } from "@/lib/workouts/tracking";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 import { warmupSets, type WarmupSet } from "@/lib/workouts/warmup";
@@ -40,6 +42,8 @@ export interface Row {
   error: string | null;
   saving: boolean;
   justSaved: boolean;
+  /** Waiting for "Log 0 reps?" to be answered. */
+  confirmZero?: boolean;
 }
 
 /** savedId for a set that's kept on the phone until there's signal. */
@@ -219,10 +223,13 @@ export function ExerciseCard({
   editing = false,
   registerFlush,
   registerPending,
+  settings = DEFAULT_WORKOUT_SETTINGS,
 }: {
   ex: LoggerExercise;
   workoutId: string;
   units?: Units;
+  /** Workout settings: rest rules, sound, RPE column. */
+  settings?: Pick<WorkoutSettings, "defaultRestSeconds" | "warmupRestSeconds" | "restAfterDropSet" | "sound" | "showRpe">;
   /** Editing a finished workout: only logged sets are shown and there's no progression hint. */
   editing?: boolean;
   /** Lets the screen save every changed row at once (edit mode's Save). The function resolves false if a row couldn't be saved. */
@@ -326,7 +333,7 @@ export function ExerciseCard({
   };
 
   /** Saves row i; resolves false if it couldn't be saved (the row shows why). */
-  const save = async (i: number, opts: { quiet?: boolean } = {}): Promise<boolean> => {
+  const save = async (i: number, opts: { quiet?: boolean; allowZero?: boolean } = {}): Promise<boolean> => {
     const row = rows[i];
     const checked = rowValues(row, type, units);
     if (!checked.ok) {
@@ -334,8 +341,13 @@ export function ExerciseCard({
       return false;
     }
     const v = checked.values;
-    if (!editing) primeBeep(); // a tap is the moment browsers allow sound to be unlocked for the rest-timer beep
-    update(i, { saving: true, error: null });
+    // 0 reps is allowed but never logged silently: the row asks first.
+    if (!opts.allowZero && isZeroRepSet(type, v)) {
+      update(i, { confirmZero: true, error: null });
+      return false;
+    }
+    if (!editing && settings.sound) primeBeep(); // a tap is the moment browsers allow sound to be unlocked for the rest-timer beep
+    update(i, { saving: true, error: null, confirmZero: false });
     const r = await outbox.submit({
       workoutId,
       exerciseSlug: ex.slug,
@@ -379,7 +391,9 @@ export function ExerciseCard({
     );
     if (opts.quiet) return true;
     const nextRow = rows.slice(i + 1).find((x) => !isDone(x));
-    onSetSaved(ex.restSeconds, nextRow ? `set ${labels[rows.indexOf(nextRow)]}${nextHint(nextRow)}` : undefined);
+    // Warm-ups can have their own rest; no rest before a drop set unless the settings ask for it.
+    const rest = restAfterSet(row.setType, { restSeconds: ex.restSeconds, warmupRestSeconds: ex.warmupRestSeconds ?? null }, settings, nextRow?.setType);
+    onSetSaved(rest, nextRow ? `set ${labels[rows.indexOf(nextRow)]}${nextHint(nextRow)}` : undefined);
     return true;
   };
 
@@ -403,9 +417,19 @@ export function ExerciseCard({
     count: () => 0,
     completeAll: async () => true,
     nextSet: () => undefined,
+    focusNext: () => false,
   });
+  const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
     pendingRef.current = {
+      focusNext: () => {
+        const el = sectionRef.current?.querySelector<HTMLElement>("[data-next-set]");
+        if (!el) return false;
+        const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView?.({ block: "center", behavior: reduce ? "auto" : "smooth" });
+        el.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+        return true;
+      },
       nextSet: () => {
         const r = rows.find((x) => !isDone(x) && !x.saving);
         return r ? `set ${labels[rows.indexOf(r)]}${nextHint(r)}` : undefined;
@@ -427,6 +451,7 @@ export function ExerciseCard({
       count: () => pendingRef.current.count(),
       completeAll: () => pendingRef.current.completeAll(),
       nextSet: () => pendingRef.current.nextSet(),
+      focusNext: () => pendingRef.current.focusNext(),
     });
     return () => registerPending(ex.slug, null);
   }, [registerPending, ex.slug]);
@@ -565,8 +590,10 @@ export function ExerciseCard({
     ...(fields.distance ? (["distance"] as const) : []),
     ...(fields.duration ? (["duration"] as const) : []),
   ];
-  const showRpe = useShowRpe() || rows.some((r) => r.rpe !== "");
-  const grid = gridFor(inputs.length, showRpe);
+  const showRpe = showRpeColumn(useShowRpe(), settings.showRpe, rows.some((r) => r.rpe !== ""));
+  // Timed sets get a stopwatch next to the time field (live workout only).
+  const stopwatch = Boolean(fields.duration) && !editing;
+  const grid = gridFor(inputs.length, showRpe, stopwatch);
   const header: Record<InputKind, string> = {
     weight: weightColumn(type, units),
     reps: "Reps",
@@ -583,7 +610,7 @@ export function ExerciseCard({
   const nextIndex = editing ? -1 : rows.findIndex((r) => !isDone(r));
 
   return (
-    <section aria-labelledby={`ex-${ex.slug}`} className={cn("border-b-8 border-b-surface-2 bg-background pt-4 pb-3", supersetLabel && "border-l-4 border-l-info-text")}>
+    <section ref={sectionRef} aria-labelledby={`ex-${ex.slug}`} className={cn("border-b-8 border-b-surface-2 bg-background pt-4 pb-3", supersetLabel && "border-l-4 border-l-info-text")}>
       <header className="px-4 pb-2">
         {supersetLabel && (
           <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-info-text">
@@ -638,6 +665,23 @@ export function ExerciseCard({
           </div>
         </div>
 
+        {ex.pinnedNote &&
+          (onOpenMenu ? (
+            <button
+              type="button"
+              onClick={() => onOpenMenu("note")}
+              className="mt-1.5 flex min-h-10 w-full items-start gap-1.5 rounded-md bg-surface-2 px-2.5 py-2 text-left text-sm text-foreground"
+              aria-label={`Pinned note: ${ex.pinnedNote}. Edit notes`}
+            >
+              <Pin className="mt-0.5 size-3.5 shrink-0 text-brand-text" aria-hidden />
+              <span className="min-w-0 break-words">{ex.pinnedNote}</span>
+            </button>
+          ) : (
+            <p className="mt-1.5 flex items-start gap-1.5 rounded-md bg-surface-2 px-2.5 py-2 text-sm">
+              <Pin className="mt-0.5 size-3.5 shrink-0 text-brand-text" aria-label="Pinned note" />
+              <span className="min-w-0 break-words">{ex.pinnedNote}</span>
+            </p>
+          ))}
         {onOpenMenu ? (
           <button
             type="button"
@@ -655,6 +699,7 @@ export function ExerciseCard({
             <button type="button" onClick={() => onOpenMenu("rest")} className="relative flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-brand-soft px-2 font-medium text-brand-text tabular-nums transition-transform duration-(--dur-fast) after:absolute after:-inset-x-1 after:-inset-y-2 active:scale-[0.98]"
             >
               <Timer className="size-3.5" aria-hidden /> Rest: {ex.restSeconds === 0 ? "Off" : formatRest(ex.restSeconds)}
+              {ex.warmupRestSeconds != null && <span className="font-normal"> · W {formatRest(ex.warmupRestSeconds)}</span>}
             </button>
           ) : (
             <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground tabular-nums">
@@ -685,6 +730,11 @@ export function ExerciseCard({
               {header[k]}
             </span>
           ))}
+          {stopwatch && (
+            <span className="flex justify-center" aria-label="Stopwatch">
+              <Timer className="size-3.5" aria-hidden />
+            </span>
+          )}
           {showRpe && <span className="text-center">RPE</span>}
           <span className="flex justify-center" aria-label="Done">
             <Check className="size-3.5" strokeWidth={3} aria-hidden />
@@ -702,11 +752,13 @@ export function ExerciseCard({
             inputs={inputs}
             grid={grid}
             showRpe={showRpe}
+            stopwatch={stopwatch}
             next={i === nextIndex}
             records={records.get(row.key) ?? []}
             waiting={row.savedId === QUEUED && !row.dirty && outbox.isQueued(keyFor(row))}
-            onChange={(patch) => update(i, { ...patch, dirty: true, error: null })}
+            onChange={(patch) => update(i, { ...patch, dirty: true, error: null, confirmZero: false })}
             onSave={() => (!editing && isDone(row) ? uncheck(i) : save(i))}
+            onConfirmZero={(yes) => (yes ? void save(i, { allowZero: true }) : update(i, { confirmZero: false }))}
             onCopyPrevious={(p) => copyPrevious(i, p)}
             onType={() => setTypeFor(i)}
             onRemove={() => remove(i)}
@@ -822,6 +874,8 @@ export interface PendingApi {
   completeAll: () => Promise<boolean>;
   /** This exercise's first unticked set for the rest timer ("set 2 · 60 kg × 8"), if any. */
   nextSet: () => string | undefined;
+  /** Scrolls this exercise's next set into view and focuses its first field (superset auto-scroll); false if none. */
+  focusNext: () => boolean;
 }
 // Fixed columns so "Previous" stays readable on a 375 px phone; RPE only when it's switched on.
 const GRIDS = {
@@ -829,8 +883,16 @@ const GRIDS = {
   oneRpe: "grid grid-cols-[2.5rem_minmax(0,1fr)_5.5rem_2.75rem_2.75rem] gap-2",
   two: "grid grid-cols-[2.5rem_minmax(0,1fr)_4.5rem_4rem_2.75rem] gap-2",
   twoRpe: "grid grid-cols-[2.25rem_minmax(0,1fr)_3.75rem_3rem_2.75rem_2.75rem] gap-1.5",
+  // Timed sets: one more 2.75rem column for the stopwatch button after the time field.
+  oneTimer: "grid grid-cols-[2.5rem_minmax(0,1fr)_5rem_2.75rem_2.75rem] gap-2",
+  oneTimerRpe: "grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem_2.75rem_2.75rem_2.75rem] gap-1.5",
+  twoTimer: "grid grid-cols-[2.25rem_minmax(0,1fr)_3.75rem_3.75rem_2.75rem_2.75rem] gap-1.5",
+  twoTimerRpe: "grid grid-cols-[2rem_minmax(0,1fr)_3.5rem_3.5rem_2.75rem_2.75rem_2.75rem] gap-1",
 };
-const gridFor = (inputs: number, rpe: boolean) => (inputs === 1 ? (rpe ? GRIDS.oneRpe : GRIDS.one) : rpe ? GRIDS.twoRpe : GRIDS.two);
+const gridFor = (inputs: number, rpe: boolean, timer = false) => {
+  if (timer) return inputs === 1 ? (rpe ? GRIDS.oneTimerRpe : GRIDS.oneTimer) : rpe ? GRIDS.twoTimerRpe : GRIDS.twoTimer;
+  return inputs === 1 ? (rpe ? GRIDS.oneRpe : GRIDS.one) : rpe ? GRIDS.twoRpe : GRIDS.two;
+};
 /** Two letters for the round badge next to an exercise name ("Barbell Bench Press" → "BB"). */
 export function initials(name: string): string {
   const words = name
@@ -852,11 +914,13 @@ function SetRow({
   inputs,
   grid,
   showRpe,
+  stopwatch = false,
   next,
   records,
   waiting,
   onChange,
   onSave,
+  onConfirmZero,
   onCopyPrevious,
   onType,
   onRemove,
@@ -873,11 +937,15 @@ function SetRow({
   inputs: InputKind[];
   grid: string;
   showRpe: boolean;
+  /** Show a start/stop stopwatch after the time field that fills it as it counts up. */
+  stopwatch?: boolean;
   /** The first set not logged yet: marked with a brand bar so the eye lands on what to do next. */
   next: boolean;
   records: string[];
   onChange: (patch: Partial<Row>) => void;
   onSave: () => void;
+  /** Answer to "Log 0 reps?": true logs the set as it is, false goes back to the row. */
+  onConfirmZero?: (yes: boolean) => void;
   onCopyPrevious: (previous: SetValues) => void;
   onType: () => void;
   onRemove: () => void;
@@ -898,6 +966,26 @@ function SetRow({
     reps: `${a11y} reps`,
     distance: `${a11y} distance in ${distanceColumn(type, units)}`,
     duration: `${a11y} time (minutes:seconds)`,
+  };
+
+  // Stopwatch for timed sets: the time is worked out from when it started, so it is right again after the phone was locked.
+  const [watch, setWatch] = useState<{ startedAt: number; base: number } | null>(null);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+  const running = watch !== null && !done;
+  const zeroId = useId();
+  useEffect(() => {
+    if (!running || !watch) return;
+    const id = setInterval(() => onChangeRef.current({ duration: formatDuration(stopwatchSeconds(watch.startedAt, Date.now(), watch.base)) }), 1000);
+    return () => clearInterval(id);
+  }, [running, watch]);
+  const toggleWatch = () => {
+    if (running && watch) {
+      onChange({ duration: formatDuration(stopwatchSeconds(watch.startedAt, Date.now(), watch.base)) });
+      setWatch(null);
+    } else setWatch({ startedAt: Date.now(), base: parseDuration(row.duration) ?? 0 });
   };
 
   // Swipe left to delete (touch/pen only, and not when the gesture starts on a field or button).
@@ -931,6 +1019,7 @@ function SetRow({
         </div>
       )}
       <div
+        data-next-set={next || undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -992,6 +1081,21 @@ function SetRow({
             className={cn(FIELD, done && "bg-transparent")}
           />
         ))}
+        {stopwatch && (
+          <button
+            type="button"
+            onClick={toggleWatch}
+            disabled={done || row.saving}
+            aria-pressed={running}
+            aria-label={running ? `Stop stopwatch for ${a11y}` : `Start stopwatch for ${a11y}`}
+            className={cn(
+              "grid size-11 place-items-center rounded-lg transition-colors duration-(--dur-fast) disabled:opacity-45",
+              running ? "bg-brand-soft text-brand-text" : "bg-surface-2 text-muted-foreground hover:bg-surface-3",
+            )}
+          >
+            {running ? <Pause className="size-5 motion-safe:animate-pulse" aria-hidden /> : <Play className="size-5" aria-hidden />}
+          </button>
+        )}
         {showRpe && (
           <select
             aria-label={`${a11y} RPE (optional)`}
@@ -1012,7 +1116,10 @@ function SetRow({
         )}
         <button
           type="button"
-          onClick={onSave}
+          onClick={() => {
+            setWatch(null);
+            onSave();
+          }}
           disabled={row.saving}
           aria-label={done ? `${a11y} saved` : `Save ${a11y}`}
           title={done ? "Tap to untick" : undefined}
@@ -1030,6 +1137,21 @@ function SetRow({
         <p role="alert" className="bg-background px-4 pt-1 pb-1 text-[13px] leading-[18px] font-medium text-danger-text">
           {row.error}
         </p>
+      )}
+      {row.confirmZero && onConfirmZero && (
+        <div role="alertdialog" aria-labelledby={zeroId} className="mx-4 my-1.5 grid gap-2.5 rounded-xl bg-warning-soft p-3">
+          <p id={zeroId} className="text-sm font-medium">
+            Log 0 reps? This set will count with no reps done.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" className="bg-card" onClick={() => onConfirmZero(false)}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => onConfirmZero(true)}>
+              Log 0 reps
+            </Button>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -17,6 +17,8 @@ export interface WorkoutExerciseView {
   targets: unknown;
   target_reason: string | null;
   target_note: string | null;
+  /** Rest after warm-up sets in this workout; null = the normal rest. */
+  warmup_rest_seconds?: number | null;
 }
 
 export interface SavedSet {
@@ -43,8 +45,12 @@ export interface LoggerExercise {
   repMin: number | null;
   repMax: number | null;
   restSeconds: number;
+  /** Rest after warm-up sets; null/absent = the normal rest. */
+  warmupRestSeconds?: number | null;
   supersetGroup: number | null;
   notes: string | null;
+  /** The note pinned to this exercise (exercise_prefs.note): shows in every workout with it. */
+  pinnedNote?: string | null;
   /** Targets per set number; routine-based workouts also say each set's type (e.g. warm-up). */
   targets: TypedTarget[];
   reason: TargetReason | null;
@@ -95,6 +101,8 @@ export function buildLoggerExercises(input: {
   history: ReadonlyMap<string, readonly PastSession[]>;
   bests: ReadonlyMap<string, ExerciseBests>;
   info: (slug: string) => ExerciseInfo | null;
+  /** The user's per-exercise prefs: pinned note, and the remembered warm-up rest when the workout has none of its own. */
+  prefs?: ReadonlyMap<string, { note: string | null; warmupRestSeconds?: number | null }>;
 }): LoggerExercise[] {
   const setsFor = (slug: string) => input.saved.filter((s) => s.exercise_slug === slug).sort((a, b) => a.set_number - b.set_number);
   const common = (slug: string) => {
@@ -110,6 +118,7 @@ export function buildLoggerExercises(input: {
       lastDate: last?.date ?? null,
       bests: input.bests.get(slug) ?? null,
       saved: setsFor(slug),
+      ...(input.prefs ? { pinnedNote: input.prefs.get(slug)?.note ?? null } : {}),
     };
   };
 
@@ -123,6 +132,9 @@ export function buildLoggerExercises(input: {
       repMin: r.rep_min,
       repMax: r.rep_max,
       restSeconds: r.rest_seconds,
+      ...(r.warmup_rest_seconds !== undefined || input.prefs
+        ? { warmupRestSeconds: r.warmup_rest_seconds ?? input.prefs?.get(r.exercise_slug)?.warmupRestSeconds ?? null }
+        : {}),
       supersetGroup: r.superset_group,
       notes: r.notes,
       targets: parseTargets(r.targets),

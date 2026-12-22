@@ -57,6 +57,25 @@ describe("buildLoggerExercises", () => {
     expect(ex[2]).toMatchObject({ name: "Push-Up", trackingType: "bodyweight_reps", targetSets: 1, repMax: null, targets: [] });
   });
 
+  it("pinned notes and warm-up rest: the workout's own warm-up rest, else the remembered one", () => {
+    const prefs = new Map([
+      ["barbell-bench-press", { note: "Grip on the rings", warmupRestSeconds: 45 }],
+      ["pull-up", { note: null, warmupRestSeconds: 60 }],
+    ]);
+    const ex = buildLoggerExercises({
+      rows: [row({ warmup_rest_seconds: null }), row({ id: "b", position: 2, exercise_slug: "pull-up", warmup_rest_seconds: 30 })],
+      saved: [],
+      history: new Map(),
+      bests: new Map(),
+      info,
+      prefs,
+    });
+    expect(ex[0]).toMatchObject({ pinnedNote: "Grip on the rings", warmupRestSeconds: 45 });
+    expect(ex[1]).toMatchObject({ pinnedNote: null, warmupRestSeconds: 30 });
+    const [plain] = buildLoggerExercises({ rows: [row()], saved: [], history: new Map(), bests: new Map(), info });
+    expect(plain.pinnedNote).toBeUndefined();
+  });
+
   it("previous sets carry time and distance for those types", () => {
     const history = new Map([["plank", [{ date: "2026-11-30", isDeload: false, sets: [{ weightKg: 0, reps: 0, rpe: null, targetReps: null, durationSeconds: 45 }] }]]]);
     const [ex] = buildLoggerExercises({ rows: [row({ exercise_slug: "plank" })], saved: [], history, bests: new Map(), info });

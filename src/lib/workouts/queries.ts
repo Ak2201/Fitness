@@ -8,6 +8,8 @@ import { bestsFrom, type ExerciseBests, type SetType } from "./records";
 import type { ExerciseInfo } from "./start";
 import { asTrackingType, setVolumeKg } from "./tracking";
 import { liveStats } from "./viewModel";
+import { distinctPlaces, PLACE_PAGE_SIZE, takePage } from "./placeHistory";
+import { normalizePlace } from "./places";
 
 const numOrNull = (v: number | string | null) => (v === null ? null : Number(v));
 
@@ -434,4 +436,97 @@ export async function getWorkoutsBetween(supabase: Client, from: string, to: str
       place: l.place ?? null,
     };
   });
+}
+
+/** Supabase returns at most this many rows a request. */
+const ROWS_PER_REQUEST = 1000;
+/** Most place rows read when listing places (20 requests). */
+const MAX_PLACE_ROWS = 20_000;
+/** An Error carrying only the step and the database error code (safe for logFailure). */
+const queryError = (step: string, code: string | undefined) => Object.assign(new Error(`${step} failed`), { code });
+
+/**
+ * Every distinct place on the user's finished workouts (RLS-scoped), newest first, exact spelling (Phase 17). Reads the
+ * place column only, a page of 1,000 rows at a time.
+ */
+export async function getWorkoutPlaces(supabase: Client): Promise<string[]> {
+  const rows: { place: string | null }[] = [];
+  for (let from = 0; from < MAX_PLACE_ROWS; from += ROWS_PER_REQUEST) {
+    const { data, error } = await supabase
+      .from("workout_logs")
+      .select("place")
+      .not("finished_at", "is", null)
+      .not("place", "is", null)
+      .order("started_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + ROWS_PER_REQUEST - 1);
+    if (error) throw queryError("places", error.code);
+    rows.push(...(data ?? []));
+    if (!data || data.length < ROWS_PER_REQUEST) break;
+  }
+  return distinctPlaces(rows);
+}
+
+/**
+ * One page of finished workouts at a place across all history (Phase 17): exact match on the trimmed place, newest
+ * first, `PLACE_PAGE_SIZE` a page from `offset`. RLS keeps it to the signed-in user's rows.
+ */
+export async function getWorkoutsAtPlace(supabase: Client, place: string, offset = 0): Promise<{ items: HistoryItem[]; hasMore: boolean }> {
+  const exact = normalizePlace(place);
+  if (!exact) return { items: [], hasMore: false };
+  const { data: logs, error } = await supabase
+    .from("workout_logs")
+    .select("id, name, performed_on, started_at, finished_at, duration_seconds, place")
+    .not("finished_at", "is", null)
+    .eq("place", exact)
+    .order("started_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(offset, offset + PLACE_PAGE_SIZE); // one extra row says whether there is another page
+  if (error) throw queryError("workoutsAtPlace", error.code);
+  const page = takePage(logs ?? []);
+  if (!page.items.length) return { items: [], hasMore: false };
+  const ids = page.items.map((l) => l.id);
+  type SetRow = Pick<Tables<"workout_sets">, "workout_log_id" | "exercise_slug" | "weight_kg" | "reps" | "duration_seconds" | "distance_m" | "set_type" | "position">;
+  const sets: SetRow[] = [];
+  // 30 workouts can hold more than 1,000 sets, so read them page by page or the totals come out low.
+  for (let from = 0; ; from += ROWS_PER_REQUEST) {
+    const { data, error: setsError } = await supabase
+      .from("workout_sets")
+      .select("workout_log_id, exercise_slug, weight_kg, reps, duration_seconds, distance_m, set_type, position")
+      .in("workout_log_id", ids)
+      .order("workout_log_id")
+      .order("position")
+      .order("set_number")
+      .order("id")
+      .range(from, from + ROWS_PER_REQUEST - 1);
+    if (setsError) throw queryError("workoutsAtPlace.sets", setsError.code);
+    sets.push(...(data ?? []));
+    if (!data || data.length < ROWS_PER_REQUEST) break;
+  }
+  const info = await getExerciseInfo(supabase, [...new Set(sets.map((s) => s.exercise_slug))]);
+  const items = page.items.map((l): HistoryItem => {
+    const mine = sets.filter((s) => s.workout_log_id === l.id);
+    const stats = liveStats(
+      mine.map((s) => ({
+        weightKg: numOrNull(s.weight_kg),
+        reps: s.reps,
+        durationSeconds: s.duration_seconds,
+        distanceM: numOrNull(s.distance_m),
+        setType: s.set_type as SetType,
+        trackingType: info(s.exercise_slug)?.trackingType ?? "weight_reps",
+      })),
+    );
+    const seconds = l.duration_seconds ?? (l.finished_at ? Math.round((Date.parse(l.finished_at) - Date.parse(l.started_at)) / 1000) : null);
+    return {
+      id: l.id,
+      name: l.name,
+      performedOn: l.performed_on,
+      durationSeconds: seconds !== null && seconds > 0 && seconds < 86400 ? seconds : null,
+      setsDone: stats.setsDone,
+      volumeKg: stats.volumeKg,
+      exercises: [...new Set(mine.map((s) => info(s.exercise_slug)?.name ?? s.exercise_slug))],
+      place: l.place ?? null,
+    };
+  });
+  return { items, hasMore: page.hasMore };
 }

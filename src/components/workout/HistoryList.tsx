@@ -9,8 +9,11 @@ import { formatElapsed } from "@/lib/workouts/viewModel";
 // Fixed words, not locale formatting: this renders on the server and in the browser and must match (hydration).
 const fmtDay = activityDayLabel;
 
-/** Finished workouts as list rows: name, date, time, volume, sets, place and the exercises done. */
-export function HistoryList({ items, units }: { items: readonly HistoryItem[]; units: Units }) {
+/**
+ * Finished workouts as list rows: name, date, time, volume, sets, place and the exercises done. `dayLabel` must be a
+ * fixed formatter (no locale formatting); lists spanning years pass one that adds the year.
+ */
+export function HistoryList({ items, units, dayLabel = fmtDay }: { items: readonly HistoryItem[]; units: Units; dayLabel?: (isoDate: string) => string }) {
   return (
     <ListGroup>
       {items.map((w) => (
@@ -22,7 +25,7 @@ export function HistoryList({ items, units }: { items: readonly HistoryItem[]; u
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] leading-5 font-medium">{w.name}</span>
               <span className="flex flex-wrap gap-x-1.5 text-[13px] leading-[18px] text-muted-foreground tabular-nums">
-                <span>{fmtDay(w.performedOn)}</span>
+                <span>{dayLabel(w.performedOn)}</span>
                 {w.durationSeconds !== null && (
                   <>
                     <span aria-hidden>·</span>

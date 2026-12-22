@@ -12,12 +12,13 @@ import { cardSurface } from "@/components/workout/StatCell";
 import { calendarDayClass, CalendarViewToggle, CalendarWeekdays } from "@/components/workout/WorkoutCalendar";
 import { HistoryYearCard } from "@/components/workout/stats/HistoryYearCard";
 import { requireUser } from "@/lib/auth/session";
+import { logFailure } from "@/lib/log";
 import { getUserToday } from "@/lib/time/server";
 import { formatVolume } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
 import { monthSchema, yearSchema } from "@/lib/validation/workout";
 import { monthGrid, weekStreak } from "@/lib/workouts/calendar";
-import { getRecentWorkouts, getWorkoutsBetween } from "@/lib/workouts/queries";
+import { getRecentWorkouts, getWorkoutPlaces, getWorkoutsBetween } from "@/lib/workouts/queries";
 import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
 import { monthRange, shiftMonth, yearCalendar } from "@/lib/workouts/stats";
 import { getYearCalendarData } from "@/lib/workouts/statsQueries";
@@ -25,7 +26,9 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Workout history" };
 
-const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+// Fixed words, not locale formatting (server and browser must render the same text).
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthName = (m: string) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(0, 4)}`;
 
 export default function HistoryIndexPage({ searchParams }: PageProps<"/workout/history">) {
   return (
@@ -48,12 +51,19 @@ async function HistoryIndex({ searchParams }: { searchParams: Promise<Record<str
   // Year view (?view=year&year=2026): a 12-month heat map instead of the month calendar and list.
   const yearParsed = yearSchema.safeParse(sp.year);
   const year = sp.view === "year" ? (yearParsed.success && yearParsed.data <= today.slice(0, 4) ? yearParsed.data : today.slice(0, 4)) : null;
-  const [items, units, recent, yearData, settings] = await Promise.all([
+  const [items, units, recent, yearData, settings, places] = await Promise.all([
     year ? Promise.resolve([]) : getWorkoutsBetween(supabase, from, to),
     getUnits(supabase, userId),
     getRecentWorkouts(supabase, 120),
     year ? getYearCalendarData(supabase, year) : null,
     year ? getWorkoutSettings(supabase, userId) : null,
+    // Places for the "Where" filter come from all history; without them the month list still works.
+    year
+      ? Promise.resolve([])
+      : getWorkoutPlaces(supabase).catch((e: unknown) => {
+          logFailure("workout", "historyPlaces", e);
+          return [] as string[];
+        }),
   ]);
   const streak = weekStreak(today, recent.map((w) => w.performed_on));
   const byDay = new Map<string, number>();
@@ -129,7 +139,7 @@ async function HistoryIndex({ searchParams }: { searchParams: Promise<Record<str
         </p>
       </section>
 
-      {items.length > 0 ? <HistoryPlaceFilter items={items} units={units} /> : <EmptyState icon={Dumbbell}>No finished workouts in {monthName(month)}.</EmptyState>}
+      <HistoryPlaceFilter key={month} items={items} places={places} units={units} empty={<EmptyState icon={Dumbbell}>No finished workouts in {monthName(month)}.</EmptyState>} />
       </>
       )}
     </>

@@ -184,3 +184,15 @@ Single user first, but always multi-user safe (auth + RLS).
 ## Environment notes
 - Node is 20.11 → Vitest pinned to v3 / Vite 6 and jsdom to v26 (newer need Node ≥ 20.19 or 22). Upgrade Node to 22 LTS to unpin.
 - DB tests: `tests/db` runs the real migrations in PGlite (embedded Postgres) inside `npm test`; keep `tests/db/supabase-stub.sql` in sync with what Supabase provides.
+
+- Phase 15 (Hevy parity, docs/design/hevy-gap.md tiers 1–2): one schema migration `20261223000000_hevy_parity.sql`.
+  Workout settings live in `profiles.workout_settings` (jsonb; shape, defaults and lenient parsing in
+  `src/lib/workouts/settings.ts`, strict save schema `workoutSettingsInputSchema`, read with `getWorkoutSettings`), edited at
+  /more/workout-settings (rest, warm-up rest, drop-set rest via `restAfterSet()`, sound, vibration, RPE, wake lock, first day
+  of week, "previous" source, superset auto-scroll, your plates/bars, warm-up steps). Custom exercises are archived
+  (`exercises.archived_at`, custom only), never deleted. Library seed is now `20261223000100_exercise_library_2.sql` (~250).
+  Routine library `src/data/routine-library.json` (Explore); share links store only the token hash in `routine_shares`, read
+  publicly via `shared_routine()` at /r/[token]. Workout photos: `workout_photos` + bucket folder `<user id>/workouts/`.
+  CSV import at /more/data/import (parsed in the browser; `workout_logs.import_batch` allows undo). Measurements add
+  shoulders/forearm/calf and `profiles.length_unit` (cm/in). Share-as-image is a client canvas (nothing uploaded).
+  Not built: social, Strava, rest-over push, Apple Health save from phone workouts, exercise drawings.

@@ -149,10 +149,11 @@ describe("yearInReview", () => {
     expect(r.favourite?.slug).toBe("row"); // 3 sets vs bench 2
     expect(r.longestStreakWeeks).toBe(2); // weeks of 5 and 12 Jan
     expect(r.muscles[0].muscle).toBe("back");
-    expect(r.records).toBeGreaterThanOrEqual(1);
+    expect(r.records).toBe(3); // bench in "b": heavier weight, estimated 1RM and set volume than everything before (incl. 2025)
     // The 2025 workout's records don't count for 2026.
     const old = yearInReview("2025", workouts, sets, lookup, "mon");
     expect(old.totals.workouts).toBe(1);
+    expect(old.records).toBe(0); // the first workout ever sets no records (nothing earlier to beat)
   });
   it("an empty year has no favourite or best month", () => {
     const r = yearInReview("2024", [], [], lookup, "mon");

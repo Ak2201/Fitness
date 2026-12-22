@@ -91,9 +91,9 @@ async function StatsContent({ searchParams }: { searchParams: Promise<Record<str
               key={r.range}
               href={r.range === "30" ? "/workout/stats" : `/workout/stats?range=${r.range}`}
               aria-current={range === r.range ? "page" : undefined}
-              className={cn(segmentedItem(range === r.range), "px-1.5 whitespace-nowrap")}
+              className={cn(segmentedItem(range === r.range), "px-1")}
             >
-              {r.label}
+              <span className="truncate">{r.label}</span>
             </Link>
           ))}
         </nav>

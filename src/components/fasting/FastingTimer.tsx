@@ -137,6 +137,8 @@ function useAction() {
 function RunningFast({ fast, ageYears }: { fast: FastView; ageYears: number | null }) {
   const now = useNow();
   const { pending, error, run } = useAction();
+  // Edit also rescues a fast left running past the 7 days that can be stored (it can only be ended by a set time).
+  const [editing, setEditing] = useState(false);
   const status = now === null ? null : fastStatus(fast, new Date(now));
   const phase = phaseFor(status ? status.elapsedMs / HOUR_MS : 0);
   const endsAt = new Date(Date.parse(fast.startedAt) + fast.goalHours * HOUR_MS).toISOString();
@@ -193,6 +195,16 @@ function RunningFast({ fast, ageYears }: { fast: FastView; ageYears: number | nu
         {pending ? "Ending…" : done ? "End fast" : "End fast early"}
       </button>
       <ErrorText error={error} />
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted"
+      >
+        <Pencil className="size-4" aria-hidden /> Edit times or delete
+      </button>
+      <Sheet open={editing} onClose={() => setEditing(false)} title="Edit fast" description="Set when it started and ended, or delete it.">
+        {editing && <EditFast fast={fast} onDone={() => setEditing(false)} />}
+      </Sheet>
     </section>
   );
 }

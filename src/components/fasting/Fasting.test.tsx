@@ -97,6 +97,21 @@ describe("FastingTimer", () => {
     expect(endFast).toHaveBeenCalledWith({ id: "f1" });
   });
 
+  it("lets you edit or delete the running fast (the way out of one left running too long)", () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+    render(<FastingTimer {...base} running={running} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit times or delete" }));
+    expect(screen.getByLabelText("Started")).toBeTruthy();
+    expect((screen.getByLabelText("Ended") as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: /Delete fast/ })).toBeTruthy();
+  });
+
   it("lists past fasts with whether the goal was reached, and the streak", () => {
     const history = [
       { id: "a", startedAt: ago(40), endedAt: ago(23), goalHours: 16 },

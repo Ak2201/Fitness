@@ -28,6 +28,8 @@ vi.mock("@/app/(app)/workout/history/actions", () => ({
   updateWorkoutDetails: (...a: unknown[]) => updateWorkoutDetails(...a),
   deleteWorkout: vi.fn(),
 }));
+const loadWorkoutsAtPlace = vi.fn();
+vi.mock("@/app/(app)/workout/history/placeActions", () => ({ loadWorkoutsAtPlace: (...a: unknown[]) => loadWorkoutsAtPlace(...a) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
@@ -120,34 +122,87 @@ describe("Where in Edit workout", () => {
 });
 
 describe("HistoryPlaceFilter", () => {
-  const item = (id: string, name: string, place: string | null): HistoryItem => ({
+  const item = (id: string, name: string, place: string | null, performedOn = "2027-01-20"): HistoryItem => ({
     id,
     name,
-    performedOn: "2027-01-20",
+    performedOn,
     durationSeconds: 3600,
     setsDone: 10,
     volumeKg: 1000,
     exercises: [],
     place,
   });
-  const items = [item("1", "Push", "Home gym"), item("2", "Pull", "Park"), item("3", "Legs", null), item("4", "Arms", "home gym")];
+  const items = [item("1", "Push", "Home gym"), item("2", "Pull", "Park"), item("3", "Legs", null)];
   const units = { weight: "kg", distance: "km" } as const;
+  const names = () => screen.queryAllByRole("link").map((l) => l.textContent);
+  beforeEach(() => loadWorkoutsAtPlace.mockReset());
 
-  it("filters the month's workouts by place and shows the place on each row", async () => {
+  it("shows the month by default and every workout at a place across history when one is chosen", async () => {
     const user = userEvent.setup();
-    render(<HistoryPlaceFilter items={items} units={units} />);
-    expect(screen.getAllByRole("link")).toHaveLength(4);
+    loadWorkoutsAtPlace.mockResolvedValue({ ok: true, items: [item("1", "Push", "Home gym"), item("9", "Old push", "Home gym", "2025-03-04")], hasMore: false });
+    render(<HistoryPlaceFilter items={items} places={["Home gym", "Park", "Hotel"]} units={units} />);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
     const group = within(screen.getByRole("group", { name: "Filter by place" }));
+    // Places come from all history, not just this month.
+    expect(group.getByRole("button", { name: "Hotel" })).toBeTruthy();
     await user.click(group.getByRole("button", { name: "Home gym" }));
-    const links = screen.getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual([expect.stringContaining("Push"), expect.stringContaining("Arms")]);
+    expect(loadWorkoutsAtPlace).toHaveBeenCalledWith({ place: "Home gym", offset: 0 });
+    await waitFor(() => expect(names()).toEqual([expect.stringContaining("Push"), expect.stringContaining("Old push")]));
+    // Dates carry the year and use fixed words.
+    expect(screen.getByText("Tue, 4 Mar 2025")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("2 workouts at Home gym");
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     await user.click(group.getByRole("button", { name: "All places" }));
-    expect(screen.getAllByRole("link")).toHaveLength(4);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
   });
 
-  it("is just the list when no workout has a place", () => {
-    render(<HistoryPlaceFilter items={[item("3", "Legs", null)]} units={units} />);
+  it("pages with Show more, 30 at a time", async () => {
+    const user = userEvent.setup();
+    const page1 = Array.from({ length: 30 }, (_, i) => item(`a${i}`, `W${i}`, "Park"));
+    loadWorkoutsAtPlace.mockResolvedValueOnce({ ok: true, items: page1, hasMore: true }).mockResolvedValueOnce({ ok: true, items: [item("b", "Last", "Park")], hasMore: false });
+    render(<HistoryPlaceFilter items={items} places={["Park"]} units={units} />);
+    await user.click(screen.getByRole("button", { name: "Park" }));
+    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(30));
+    expect(screen.getByRole("status").textContent).toBe("Showing the latest 30 workouts at Park");
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    expect(loadWorkoutsAtPlace).toHaveBeenLastCalledWith({ place: "Park", offset: 30 });
+    await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(31));
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("drops an answer for a place that is no longer chosen", async () => {
+    const user = userEvent.setup();
+    let finishSlow: (v: unknown) => void = () => {};
+    loadWorkoutsAtPlace
+      .mockReturnValueOnce(new Promise((r) => (finishSlow = r)))
+      .mockResolvedValueOnce({ ok: true, items: [item("p", "Park run", "Park")], hasMore: false });
+    render(<HistoryPlaceFilter items={items} places={["Home gym", "Park"]} units={units} />);
+    await user.click(screen.getByRole("button", { name: "Home gym" }));
+    await user.click(screen.getByRole("button", { name: "Park" }));
+    await waitFor(() => expect(names()).toEqual([expect.stringContaining("Park run")]));
+    finishSlow({ ok: true, items: [item("h", "Gym day", "Home gym")], hasMore: false });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(names()).toEqual([expect.stringContaining("Park run")]);
+  });
+
+  it("shows an error with Try again", async () => {
+    const user = userEvent.setup();
+    loadWorkoutsAtPlace.mockResolvedValueOnce({ ok: false, error: "Couldn't load those workouts. Please try again." }).mockResolvedValueOnce({ ok: true, items: [], hasMore: false });
+    render(<HistoryPlaceFilter items={items} places={["Park"]} units={units} />);
+    await user.click(screen.getByRole("button", { name: "Park" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn't load");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No finished workouts at this place.")).toBeTruthy();
+  });
+
+  it("offers the filter even when the month is empty", () => {
+    render(<HistoryPlaceFilter items={[]} places={["Park"]} units={units} empty={<p>Nothing this month</p>} />);
+    expect(screen.getByRole("group", { name: "Filter by place" })).toBeTruthy();
+    expect(screen.getByText("Nothing this month")).toBeTruthy();
+  });
+
+  it("is just the list when the user has no places", () => {
+    render(<HistoryPlaceFilter items={[item("3", "Legs", null)]} places={[]} units={units} />);
     expect(screen.queryByRole("group", { name: "Filter by place" })).toBeNull();
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });

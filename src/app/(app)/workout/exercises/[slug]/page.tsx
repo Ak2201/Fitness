@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { ExerciseTabs } from "@/components/workout/ExerciseTabs";
 import { requireUser } from "@/lib/auth/session";
 import { EXERCISES_BY_SLUG } from "@/lib/training/library";
+import { getUserToday } from "@/lib/time/server";
 import { getUnits } from "@/lib/units/queries";
 import { exerciseSlugSchema } from "@/lib/validation/workout";
 import { EXERCISE_TABS, exerciseRecords, toPastSessions, type ExerciseTab } from "@/lib/workouts/exerciseDetail";
@@ -55,7 +56,7 @@ async function ExerciseContent({
         type: asTrackingType(custom!.tracking_type),
       };
 
-  const [sessions, units] = await Promise.all([getExerciseSessions(supabase, slug), getUnits(supabase, userId)]);
+  const [sessions, units, today] = await Promise.all([getExerciseSessions(supabase, slug), getUnits(supabase, userId), getUserToday()]);
   const points = exercisePoints(toPastSessions(sessions, ex.type), ex.type);
   const records = exerciseRecords(sessions, ex.type);
 
@@ -87,6 +88,7 @@ async function ExerciseContent({
         points={points}
         sessions={sessions.slice(0, 100)}
         records={records}
+        year={today.slice(0, 4)}
         instructions={ex.instructions ?? []}
       />
     </>

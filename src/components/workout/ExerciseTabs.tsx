@@ -8,7 +8,7 @@ import { segmentedItem, segmentedList } from "@/components/ui/segmented";
 import { StatGrid } from "@/components/ui/stat";
 import { formatDistance, formatDuration, formatNumber, formatVolume, formatWeight, M_PER_MI, displayWeight, type Units } from "@/lib/units";
 import type { ExercisePoint } from "@/lib/workouts/exerciseStats";
-import { EXERCISE_TABS, setE1RM, type DetailSession, type ExerciseRecords, type ExerciseTab, type RecordEntry } from "@/lib/workouts/exerciseDetail";
+import { EXERCISE_TABS, recordSetInYear, recordsSetInYear, setE1RM, type DetailSession, type ExerciseRecords, type ExerciseTab, type RecordEntry } from "@/lib/workouts/exerciseDetail";
 import type { SetType } from "@/lib/workouts/records";
 import { formatSet, TRACKING_FIELDS, type TrackingType } from "@/lib/workouts/tracking";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,13 @@ export function recordRows(r: ExerciseRecords, type: TrackingType, units: Units)
     .map(([label, entry, show]) => ({ label, value: show(entry.value), entry, set: entry.set ? formatSet(type, entry.set, units) : null }));
 }
 
+/** "This year" marker next to a record set in the current year (words, not colour alone). */
+function ThisYear() {
+  return (
+    <span className="ml-2 inline-flex h-5 items-center rounded-full bg-brand-soft px-1.5 align-[1px] text-[11px] font-semibold text-brand-text">This year</span>
+  );
+}
+
 /** Exercise page: Summary (charts), History (every session's sets), Records and How-to. */
 export function ExerciseTabs({
   initialTab = "summary",
@@ -67,6 +74,7 @@ export function ExerciseTabs({
   points,
   sessions,
   records,
+  year,
   instructions,
 }: {
   initialTab?: ExerciseTab;
@@ -76,11 +84,14 @@ export function ExerciseTabs({
   points: ExercisePoint[];
   sessions: DetailSession[];
   records: ExerciseRecords;
+  /** The user's current year ("2026"): records set in it get a "This year" marker. */
+  year?: string;
   instructions: readonly string[];
 }) {
   const [tab, setTab] = useState<ExerciseTab>(initialTab);
   const base = useId();
   const rows = recordRows(records, type, units);
+  const thisYear = year ? recordsSetInYear(records, year) : null;
   const tabs = EXERCISE_TABS.filter((t) => t !== "howto" || instructions.length > 0);
 
   const choose = (t: ExerciseTab) => {
@@ -176,11 +187,21 @@ export function ExerciseTabs({
         {tab === "records" &&
           (rows.length ? (
             <div className="grid gap-4">
+              {year && thisYear && thisYear.records + thisYear.repRecords > 0 && (
+                <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
+                  <Trophy className="size-3.5 shrink-0 text-brand-text" aria-hidden />
+                  {thisYear.records} {thisYear.records === 1 ? "record" : "records"}
+                  {thisYear.repRecords > 0 && ` and ${thisYear.repRecords} rep ${thisYear.repRecords === 1 ? "record" : "records"}`} set in {year}
+                </p>
+              )}
               <ul className={cn(cardSurface, "divide-y divide-border/70 overflow-hidden text-sm")}>
                 {rows.map((r) => (
                   <li key={r.label} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] leading-5 font-medium">{r.label}</span>
+                      <span className="block text-[15px] leading-5 font-medium">
+                        {r.label}
+                        {year && recordSetInYear(r.entry.date, year) && <ThisYear />}
+                      </span>
                       <Link href={`/workout/history/${r.entry.workoutId}`} className="text-[13px] leading-[18px] text-muted-foreground hover:underline">
                         {fmtDate(r.entry.date)}
                         {r.set && ` · ${r.set}`}
@@ -215,6 +236,7 @@ export function ExerciseTabs({
                             <Link href={`/workout/history/${r.workoutId}`} className="hover:underline">
                               {new Date(`${r.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" })}
                             </Link>
+                            {year && recordSetInYear(r.date, year) && <ThisYear />}
                           </td>
                         </tr>
                       ))}

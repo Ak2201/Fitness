@@ -15,6 +15,7 @@ import { WorkoutPhotos } from "@/components/workout/photos/WorkoutPhotos";
 import { RoutineUpdatePrompt, SaveAsRoutine } from "@/components/workout/routines/AfterWorkout";
 import { ShareWorkout } from "@/components/workout/share/ShareWorkout";
 import { cardSurface, StatCell } from "@/components/workout/StatCell";
+import { StravaSendSlot } from "@/components/strava/StravaSendSlot";
 import { requireUser } from "@/lib/auth/session";
 import { formatVolume } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
@@ -225,6 +226,9 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
           units,
         )}
       />
+
+      {/* Strava (Phase 16): renders nothing unless Strava is set up and connected. */}
+      <StravaSendSlot workoutId={workout.id} activityId={workout.strava_activity_id} justFinished={justFinished} />
 
       <div className="grid gap-3 min-[30rem]:grid-cols-2">
         <SaveAsRoutine workoutId={workout.id} defaultName={workout.name} folders={library.folders} />

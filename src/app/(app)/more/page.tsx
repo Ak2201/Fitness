@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell, Bot, Database, CalendarDays, Dumbbell, Palette, ChevronRight, ClipboardList, HeartPulse, RefreshCw, Ruler, User, Watch, Zap } from "lucide-react";
+import { Bell, Bot, Database, CalendarDays, Dumbbell, Link2, Palette, ChevronRight, ClipboardList, HeartPulse, RefreshCw, Ruler, User, Watch, Zap } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { ListGroup, ListRow } from "@/components/ui/list";
@@ -59,6 +59,7 @@ async function MoreContent() {
         <ListRow href="/activity" icon={<HeartPulse />} title="Activity & Apple Health" />
         <ListRow href="/more/watch" icon={<Watch />} title="Apple Watch" />
         <ListRow href="/more/shortcuts" icon={<Zap />} title="iPhone Shortcuts" />
+        <ListRow href="/more/connections" icon={<Link2 />} title="Connections" />
         <ListRow href="/more/reminders" icon={<Bell />} title="Reminders" />
       </ListGroup>
 

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { FastingTimer } from "@/components/fasting/FastingTimer";
 import { requireUser } from "@/lib/auth/session";
 import { fastingStreak, summarizeFasts } from "@/lib/fasting/fasting";
@@ -18,11 +17,8 @@ const HISTORY_SHOWN = 30;
 
 export default function FastingPage() {
   return (
-    <div className="grid gap-5">
-      <Link href="/food" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" aria-hidden /> Food
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Fasting</h1>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader title="Fasting" back={{ href: "/food", label: "Food" }} />
       <Suspense fallback={<PageSkeleton hero cards={2} />}>
         <Fasting />
       </Suspense>

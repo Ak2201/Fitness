@@ -5,6 +5,17 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { deleteFast, editFast, endFast, startFast, type FastActionResult } from "@/app/(app)/food/fasting/actions";
 import { LocalTime } from "@/components/LocalTime";
+import { caption, cardSurface, choiceTile, errorText, heroSurface } from "@/components/food/surfaces";
+import { SectionHeader } from "@/components/layout/SectionHeader";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Chip } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ListGroup } from "@/components/ui/list";
+import { StatGrid } from "@/components/ui/stat";
 import { Sheet } from "@/components/workout/Sheet";
 import { DISCLAIMER } from "@/lib/config";
 import {
@@ -56,19 +67,19 @@ export function FastingTimer({
   ageYears: number | null;
 }) {
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       {running ? <RunningFast fast={running} ageYears={ageYears} /> : <StartFast ageYears={ageYears} />}
 
-      <dl className="grid grid-cols-3 gap-2 text-center">
-        <Stat icon={<Flame className="size-4" aria-hidden />} label="Day streak" value={String(streak)} />
-        <Stat icon={<Check className="size-4" aria-hidden />} label="Goals reached" value={String(summary.completed)} />
-        <Stat icon={<Trophy className="size-4" aria-hidden />} label="Longest" value={summary.longestMs > 0 ? formatHours(summary.longestMs) : "–"} />
-      </dl>
+      <StatGrid cols={3}>
+        <Stat icon={<Flame aria-hidden />} label="Day streak" value={String(streak)} />
+        <Stat icon={<Check aria-hidden />} label="Goals reached" value={String(summary.completed)} />
+        <Stat icon={<Trophy aria-hidden />} label="Longest" value={summary.longestMs > 0 ? formatHours(summary.longestMs) : "–"} />
+      </StatGrid>
 
       <History fasts={history} />
 
-      <section aria-labelledby="fast-info-h" className="grid gap-1 rounded-3xl border bg-card p-4 text-sm">
-        <h2 id="fast-info-h" className="font-semibold">
+      <section aria-labelledby="fast-info-h" className={cn(cardSurface, "grid gap-1 p-4 text-sm")}>
+        <h2 id="fast-info-h" className="text-base font-semibold">
           Before you fast
         </h2>
         <p className="text-muted-foreground">{FASTING_INFO}</p>
@@ -78,14 +89,15 @@ export function FastingTimer({
   );
 }
 
+/** A stat tile on the page background (the look of `StatTile surface="card"`, with the value as the `<dd>`'s own text). */
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="grid gap-0.5 rounded-2xl border bg-card px-2 py-3">
-      <dt className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
-        <span className="text-brand-text">{icon}</span>
-        {label}
+    <div className="grid min-w-0 content-start gap-1 rounded-xl border border-border/70 bg-card p-3 shadow-card">
+      <dt className="flex items-start gap-1.5 text-[13px] leading-[18px] text-muted-foreground [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:shrink-0">
+        {icon}
+        <span className="min-w-0">{label}</span>
       </dt>
-      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+      <dd className="type-stat min-w-0">{value}</dd>
     </div>
   );
 }
@@ -95,15 +107,9 @@ function Flags({ flags }: { flags: FastingFlag[] }) {
   return (
     <ul className="grid gap-2" aria-label="Safety notes">
       {flags.map((f) => (
-        <li
-          key={f.message}
-          className={cn(
-            "flex items-start gap-2 rounded-2xl px-3 py-2 text-sm",
-            f.level === "danger" ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-800 dark:text-amber-300",
-          )}
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>{f.message}</span>
+        <li key={f.message} className={cn("flex items-start gap-2.5 rounded-xl p-3.5 text-sm", f.level === "danger" ? "bg-danger-soft" : "bg-warning-soft")}>
+          <AlertTriangle className={cn("mt-px size-[18px] shrink-0", f.level === "danger" ? "text-danger-text" : "text-warning-text")} aria-hidden />
+          <span className="min-w-0 font-medium">{f.message}</span>
         </li>
       ))}
     </ul>
@@ -113,7 +119,7 @@ function Flags({ flags }: { flags: FastingFlag[] }) {
 function ErrorText({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-destructive">
+    <p role="alert" className={errorText}>
       {error}
     </p>
   );
@@ -145,63 +151,53 @@ function RunningFast({ fast, ageYears }: { fast: FastView; ageYears: number | nu
   const done = status?.reachedGoal ?? false;
 
   return (
-    <section aria-labelledby="fast-now-h" className="grid justify-items-center gap-4 rounded-3xl border bg-card p-5">
+    <section aria-labelledby="fast-now-h" className={cn(heroSurface, "grid grid-cols-[minmax(0,1fr)] justify-items-center gap-5")}>
       <div className="grid w-full gap-0.5">
-        <h2 id="fast-now-h" className="font-semibold">
+        <h2 id="fast-now-h" className="text-lg font-semibold">
           {done ? "Goal reached. Nice work!" : "You're fasting"}
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className={caption}>
           Goal {goalLabel(fast.goalHours)} · started <LocalTime iso={fast.startedAt} />
         </p>
       </div>
 
       <FastingRing progress={status?.ringProgress ?? 0} done={done}>
-        <div className="grid gap-1">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Elapsed</span>
-          <span role="timer" aria-label="Time fasted" className="text-4xl font-semibold tabular-nums">
+        <div className="grid gap-1.5">
+          <span className="type-overline text-muted-foreground">Elapsed</span>
+          <span role="timer" aria-label="Time fasted" className="font-sans text-[clamp(2.25rem,11vw,3rem)] leading-none font-bold tabular-nums">
             {status ? formatClock(status.elapsedMs) : "--:--:--"}
           </span>
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {status === null ? " " : done ? `+${formatHours(status.overMs)} past goal` : `${formatHours(status.remainingMs)} to go`}
+          <span className={cn(caption, "tabular-nums")}>
+            {status === null ? " " : done ? `+${formatHours(status.overMs)} past goal` : `${formatHours(status.remainingMs)} to go`}
           </span>
         </div>
       </FastingRing>
 
-      <div className="grid w-full gap-1 rounded-2xl bg-brand/10 px-4 py-3">
-        <p className="flex items-center gap-2 font-medium text-brand-text">
-          <Hourglass className="size-4" aria-hidden /> {phase.label}
+      <Card variant="tint" tone="brand" className="w-full gap-1">
+        <p className="flex items-center gap-2 text-[15px] leading-5 font-semibold text-brand-text">
+          <Hourglass className="size-4 shrink-0" aria-hidden /> {phase.label}
         </p>
         <p className="text-sm text-muted-foreground">{phase.description}</p>
-      </div>
+      </Card>
 
-      <p className="w-full text-sm text-muted-foreground">
+      <p className={cn(caption, "w-full")}>
         {done ? "You reached your goal at " : "You'll reach your goal at "}
         <LocalTime iso={endsAt} />.
       </p>
 
-      <div className="w-full">
+      <div className="w-full empty:hidden">
         <Flags flags={fastingFlags({ goalHours: fast.goalHours, ageYears })} />
       </div>
 
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => run(() => endFast({ id: fast.id }))}
-        className={cn(
-          "h-12 w-full rounded-2xl text-base font-semibold disabled:opacity-60",
-          done ? "bg-brand text-brand-foreground" : "border bg-background hover:bg-muted",
-        )}
-      >
-        {pending ? "Ending…" : done ? "End fast" : "End fast early"}
-      </button>
-      <ErrorText error={error} />
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted"
-      >
-        <Pencil className="size-4" aria-hidden /> Edit times or delete
-      </button>
+      <div className="grid w-full justify-items-center gap-2">
+        <Button type="button" variant={done ? "default" : "outline"} size="lg" className="w-full" disabled={pending} onClick={() => run(() => endFast({ id: fast.id }))}>
+          {pending ? "Ending…" : done ? "End fast" : "End fast early"}
+        </Button>
+        <ErrorText error={error} />
+        <Button type="button" variant="ghost" className="text-sm font-medium text-muted-foreground" onClick={() => setEditing(true)}>
+          <Pencil className="size-4" aria-hidden /> Edit times or delete
+        </Button>
+      </div>
       <Sheet open={editing} onClose={() => setEditing(false)} title="Edit fast" description="Set when it started and ended, or delete it.">
         {editing && <EditFast fast={fast} onDone={() => setEditing(false)} />}
       </Sheet>
@@ -227,44 +223,33 @@ function StartFast({ ageYears }: { ageYears: number | null }) {
   };
 
   return (
-    <section aria-labelledby="fast-start-h" className="grid gap-4 rounded-3xl border bg-card p-5">
+    <section aria-labelledby="fast-start-h" className={cn(heroSurface, "grid grid-cols-[minmax(0,1fr)] gap-5")}>
       <div className="grid gap-0.5">
-        <h2 id="fast-start-h" className="font-semibold">
+        <h2 id="fast-start-h" className="text-lg font-semibold">
           Start a fast
         </h2>
-        <p className="text-sm text-muted-foreground">Pick how many hours to fast. The rest of the day is your eating window.</p>
+        <p className={caption}>Pick how many hours to fast. The rest of the day is your eating window.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Fasting plan">
+      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(4,minmax(0,1fr))]" role="group" aria-label="Fasting plan">
         {FASTING_PRESETS.map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            aria-pressed={preset === p.hours}
-            onClick={() => setPreset(p.hours)}
-            className={cn(
-              "grid gap-0.5 rounded-2xl border px-3 py-3 text-left transition-colors",
-              preset === p.hours ? "border-brand bg-brand text-brand-foreground" : "hover:bg-muted",
-            )}
-          >
-            <span className="text-lg font-semibold tabular-nums">{p.label}</span>
-            <span className={cn("text-xs", preset === p.hours ? "opacity-90" : "text-muted-foreground")}>{p.hint}</span>
+          <button key={p.label} type="button" aria-pressed={preset === p.hours} onClick={() => setPreset(p.hours)} className={cn("flex min-h-16 items-start gap-1 rounded-xl p-3 text-left", choiceTile(preset === p.hours))}>
+            <span className="grid min-w-0 flex-1 gap-0.5">
+              <span className="text-lg leading-6 font-semibold tabular-nums">{p.label}</span>
+              <span className={caption}>{p.hint}</span>
+            </span>
+            {preset === p.hours && <Check className="mt-0.5 size-4 shrink-0 text-brand-text" aria-hidden />}
           </button>
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          aria-pressed={preset === "custom"}
-          onClick={() => setPreset("custom")}
-          className={cn("h-10 rounded-xl border px-3 text-sm font-medium", preset === "custom" ? "border-brand bg-brand text-brand-foreground" : "hover:bg-muted")}
-        >
+      <div className="flex min-h-11 flex-wrap items-center gap-2">
+        <Chip selected={preset === "custom"} onClick={() => setPreset("custom")}>
           Custom
-        </button>
+        </Chip>
         {preset === "custom" && (
           <label htmlFor={ids.custom} className="flex items-center gap-2 text-sm">
-            <input
+            <Input
               id={ids.custom}
               type="number"
               inputMode="decimal"
@@ -274,45 +259,40 @@ function StartFast({ ageYears }: { ageYears: number | null }) {
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
               aria-invalid={!goalValid}
-              className="h-10 w-24 rounded-xl border bg-background px-3 tabular-nums"
+              className="h-11 w-24 tabular-nums"
             />
             hours
           </label>
         )}
       </div>
-      {!goalValid && <p className="text-sm text-destructive">Choose between {MIN_GOAL_HOURS} and {MAX_GOAL_HOURS} hours.</p>}
+      {!goalValid && (
+        <p className={errorText}>
+          Choose between {MIN_GOAL_HOURS} and {MAX_GOAL_HOURS} hours.
+        </p>
+      )}
 
       <div className="grid gap-2">
-        <label htmlFor={ids.earlier} className="flex items-center gap-2 text-sm font-medium">
-          <input id={ids.earlier} type="checkbox" checked={earlier} onChange={(e) => toggleEarlier(e.target.checked)} className="size-4 accent-brand" />I started earlier
+        <label htmlFor={ids.earlier} className="flex min-h-11 w-fit items-center gap-2.5 text-sm font-medium">
+          <input id={ids.earlier} type="checkbox" checked={earlier} onChange={(e) => toggleEarlier(e.target.checked)} className="size-5 rounded-[6px] accent-(--brand)" />I started earlier
         </label>
         {earlier && (
-          <div className="grid gap-1">
-            <label htmlFor={ids.time} className="text-sm text-muted-foreground">
+          <div className="grid gap-1.5">
+            <label htmlFor={ids.time} className={caption}>
               When did your last meal end? (up to {MAX_BACKDATE_HOURS} hours ago)
             </label>
-            <input
-              id={ids.time}
-              type="datetime-local"
-              value={startedLocal}
-              onChange={(e) => setStartedLocal(e.target.value)}
-              className="h-11 rounded-xl border bg-background px-3"
-            />
+            <Input id={ids.time} type="datetime-local" value={startedLocal} onChange={(e) => setStartedLocal(e.target.value)} />
           </div>
         )}
       </div>
 
       {goalValid && <Flags flags={fastingFlags({ goalHours, ageYears })} />}
 
-      <button
-        type="button"
-        disabled={pending || !goalValid || (earlier && !startedAt)}
-        onClick={() => run(() => startFast(startedAt ? { goalHours, startedAt } : { goalHours }))}
-        className="h-12 rounded-2xl bg-brand text-base font-semibold text-brand-foreground shadow-sm disabled:opacity-60"
-      >
-        {pending ? "Starting…" : `Start ${goalValid ? goalLabel(goalHours) : ""} fast`}
-      </button>
-      <ErrorText error={error} />
+      <div className="grid gap-2">
+        <Button type="button" size="lg" disabled={pending || !goalValid || (earlier && !startedAt)} onClick={() => run(() => startFast(startedAt ? { goalHours, startedAt } : { goalHours }))}>
+          {pending ? "Starting…" : `Start ${goalValid ? goalLabel(goalHours) : ""} fast`}
+        </Button>
+        <ErrorText error={error} />
+      </div>
     </section>
   );
 }
@@ -320,40 +300,33 @@ function StartFast({ ageYears }: { ageYears: number | null }) {
 function History({ fasts }: { fasts: FastView[] }) {
   const [editing, setEditing] = useState<FastView | null>(null);
   return (
-    <section aria-labelledby="fast-history-h" className="overflow-hidden rounded-3xl border bg-card">
-      <h2 id="fast-history-h" className="px-4 pt-4 pb-2 font-semibold">
-        Past fasts
-      </h2>
+    <section aria-labelledby="fast-history-h" className="grid gap-3">
+      <SectionHeader id="fast-history-h" title="Past fasts" />
       {fasts.length === 0 ? (
-        <p className="px-4 pb-4 text-sm text-muted-foreground">Your finished fasts will show up here.</p>
+        <EmptyState icon={Hourglass}>Your finished fasts will show up here.</EmptyState>
       ) : (
-        <ul className="divide-y border-t">
+        <ListGroup>
           {fasts.map((f) => {
             const s = fastStatus(f, new Date(0));
             const completed = isCompleted(f);
             return (
-              <li key={f.id} className="flex items-center gap-3 px-4 py-3">
-                <span
-                  className={cn("grid size-9 shrink-0 place-items-center rounded-full", completed ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}
-                  aria-hidden
-                >
-                  {completed ? <Check className="size-4" /> : <Hourglass className="size-4" />}
-                </span>
+              <li key={f.id} className="flex min-h-14 items-center gap-3 py-2 pr-2 pl-4">
+                <IconTile tone={completed ? "success" : "neutral"}>{completed ? <Check /> : <Hourglass />}</IconTile>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium tabular-nums">
+                  <p className="text-[15px] leading-5 font-medium tabular-nums">
                     {formatHours(s.elapsedMs)} <span className="font-normal text-muted-foreground">of {goalLabel(f.goalHours)}</span>
                   </p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className={caption}>
                     <LocalTime iso={f.startedAt} /> · {completed ? "Goal reached" : "Ended early"}
                   </p>
                 </div>
-                <button type="button" onClick={() => setEditing(f)} className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Edit this fast">
+                <Button type="button" variant="ghost" size="icon" onClick={() => setEditing(f)} className="text-muted-foreground" aria-label="Edit this fast">
                   <Pencil className="size-4" aria-hidden />
-                </button>
+                </Button>
               </li>
             );
           })}
-        </ul>
+        </ListGroup>
       )}
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title="Edit fast">
         {editing && <EditFast key={editing.id} fast={editing} onDone={() => setEditing(null)} />}
@@ -373,35 +346,21 @@ function EditFast({ fast, onDone }: { fast: FastView; onDone: () => void }) {
 
   return (
     <div className="grid gap-4">
-      <div className="grid gap-1">
-        <label htmlFor={ids.start} className="text-sm font-medium">
-          Started
-        </label>
-        <input id={ids.start} type="datetime-local" value={started} onChange={(e) => setStarted(e.target.value)} className="h-11 rounded-xl border bg-background px-3" />
+      <div className="grid gap-1.5">
+        <Label htmlFor={ids.start}>Started</Label>
+        <Input id={ids.start} type="datetime-local" value={started} onChange={(e) => setStarted(e.target.value)} />
       </div>
-      <div className="grid gap-1">
-        <label htmlFor={ids.end} className="text-sm font-medium">
-          Ended
-        </label>
-        <input id={ids.end} type="datetime-local" value={ended} onChange={(e) => setEnded(e.target.value)} className="h-11 rounded-xl border bg-background px-3" />
+      <div className="grid gap-1.5">
+        <Label htmlFor={ids.end}>Ended</Label>
+        <Input id={ids.end} type="datetime-local" value={ended} onChange={(e) => setEnded(e.target.value)} />
       </div>
       <ErrorText error={error} />
-      <button
-        type="button"
-        disabled={pending || !startedAt || !endedAt}
-        onClick={() => startedAt && endedAt && run(() => editFast({ id: fast.id, startedAt, endedAt }), onDone)}
-        className="h-12 rounded-2xl bg-brand font-semibold text-brand-foreground disabled:opacity-60"
-      >
+      <Button type="button" size="lg" disabled={pending || !startedAt || !endedAt} onClick={() => startedAt && endedAt && run(() => editFast({ id: fast.id, startedAt, endedAt }), onDone)}>
         Save
-      </button>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => (confirmDelete ? run(() => deleteFast({ id: fast.id }), onDone) : setConfirmDelete(true))}
-        className="flex h-11 items-center justify-center gap-2 rounded-2xl text-sm font-medium text-destructive hover:bg-destructive/10"
-      >
+      </Button>
+      <Button type="button" variant={confirmDelete ? "destructive-solid" : "destructive"} disabled={pending} onClick={() => (confirmDelete ? run(() => deleteFast({ id: fast.id }), onDone) : setConfirmDelete(true))}>
         <Trash2 className="size-4" aria-hidden /> {confirmDelete ? "Tap again to delete this fast" : "Delete fast"}
-      </button>
+      </Button>
     </div>
   );
 }

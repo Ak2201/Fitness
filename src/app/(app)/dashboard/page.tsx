@@ -86,7 +86,8 @@ async function TodayContent() {
 
   return (
     // minmax(0,1fr): long one-line summaries truncate instead of widening the page past the phone screen.
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+    // pb-14 on phones: room to scroll the last row clear of the round "+" (quick log) in the bottom-right corner.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pb-14 md:pb-0">
       <PageHeader overline={<TodayDate />} title={profile?.display_name ? `Hi, ${profile.display_name}` : "Today"} wrap />
       <InstallTip />
 

@@ -138,3 +138,23 @@ export async function getExerciseSessions(supabase: Client, slug: string): Promi
   for (const s of sessions.values()) s.sets.sort((a, b) => a.setNumber - b.setNumber);
   return [...sessions.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
+
+/** Dates (performed_on) of finished workouts within [from, to], one per workout, for the year calendar. */
+export async function getWorkoutDates(supabase: Client, from: string, to: string): Promise<string[]> {
+  const rows = await allPages((a, b) =>
+    supabase.from("workout_logs").select("performed_on").not("finished_at", "is", null).gte("performed_on", from).lte("performed_on", to).order("performed_on").order("id").range(a, b),
+  );
+  return rows.map((r) => r.performed_on);
+}
+
+/** The year of the first finished workout (for the year picker), or null when there is none. */
+export async function getFirstWorkoutYear(supabase: Client): Promise<string | null> {
+  const { data } = await supabase.from("workout_logs").select("performed_on").not("finished_at", "is", null).order("performed_on").limit(1).maybeSingle();
+  return data?.performed_on ? data.performed_on.slice(0, 4) : null;
+}
+
+/** Everything History's Year view needs: workout dates for the year and the first year with a workout. */
+export async function getYearCalendarData(supabase: Client, year: string): Promise<{ dates: string[]; firstYear: string | null }> {
+  const [dates, firstYear] = await Promise.all([getWorkoutDates(supabase, `${year}-01-01`, `${year}-12-31`), getFirstWorkoutYear(supabase)]);
+  return { dates, firstYear };
+}

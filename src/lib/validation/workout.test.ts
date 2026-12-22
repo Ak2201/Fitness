@@ -121,3 +121,15 @@ describe("weigh-in", () => {
     expect(paths(s.safeParse({ date: "2026-12-01", weight: 80, unit: "stone", bodyFatPct: null }))).toContain("weightKg");
   });
 });
+
+describe("statistics range and year", () => {
+  it("accepts the five ranges and falls back to 30 days", async () => {
+    const { statsRangeSchema, yearSchema } = await import("./workout");
+    expect(["7", "30", "90", "365", "all"].map((r) => statsRangeSchema.parse(r))).toEqual(["7", "30", "90", "365", "all"]);
+    expect(statsRangeSchema.parse("14")).toBe("30");
+    expect(statsRangeSchema.parse(undefined)).toBe("30");
+    expect(yearSchema.safeParse("2026").success).toBe(true);
+    expect(yearSchema.safeParse("26").success).toBe(false);
+    expect(yearSchema.safeParse("2026-01").success).toBe(false);
+  });
+});

@@ -174,7 +174,8 @@ export function planSharedCopy(shared: SharedRoutine, saverCustoms: readonly Sav
     }
     if (!created.has(key)) {
       created.set(key, create.length);
-      create.push({ name: e.exerciseName.trim().replace(/\s+/g, " "), trackingType: type, ...guessCustomDetails(e.exerciseName, type) });
+      const name = e.exerciseName.trim().replace(/\s+/g, " ");
+      create.push({ name: name.length >= 2 ? name : `${name} exercise`, trackingType: type, ...guessCustomDetails(name, type) });
     }
     mapping.set(e.exerciseSlug, created.get(key)!);
   }

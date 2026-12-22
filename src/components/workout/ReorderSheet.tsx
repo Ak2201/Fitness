@@ -47,18 +47,18 @@ function ReorderBody({
   const [order, setOrder] = useState<DragItem[]>(() => [...items]);
   const changed = order.some((x, i) => x.key !== items[i]?.key);
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-4">
       <DragList items={order} onChange={setOrder} />
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm font-medium text-danger-text">
           {error}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button variant="outline" className="h-11 flex-1" onClick={onClose} disabled={pending}>
+      <div className="grid grid-cols-2 gap-3">
+        <Button variant="outline" size="lg" onClick={onClose} disabled={pending}>
           Cancel
         </Button>
-        <Button className="h-11 flex-1" onClick={() => (changed ? onSave(order.map((x) => x.key)) : onClose())} disabled={pending}>
+        <Button size="lg" onClick={() => (changed ? onSave(order.map((x) => x.key)) : onClose())} disabled={pending}>
           {pending ? "Saving…" : "Save order"}
         </Button>
       </div>

@@ -77,14 +77,14 @@ export function DragList({ items, onChange }: { items: readonly DragItem[]; onCh
               key={item.key}
               style={{ transform: `translateY(${offsetFor(i)}px)` }}
               className={cn(
-                "relative flex items-center gap-2 rounded-xl border bg-card px-2 py-2",
-                dragging ? "z-10 shadow-lg ring-2 ring-primary/40" : drag && "motion-safe:transition-transform motion-safe:duration-150",
+                "relative flex min-h-14 items-center gap-1 rounded-xl border border-border/70 bg-card px-1.5 py-1.5",
+                dragging ? "z-10 shadow-raised ring-2 ring-brand/50" : drag && "motion-safe:transition-transform motion-safe:duration-150",
               )}
             >
               <button
                 type="button"
                 aria-label={`Drag to reorder ${item.label}. Arrow keys also move it.`}
-                className="grid size-10 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted-foreground hover:bg-muted active:cursor-grabbing"
+                className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted-foreground hover:bg-surface-2 active:cursor-grabbing"
                 onPointerDown={onPointerDown(i)}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
@@ -99,15 +99,15 @@ export function DragList({ items, onChange }: { items: readonly DragItem[]; onCh
                 <GripVertical className="size-5" aria-hidden />
               </button>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{item.label}</span>
-                {item.detail && <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>}
+                <span className="block truncate text-[15px] leading-5 font-medium">{item.label}</span>
+                {item.detail && <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">{item.detail}</span>}
               </span>
               <button
                 type="button"
                 aria-label={`Move ${item.label} up`}
                 disabled={i === 0}
                 onClick={() => move(i, i - 1)}
-                className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted disabled:opacity-30"
+                className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-45"
               >
                 <ArrowUp className="size-4" aria-hidden />
               </button>
@@ -116,7 +116,7 @@ export function DragList({ items, onChange }: { items: readonly DragItem[]; onCh
                 aria-label={`Move ${item.label} down`}
                 disabled={i === items.length - 1}
                 onClick={() => move(i, i + 1)}
-                className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted disabled:opacity-30"
+                className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-surface-2 disabled:pointer-events-none disabled:opacity-45"
               >
                 <ArrowDown className="size-4" aria-hidden />
               </button>

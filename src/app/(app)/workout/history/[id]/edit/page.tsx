@@ -17,7 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function EditWorkoutPage({ params }: PageProps<"/workout/history/[id]/edit">) {
   return (
-    <Suspense fallback={<PageSkeleton hero={false} cards={4} />}>
+    <Suspense fallback={<PageSkeleton variant="logger" />}>
       <EditContent params={params} />
     </Suspense>
   );

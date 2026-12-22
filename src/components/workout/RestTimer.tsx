@@ -2,7 +2,9 @@
 
 import { Minus, Plus, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { formatRest } from "@/lib/training/format";
+import { cn } from "@/lib/utils";
 import { beep } from "@/lib/workouts/beep";
 
 export interface RestState {
@@ -33,6 +35,17 @@ export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null;
     };
   }, [rest]);
 
+  // The dock mark (bottom-stack contract) is set while this screen is really shown: Next keeps a page it has left
+  // mounted but hidden (effects cleaned up), and a hidden mark would still reserve the dock's space elsewhere.
+  const dock = useRef<HTMLDivElement>(null);
+  const shown = rest !== null && now !== null;
+  useEffect(() => {
+    const el = dock.current;
+    if (!el) return;
+    el.setAttribute("data-dock", "");
+    return () => el.removeAttribute("data-dock");
+  }, [shown]);
+
   const left = rest && now !== null ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : null;
   const done = left === 0;
 
@@ -50,57 +63,52 @@ export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null;
 
   if (rest === null || left === null) return null;
   const progress = rest.totalSeconds > 0 ? Math.min(1, left / rest.totalSeconds) : 0;
-  const R = 18;
+  const R = 17;
   const C = 2 * Math.PI * R;
 
   return (
-    <div className="fixed inset-x-0 bottom-16 z-30 px-3 pb-[env(safe-area-inset-bottom)] md:bottom-4 md:left-60">
+    // The dock (bottom-stack contract, spec 4.16): one floating bar above where the tab bar would be.
+    <div ref={dock} data-dock className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+0.5rem)] z-30 md:right-4 md:left-[15.75rem]">
       <div
         role="timer"
         aria-live={done ? "assertive" : "off"}
         aria-label={done ? "Rest done" : `Rest ${formatRest(left)} left`}
-        className={`animate-slide-up mx-auto flex max-w-3xl items-center gap-3 rounded-2xl px-3 py-2.5 shadow-xl transition-colors duration-300 ${
-          done ? "bg-emerald-600 text-white" : "bg-neutral-900 text-white ring-1 ring-white/10 dark:bg-neutral-800"
-        }`}
+        className="animate-slide-up mx-auto flex h-16 max-w-3xl items-center gap-3 rounded-3xl bg-foreground pr-2.5 pl-3 text-background shadow-raised"
       >
-        <svg viewBox="0 0 44 44" className="size-11 shrink-0 -rotate-90" aria-hidden>
-          <circle cx="22" cy="22" r={R} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="4" />
+        <svg viewBox="0 0 40 40" className={cn("size-10 shrink-0 -rotate-90", done && "animate-set-pop")} aria-hidden>
+          <circle cx="20" cy="20" r={R} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="4" />
           <circle
-            cx="22"
-            cy="22"
+            cx="20"
+            cy="20"
             r={R}
             fill="none"
-            stroke={done ? "currentColor" : "var(--brand)"}
+            stroke={done ? "var(--success)" : "var(--brand)"}
             strokeWidth="4"
             strokeLinecap="round"
             strokeDasharray={C}
-            strokeDashoffset={C * (1 - progress)}
-            className="transition-[stroke-dashoffset] duration-300 ease-linear"
+            strokeDashoffset={done ? 0 : C * (1 - progress)}
+            className="transition-[stroke-dashoffset] duration-(--dur-slow) ease-linear"
           />
         </svg>
         <div className="min-w-0 flex-1">
-          <p className="text-lg leading-tight font-semibold tabular-nums">{done ? "Rest done. Go!" : formatRest(left)}</p>
-          {rest.next && <p className="truncate text-xs opacity-75">{rest.next}</p>}
+          <p className={cn("truncate leading-tight font-bold tabular-nums", done ? "text-base" : "text-xl")}>{done ? "Rest done. Go!" : formatRest(left)}</p>
+          {rest.next && <p className="truncate text-[13px] leading-[18px] text-background/70">{rest.next}</p>}
         </div>
         {!done && (
           <>
-            <button type="button" onClick={() => onAdjust(-15)} className="grid h-10 min-w-10 place-items-center rounded-xl bg-white/10 px-2 text-sm font-medium active:scale-95" aria-label="15 seconds less">
-              <span className="flex items-center">
-                <Minus className="size-3.5" aria-hidden />
-                15
-              </span>
-            </button>
-            <button type="button" onClick={() => onAdjust(15)} className="grid h-10 min-w-10 place-items-center rounded-xl bg-white/10 px-2 text-sm font-medium active:scale-95" aria-label="15 seconds more">
-              <span className="flex items-center">
-                <Plus className="size-3.5" aria-hidden />
-                15
-              </span>
-            </button>
+            <Button type="button" variant="secondary" size="icon" onClick={() => onAdjust(-15)} className="gap-0 rounded-full text-sm tabular-nums" aria-label="15 seconds less">
+              <Minus className="size-3" aria-hidden />
+              15
+            </Button>
+            <Button type="button" variant="secondary" size="icon" onClick={() => onAdjust(15)} className="gap-0 rounded-full text-sm tabular-nums" aria-label="15 seconds more">
+              <Plus className="size-3" aria-hidden />
+              15
+            </Button>
           </>
         )}
-        <button type="button" onClick={onClose} className="grid h-10 place-items-center rounded-xl bg-white/15 px-3 text-sm font-semibold active:scale-95" aria-label={done ? "Close rest timer" : "Skip rest"}>
+        <Button type="button" variant="secondary" size="icon" onClick={onClose} className="rounded-full text-sm" aria-label={done ? "Close rest timer" : "Skip rest"}>
           {done ? "OK" : <SkipForward className="size-4" aria-hidden />}
-        </button>
+        </Button>
       </div>
     </div>
   );

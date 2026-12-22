@@ -1,12 +1,16 @@
 "use client";
 
-import { ChevronLeft, Dumbbell, Plus } from "lucide-react";
-import Link from "next/link";
+import { Dumbbell, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, useTransition } from "react";
 import { reorderExercises, replaceExercise } from "@/app/(app)/workout/actions";
 import { updateWorkoutDetails } from "@/app/(app)/workout/history/actions";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
 import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
 import { cn } from "@/lib/utils";
@@ -37,7 +41,7 @@ interface EditorProps {
 }
 
 const noRest = () => {};
-const INPUT = "h-11 w-full rounded-lg border border-input bg-background px-3 text-base";
+const INPUT = "font-normal";
 
 /**
  * Edit mode for a finished workout. It reuses the live logger's exercise cards and menus, but there's
@@ -149,57 +153,44 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
 
   const fieldError = (k: string) =>
     fieldErrors[k] ? (
-      <span id={`${k}-error`} className="text-sm font-normal text-destructive">
+      <span id={`${k}-error`} className="text-[13px] leading-[18px] font-medium text-danger-text">
         {fieldErrors[k]}
       </span>
     ) : null;
 
   return (
-    <div className="grid gap-4 pb-24">
-      <header className="sticky top-0 z-20 -mx-4 border-b bg-background/95 px-4 pt-2 pb-3 backdrop-blur">
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href={`/workout/history/${workoutId}`}
-            className="-ml-2 flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ChevronLeft className="size-4" aria-hidden /> Summary
-          </Link>
-          <Button size="sm" className="h-9 bg-brand px-4 font-semibold text-brand-foreground hover:bg-brand/90" onClick={save} disabled={pending}>
-            {pending ? "Saving…" : "Save"}
-          </Button>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <PageHeader title="Edit workout" back={{ href: `/workout/history/${workoutId}`, label: "Summary" }} />
+      <dl className="grid grid-cols-3 gap-2 border-b border-border/70 pb-3">
+        <div className="min-w-0">
+          <dt className="type-overline text-muted-foreground">Duration</dt>
+          <dd className="truncate text-lg font-semibold tabular-nums">{Number.isFinite(durationMinutes) && durationMinutes > 0 ? formatElapsed(durationMinutes * 60) : "–"}</dd>
         </div>
-        <h1 className="mt-1 text-xl font-semibold tracking-tight">Edit workout</h1>
-        <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
-          <div>
-            <dt className="text-xs text-muted-foreground">Duration</dt>
-            <dd className="font-semibold tabular-nums">{Number.isFinite(durationMinutes) && durationMinutes > 0 ? formatElapsed(durationMinutes * 60) : "–"}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Volume</dt>
-            <dd className="font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Sets</dt>
-            <dd className="font-semibold tabular-nums">{stats.setsDone}</dd>
-          </div>
-        </dl>
-      </header>
+        <div className="min-w-0">
+          <dt className="type-overline text-muted-foreground">Volume</dt>
+          <dd className="truncate text-lg font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="type-overline text-muted-foreground">Sets</dt>
+          <dd className="truncate text-lg font-semibold tabular-nums">{stats.setsDone}</dd>
+        </div>
+      </dl>
 
-      <section aria-label="Workout details" className="grid gap-3 rounded-2xl border bg-card p-4">
+      <section aria-label="Workout details" className="grid gap-4 rounded-2xl border border-border/70 bg-card p-4 shadow-card">
         <label className="grid gap-1.5 text-sm font-medium">
           Title
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={INPUT} aria-invalid={Boolean(fieldErrors.name)} />
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={INPUT} aria-invalid={Boolean(fieldErrors.name)} />
           {fieldError("name")}
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1.5 text-sm font-medium">
             Date
-            <input type="date" value={date} max={details.today} onChange={(e) => setDate(e.target.value)} required className={INPUT} aria-invalid={Boolean(fieldErrors.date)} />
+            <Input type="date" value={date} max={details.today} onChange={(e) => setDate(e.target.value)} required className={INPUT} aria-invalid={Boolean(fieldErrors.date)} />
             {fieldError("date")}
           </label>
           <label className="grid gap-1.5 text-sm font-medium">
             Start time
-            <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required className={INPUT} aria-invalid={Boolean(fieldErrors.startTime)} />
+            <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required className={INPUT} aria-invalid={Boolean(fieldErrors.startTime)} />
             {fieldError("startTime")}
           </label>
         </div>
@@ -207,7 +198,7 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
           <legend className="mb-1.5 text-sm font-medium">Duration</legend>
           <div className="grid grid-cols-2 gap-3">
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
+              <Input
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -221,7 +212,7 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
               h
             </label>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
+              <Input
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -239,12 +230,12 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
         </fieldset>
         <label className="grid gap-1.5 text-sm font-medium">
           Notes <span className="font-normal text-muted-foreground">(optional)</span>
-          <textarea
+          <Textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             maxLength={500}
             rows={2}
-            className="rounded-lg border border-input bg-background px-3 py-2 text-base font-normal"
+            className="min-h-20 font-normal"
             placeholder="How did it feel?"
           />
           {fieldError("notes")}
@@ -252,13 +243,14 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
       </section>
 
       {exercises.length === 0 && (
-        <div className="grid place-items-center gap-2 rounded-2xl border border-dashed p-8 text-center">
-          <Dumbbell className="size-8 text-muted-foreground" aria-hidden />
-          <p className="font-medium">No exercises</p>
-          <p className="text-sm text-muted-foreground">Add the exercises you did and tick each set.</p>
-        </div>
+        <EmptyState icon={Dumbbell}>
+          <span className="mb-1 block text-[15px] font-medium text-foreground">No exercises</span>
+          Add the exercises you did and tick each set.
+        </EmptyState>
       )}
 
+      {exercises.length > 0 && (
+        <div className="-mx-4 border-t-8 border-t-surface-2">
       {exercises.map((ex) => (
         <ExerciseCard
           key={`${ex.id ?? "x"}-${ex.slug}`}
@@ -280,24 +272,28 @@ export function WorkoutEditor({ workoutId, details, exercises, library = [], uni
           supersetLabel={ex.supersetGroup !== null ? `Superset ${groups.get(ex.supersetGroup)}` : null}
         />
       ))}
+        </div>
+      )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm font-medium text-danger-text">
           {error}
         </p>
       )}
 
-      <Button
-        className="h-12 bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90"
-        onClick={() => setPicker({ mode: "add" })}
-        disabled={pending}
-      >
+      <Button variant="tonal" size="lg" onClick={() => setPicker({ mode: "add" })} disabled={pending}>
         <Plus aria-hidden /> Add exercise
       </Button>
-      <p className="text-center text-xs text-muted-foreground">
+      <p className="text-center text-[13px] leading-[18px] text-muted-foreground">
         Ticked sets and exercise changes save straight away. Save stores any other changed sets and the details above. Records and stats update
         from what you save.
       </p>
+
+      <StickyActionBar>
+        <Button size="lg" onClick={save} disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </StickyActionBar>
 
       <DeleteWorkout workoutId={workoutId} name={details.name} />
 

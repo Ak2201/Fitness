@@ -7,6 +7,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { discardWorkout, finishWorkout, reorderExercises, replaceExercise } from "@/app/(app)/workout/actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { DISCLAIMER } from "@/lib/config";
 import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
 import { loadRest, saveRest } from "@/lib/workouts/restStore";
@@ -101,21 +104,36 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
   const nameOf = (slug: string) => exercises.find((e) => e.slug === slug)?.name ?? slug;
   const [rest, setRestState] = useState<RestState | null>(null);
   // The rest timer is kept in this browser so it keeps running (and shows in the mini bar) if you leave this screen.
+  // The latest value is mirrored in a ref so it can be stored from the event that changed it, not from inside a
+  // state updater (those run while rendering, and storing notifies the mini workout bar).
+  const restNow = useRef<RestState | null>(null);
   const setRest = useCallback(
-    (next: RestState | null | ((r: RestState | null) => RestState | null)) =>
-      setRestState((r) => {
-        const v = typeof next === "function" ? next(r) : next;
-        saveRest(workoutId, v);
-        return v;
-      }),
+    (next: RestState | null | ((r: RestState | null) => RestState | null)) => {
+      const v = typeof next === "function" ? next(restNow.current) : next;
+      restNow.current = v;
+      setRestState(v);
+      saveRest(workoutId, v);
+    },
     [workoutId],
   );
   useEffect(() => {
     const stored = loadRest(workoutId);
     if (!stored || stored.endsAt < Date.now() - 60_000) return;
-    const t = setTimeout(() => setRestState(stored), 0);
+    const t = setTimeout(() => {
+      restNow.current = stored;
+      setRestState(stored);
+    }, 0);
     return () => clearTimeout(t);
   }, [workoutId]);
+  // Focus mode (bottom-stack contract): the phone tab bar is hidden while this screen is really shown. Next keeps a
+  // page it has left mounted but hidden (effects cleaned up), so the mark is taken off then and put back on return.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.setAttribute("data-focus-mode", "");
+    return () => el.removeAttribute("data-focus-mode");
+  }, []);
   const pendingApis = useRef(new Map<string, PendingApi>());
   const registerPending = useCallback((slug: string, api: PendingApi | null) => {
     if (api) pendingApis.current.set(slug, api);
@@ -273,41 +291,42 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
   const inWorkout = useMemo(() => new Set(exercises.map((e) => e.slug)), [exercises]);
 
   return (
-    <div className="grid gap-4 pb-24">
-      <header className="sticky top-0 z-20 -mx-4 border-b bg-background/95 px-4 pt-2 pb-3 backdrop-blur">
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
+    <div ref={root} data-focus-mode className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <header className="sticky top-0 z-20 -mx-4 -mt-5 border-b border-border/70 bg-background/90 px-4 backdrop-blur md:-mt-8">
+        <div className="grid h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
           <Link
             href="/workout"
-            className="-ml-2 grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="-ml-2 grid size-11 place-items-center rounded-full text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-surface-2 hover:text-foreground"
             aria-label="Minimise workout (it keeps running)"
             title="Minimise"
           >
             <ChevronDown className="size-6" aria-hidden />
           </Link>
           <h1 className="truncate text-center text-base font-semibold">{name}</h1>
-          <Button size="sm" className="h-9 bg-brand px-4 font-semibold text-brand-foreground hover:bg-brand/90" onClick={openFinish}>
+          <Button size="sm" className="relative px-4 font-semibold after:absolute after:-inset-1" onClick={openFinish}>
             Finish
           </Button>
         </div>
-        <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
-          <div>
-            <dt className="text-xs text-muted-foreground">Duration</dt>
-            <dd className="font-semibold text-brand-text tabular-nums">{formatElapsed(elapsed)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Volume</dt>
-            <dd className="font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Sets</dt>
-            <dd className="font-semibold tabular-nums">{stats.setsDone}</dd>
-          </div>
-        </dl>
       </header>
 
+      <dl className="-mt-1 grid grid-cols-3 gap-2 border-b border-border/70 pb-3">
+        <div className="min-w-0">
+          <dt className="type-overline text-muted-foreground">Duration</dt>
+          <dd className="truncate text-lg font-semibold text-brand-text tabular-nums">{formatElapsed(elapsed)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="type-overline text-muted-foreground">Volume</dt>
+          <dd className="truncate text-lg font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="type-overline text-muted-foreground">Sets</dt>
+          <dd className="truncate text-lg font-semibold tabular-nums">{stats.setsDone}</dd>
+        </div>
+      </dl>
+
       {(waiting > 0 || !outbox.online) && (
-        <p role="status" className="flex items-start gap-2 rounded-xl border border-sky-500/40 bg-sky-500/5 px-3 py-2.5 text-sm">
-          <CloudOff className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
+        <p role="status" className="flex items-start gap-2 rounded-xl bg-warning-soft px-3.5 py-3 text-sm">
+          <CloudOff className="mt-0.5 size-4 shrink-0 text-warning-text" aria-hidden />
           <span>
             {outbox.online ? "Uploading" : "Offline"}
             {waiting > 0 ? ` · ${waiting} ${waiting === 1 ? "set" : "sets"} saved on this phone. ` : ". "}
@@ -328,7 +347,7 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
                 </li>
               ))}
             </ul>
-            <button type="button" className="mt-1 underline" onClick={() => outbox.dismissFailed()}>
+            <button type="button" className="mt-1 inline-flex h-11 items-center font-medium text-foreground underline underline-offset-4" onClick={() => outbox.dismissFailed()}>
               OK
             </button>
           </AlertDescription>
@@ -344,11 +363,10 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
       )}
 
       {exercises.length === 0 && (
-        <div className="grid place-items-center gap-2 rounded-2xl border border-dashed p-8 text-center">
-          <Dumbbell className="size-8 text-muted-foreground" aria-hidden />
-          <p className="font-medium">No exercises yet</p>
-          <p className="text-sm text-muted-foreground">Add exercises to start logging sets.</p>
-        </div>
+        <EmptyState icon={Dumbbell}>
+          <span className="mb-1 block text-[15px] font-medium text-foreground">No exercises yet</span>
+          Add exercises to start logging sets.
+        </EmptyState>
       )}
 
       {exercises.length > 0 && (
@@ -377,21 +395,17 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm font-medium text-danger-text">
           {error}
         </p>
       )}
 
-      <Button
-        className="h-12 bg-brand text-base font-semibold text-brand-foreground hover:bg-brand/90"
-        onClick={() => setPicker({ mode: "add" })}
-        disabled={pending}
-      >
+      <Button variant="tonal" size="lg" onClick={() => setPicker({ mode: "add" })} disabled={pending}>
         <Plus aria-hidden /> Add exercise
       </Button>
       <Button
-        variant="ghost"
-        className="-mt-2 h-11 font-semibold text-destructive hover:bg-destructive/5 hover:text-destructive"
+        variant="destructive"
+        className="-mt-1"
         onClick={() => {
           setConfirmingDiscard(true);
           setFinishing(true);
@@ -400,34 +414,34 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
       >
         Discard workout
       </Button>
-      <p className="text-center text-xs text-muted-foreground">Each set saves when you tap ✓, even without signal. You can leave and come back. {DISCLAIMER}</p>
+      <p className="text-center text-[13px] leading-[18px] text-muted-foreground">Each set saves when you tap ✓, even without signal. You can leave and come back. {DISCLAIMER}</p>
 
       <Sheet open={finishing} onClose={() => setFinishing(false)} title="Finish workout?">
-        <dl className="grid grid-cols-3 gap-2 rounded-xl bg-muted/50 p-3 text-center">
-          <div>
-            <dt className="text-xs text-muted-foreground">Duration</dt>
-            <dd className="font-semibold tabular-nums">{formatElapsed(elapsed)}</dd>
+        <dl className="grid grid-cols-3 gap-2 rounded-xl bg-surface-2 p-3 text-center">
+          <div className="min-w-0">
+            <dt className="type-overline text-muted-foreground">Duration</dt>
+            <dd className="truncate text-lg font-semibold tabular-nums">{formatElapsed(elapsed)}</dd>
           </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Volume</dt>
-            <dd className="font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
+          <div className="min-w-0">
+            <dt className="type-overline text-muted-foreground">Volume</dt>
+            <dd className="truncate text-lg font-semibold tabular-nums">{formatVolume(stats.volumeKg, units.weight)}</dd>
           </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Sets</dt>
-            <dd className="font-semibold tabular-nums">{stats.setsDone}</dd>
+          <div className="min-w-0">
+            <dt className="type-overline text-muted-foreground">Sets</dt>
+            <dd className="truncate text-lg font-semibold tabular-nums">{stats.setsDone}</dd>
           </div>
         </dl>
         {unticked > 0 && (
-          <div role="group" aria-labelledby="unticked-q" className="grid gap-2 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3">
+          <div role="group" aria-labelledby="unticked-q" className="grid gap-3 rounded-xl bg-warning-soft p-3.5">
             <p id="unticked-q" className="text-sm font-medium">
               {unticked} {unticked === 1 ? "set isn't" : "sets aren't"} ticked. Log {unticked === 1 ? "it" : "them"} with the values shown, or finish without{" "}
               {unticked === 1 ? "it" : "them"}.
             </p>
-            <div className="flex gap-2">
-              <Button className="h-10 flex-1" onClick={logUnticked} disabled={pending}>
+            <div className="grid grid-cols-2 gap-3">
+              <Button variant="secondary" className="bg-card hover:bg-surface-3" onClick={logUnticked} disabled={pending}>
                 Log {unticked === 1 ? "it" : "them"}
               </Button>
-              <Button variant="outline" className="h-10 flex-1" onClick={() => setUnticked(0)} disabled={pending}>
+              <Button variant="outline" onClick={() => setUnticked(0)} disabled={pending}>
                 Leave out
               </Button>
             </div>
@@ -435,48 +449,43 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
         )}
         <label className="grid gap-1.5 text-sm font-medium">
           Title
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={40}
-            className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal"
-          />
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} className="font-normal" />
         </label>
         <label className="grid gap-1.5 text-sm font-medium">
           Notes <span className="font-normal text-muted-foreground">(optional)</span>
-          <textarea
+          <Textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             maxLength={500}
             rows={2}
-            className="rounded-lg border border-input bg-background px-3 py-2 text-base font-normal"
+            className="min-h-20 font-normal"
             placeholder="How did it feel?"
           />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm font-medium text-danger-text">
             {error}
           </p>
         )}
-        <Button className="h-12 bg-brand font-semibold text-brand-foreground hover:bg-brand/90" onClick={finish} disabled={pending}>
+        <Button size="xl" onClick={finish} disabled={pending}>
           {pending ? "Saving…" : "Finish workout"}
         </Button>
         {confirmingDiscard ? (
-          <div role="alertdialog" aria-labelledby="discard-q" className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+          <div role="alertdialog" aria-labelledby="discard-q" className="grid gap-3 rounded-xl bg-danger-soft p-3.5">
             <p id="discard-q" className="text-sm font-medium">
               Discard this workout and all its sets? This can&apos;t be undone.
             </p>
-            <div className="flex gap-2">
-              <Button variant="destructive" className="h-10 flex-1" onClick={discard} disabled={pending}>
-                {pending ? "Discarding…" : "Yes, discard"}
-              </Button>
-              <Button variant="outline" className="h-10 flex-1" onClick={() => setConfirmingDiscard(false)} disabled={pending}>
+            <div className="grid grid-cols-2 gap-3">
+              <Button variant="outline" onClick={() => setConfirmingDiscard(false)} disabled={pending}>
                 Keep workout
+              </Button>
+              <Button variant="destructive-solid" onClick={discard} disabled={pending}>
+                {pending ? "Discarding…" : "Yes, discard"}
               </Button>
             </div>
           </div>
         ) : (
-          <Button variant="ghost" className="text-destructive" onClick={() => setConfirmingDiscard(true)} disabled={pending}>
+          <Button variant="ghost" className="text-danger-text hover:bg-danger-soft" onClick={() => setConfirmingDiscard(true)} disabled={pending}>
             Discard workout
           </Button>
         )}

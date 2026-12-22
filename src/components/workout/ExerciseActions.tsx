@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Gauge, GripVertical, Link2, Link2Off, NotebookPen, 
 import { useState, useTransition } from "react";
 import { moveExercise, removeExercise, setRestTime, setSuperset, updateExerciseNote } from "@/app/(app)/workout/actions";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { formatRest } from "@/lib/training/format";
 import type { LoggerExercise } from "@/lib/workouts/viewModel";
 import { cn } from "@/lib/utils";
@@ -62,15 +63,16 @@ export function ExerciseActions({
       } else setError(r.error ?? "Couldn't save that. Please try again.");
     });
 
-  const item = "flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left font-medium hover:bg-muted disabled:opacity-50";
+  const item =
+    "flex min-h-14 w-full items-center gap-3 px-4 text-left text-[15px] font-medium transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] active:bg-surface-3 disabled:pointer-events-none disabled:opacity-45 [&>svg]:text-muted-foreground";
 
   return (
     <Sheet open onClose={onClose} title={ex.name}>
       {view === "menu" && (
-        <div className="grid gap-1">
+        <div className="-mx-4 grid divide-y divide-border/70">
           <button type="button" className={item} onClick={onReplace} disabled={loggedSets > 0 && !allowReplaceLogged}>
             <Repeat className="size-5" aria-hidden /> Replace exercise
-            {loggedSets > 0 && !allowReplaceLogged && <span className="ml-auto text-xs font-normal text-muted-foreground">sets logged</span>}
+            {loggedSets > 0 && !allowReplaceLogged && <span className="ml-auto text-[13px] font-normal text-muted-foreground">sets logged</span>}
           </button>
           <button type="button" className={item} onClick={() => run(() => moveExercise({ id: ex.id, direction: "up" }))} disabled={isFirst || pending}>
             <ArrowUp className="size-5" aria-hidden /> Move up
@@ -93,7 +95,7 @@ export function ExerciseActions({
             </button>
           )}
           <button type="button" className={item} onClick={() => setView("rest")}>
-            <Timer className="size-5" aria-hidden /> Rest timer <span className="ml-auto text-sm font-normal text-muted-foreground">{formatRest(ex.restSeconds)}</span>
+            <Timer className="size-5" aria-hidden /> Rest timer <span className="ml-auto text-sm font-normal text-muted-foreground tabular-nums">{formatRest(ex.restSeconds)}</span>
           </button>
           <button type="button" className={item} onClick={() => setView("note")}>
             <NotebookPen className="size-5" aria-hidden /> {ex.notes ? "Edit note" : "Add note"}
@@ -105,17 +107,17 @@ export function ExerciseActions({
               role="switch"
               checked={showRpe}
               onChange={(e) => setShowRpe(e.target.checked)}
-              className="ml-auto size-5 accent-[var(--brand)]"
+              className="ml-auto size-5 rounded-[6px] accent-(--brand)"
             />
           </label>
-          <button type="button" className={cn(item, "text-destructive hover:bg-destructive/5")} onClick={() => setView("remove")}>
+          <button type="button" className={cn(item, "text-danger-text hover:bg-danger-soft [&>svg]:text-danger-text")} onClick={() => setView("remove")}>
             <Trash2 className="size-5" aria-hidden /> Remove exercise
           </button>
         </div>
       )}
 
       {view === "rest" && (
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <div className="grid grid-cols-4 gap-2" role="group" aria-label="Rest time">
             {REST_CHOICES.map((s) => (
               <button
@@ -123,50 +125,52 @@ export function ExerciseActions({
                 type="button"
                 onClick={() => setRest(s)}
                 aria-pressed={rest === s}
-                className={cn("h-11 rounded-lg border text-sm font-medium tabular-nums", rest === s && "border-primary bg-primary text-primary-foreground")}
+                className={cn(
+                  "h-11 rounded-lg border text-sm font-medium tabular-nums transition-colors duration-(--dur-fast) active:scale-[0.98]",
+                  rest === s ? "border-transparent bg-foreground text-background" : "border-border-strong/40 bg-card hover:bg-surface-2",
+                )}
               >
                 {s === 0 ? "Off" : formatRest(s)}
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4" />
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-5 shrink-0 rounded-[6px] accent-(--brand)" />
             Use this for {ex.name} in future workouts
           </label>
-          <Button className="h-11" disabled={pending} onClick={() => run(() => setRestTime({ id: ex.id, restSeconds: rest, remember }))}>
+          <Button size="lg" disabled={pending} onClick={() => run(() => setRestTime({ id: ex.id, restSeconds: rest, remember }))}>
             Save rest time
           </Button>
         </div>
       )}
 
       {view === "note" && (
-        <div className="grid gap-3">
-          <textarea
+        <div className="grid gap-4">
+          <Textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={300}
             rows={3}
             aria-label="Exercise note"
             placeholder="Seat height 4, pause at the bottom…"
-            className="rounded-xl border bg-background px-3 py-2 text-base"
           />
-          <Button className="h-11" disabled={pending} onClick={() => run(() => updateExerciseNote({ id: ex.id, notes: note }))}>
+          <Button size="lg" disabled={pending} onClick={() => run(() => updateExerciseNote({ id: ex.id, notes: note }))}>
             Save note
           </Button>
         </div>
       )}
 
       {view === "remove" && (
-        <div className="grid gap-3">
-          <p className="text-sm">
+        <div className="grid gap-3 rounded-xl bg-danger-soft p-4">
+          <p className="text-sm font-medium">
             Remove {ex.name}
             {loggedSets > 0 ? ` and its ${loggedSets} logged ${loggedSets === 1 ? "set" : "sets"}` : ""} from this workout?
           </p>
-          <div className="flex gap-2">
-            <Button variant="outline" className="h-11 flex-1" onClick={() => setView("menu")}>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" onClick={() => setView("menu")}>
               Keep it
             </Button>
-            <Button variant="destructive" className="h-11 flex-1" disabled={pending} onClick={() =>
+            <Button variant="destructive-solid" disabled={pending} onClick={() =>
                 run(async () => {
                   const r = await removeExercise({ id: ex.id });
                   if (r.ok) onRemoved?.();
@@ -180,7 +184,7 @@ export function ExerciseActions({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm font-medium text-danger-text">
           {error}
         </p>
       )}

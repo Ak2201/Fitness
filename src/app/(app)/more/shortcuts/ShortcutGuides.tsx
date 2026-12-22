@@ -150,6 +150,36 @@ export function ShortcutGuides({ baseUrl }: { baseUrl: string }) {
         <li>
           Add <b>Get Dictionary Value</b> (<Code>message</Code>) and <b>Show Notification</b> with it, so you see &quot;Synced … 9,812 steps, 1 new workout.&quot;
         </li>
+        {/* Phase 16: save workouts logged on the phone to Apple Health (src/app/api/shortcuts/health/{pending,saved}). */}
+        <li>
+          <b>Save phone workouts to Health (optional).</b> The next steps ask the app for workouts you logged on your phone that aren&apos;t in Health yet, and save each one.
+        </li>
+        <Request baseUrl={baseUrl} path="/api/shortcuts/health/pending" fields={[["Number", "weightKg", "the Weight Health Samples (optional, for a closer calorie estimate)"]]} />
+        <li>
+          Add <b>Get Dictionary Value</b>: get Value for <Code>workouts</Code> in Contents of URL.
+        </li>
+        <li>
+          Add <b>Repeat with Each</b> over that Dictionary Value. Inside the repeat, add:
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>
+              Three <b>Get Dictionary Value</b> actions on the Repeat Item: <Code>start</Code>, <Code>end</Code> and <Code>kcal</Code>.
+            </li>
+            <li>
+              <b>Log Workout</b>: Type <b>Traditional Strength Training</b>, Start Date = start, End Date = end, Calories = kcal. Keep this type even for cardio days, so the
+              app recognises the workout when it comes back from Health.
+            </li>
+            <li>
+              <b>Get Contents of URL</b>: <Url baseUrl={baseUrl} path="/api/shortcuts/health/saved" />, Method <b>POST</b>, the same Authorization header, Request Body{" "}
+              <b>JSON</b> with Text <Code>id</Code> = Repeat Item → <Code>id</Code>. This marks it as saved, so it&apos;s never saved twice.
+            </li>
+          </ul>
+        </li>
+        <li className="text-muted-foreground">
+          Only workouts finished in the last 3 days are offered. Workouts from the FitPlan watch app are left out (the watch saves them itself), and so are imported ones. The
+          calories are an estimate from the workout&apos;s length and your weight; if you wear an Apple Watch at the gym, you can leave Calories empty, as the Watch already
+          measures your energy. Nothing is counted twice: when this sync or a full Health export brings a saved workout back, a strength workout starting within 3 minutes of a
+          gym session in the app is treated as that session.
+        </li>
         <li>Run it once by hand (tap ▶) and allow Health access when asked.</li>
         <li>
           <b>When you open the app:</b> in the app go to <b>Activity</b> and turn on <b>Sync when I open the app</b>. The app hands over to Shortcuts for a second (at most

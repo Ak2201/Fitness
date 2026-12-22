@@ -220,10 +220,11 @@ export function ProfileForm({ initial, today, preferFeet }: { initial: ProfileVa
                   inputMode="decimal"
                   value={cm}
                   onChange={(e) => {
-                  setHeightTouched(true);
-                  setCm(e.target.value);
-                }}
-                        aria-invalid={errors.height ? true : undefined}
+                    setHeightTouched(true);
+                    setCm(e.target.value);
+                  }}
+                  className="pr-12"
+                  aria-invalid={errors.height ? true : undefined}
                   aria-describedby={describedBy("height")}
                 />
                 <span className={suffix}>cm</span>

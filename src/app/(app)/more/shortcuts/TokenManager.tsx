@@ -3,10 +3,13 @@
 import { Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { SectionHeader } from "@/components/layout/SectionHeader";
 import { LocalTime } from "@/components/LocalTime";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { caption, cardSection, fieldErrorText, insetBlock } from "../styles";
 import { createAccessToken, revokeAccessToken } from "./actions";
 
 interface TokenRow {
@@ -56,62 +59,62 @@ export function TokenManager({ tokens }: { tokens: TokenRow[] }) {
     });
 
   return (
-    <section className="grid gap-4 rounded-xl border bg-card p-4" aria-labelledby="keys-h">
-      <div>
-        <h2 id="keys-h" className="flex items-center gap-2 font-semibold">
-          <KeyRound className="size-4" aria-hidden /> Your keys
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+    <section className={cardSection} aria-labelledby="keys-h">
+      <div className="grid gap-1">
+        <SectionHeader id="keys-h" icon={KeyRound} title="Your keys" />
+        <p className="text-sm text-muted-foreground">
           A shortcut proves it&apos;s you with a key. Anyone with the key can log weight, food and activity to your account (but can&apos;t read
           anything), so keep it private and revoke it if a phone is lost.
         </p>
       </div>
 
       {fresh && (
-        <div role="status" className="grid gap-2 rounded-lg border border-emerald-500/50 bg-emerald-500/5 p-3">
-          <p className="text-sm font-medium">Copy your new key now. It won&apos;t be shown again.</p>
-          <code className="block select-all break-all rounded-md bg-background p-2 font-mono text-xs" aria-label="New key">
+        <Card variant="tint" tone="warning" role="status" className="gap-3">
+          <p className="text-sm font-medium text-foreground">Copy your new key now. It won&apos;t be shown again.</p>
+          <code className="block rounded-lg bg-card p-3 font-mono text-sm break-all select-all" aria-label="New key">
             {fresh}
           </code>
           <div className="flex gap-2">
-            <Button type="button" className="h-10 flex-1" onClick={copy}>
+            <Button type="button" variant="secondary" className="flex-1 bg-card" onClick={copy}>
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? "Copied" : "Copy key"}
             </Button>
-            <Button type="button" variant="ghost" className="h-10" onClick={() => setFresh(null)}>
+            <Button type="button" variant="ghost" onClick={() => setFresh(null)}>
               Done
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className={caption}>
             In each shortcut, the Authorization header is: <span className="font-mono">Bearer</span> followed by a space and this key.
           </p>
-        </div>
+        </Card>
       )}
 
       {tokens.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70">
           {tokens.map((t) => (
-            <li key={t.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+            <li key={t.id} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm">
               {confirming === t.id ? (
                 <>
-                  <span className="flex-1">Revoke &quot;{t.name}&quot;? Shortcuts using it stop working.</span>
-                  <button type="button" className="h-9 rounded-lg border px-3" onClick={() => setConfirming(null)}>
-                    Keep
-                  </button>
-                  <button type="button" className="h-9 rounded-lg bg-destructive px-3 text-white" disabled={pending} onClick={() => revoke(t.id)}>
-                    Revoke
-                  </button>
+                  <span className="min-w-0 flex-1 basis-40">Revoke &quot;{t.name}&quot;? Shortcuts using it stop working.</span>
+                  <span className="flex shrink-0 gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(null)}>
+                      Keep
+                    </Button>
+                    <Button type="button" variant="destructive-solid" size="sm" disabled={pending} onClick={() => revoke(t.id)}>
+                      Revoke
+                    </Button>
+                  </span>
                 </>
               ) : (
                 <>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{t.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="truncate text-[15px] leading-5 font-medium">{t.name}</p>
+                    <p className={caption}>
                       <span className="font-mono">fp_{t.prefix}…</span> · made <LocalTime iso={t.created_at} /> · last used <LocalTime iso={t.last_used_at} />
                     </p>
                   </div>
-                  <button type="button" onClick={() => setConfirming(t.id)} className="grid size-10 place-items-center text-muted-foreground" aria-label={`Revoke ${t.name}`}>
-                    <Trash2 className="size-4" aria-hidden />
-                  </button>
+                  <Button type="button" variant="destructive" size="icon-sm" onClick={() => setConfirming(t.id)} aria-label={`Revoke ${t.name}`}>
+                    <Trash2 aria-hidden />
+                  </Button>
                 </>
               )}
             </li>
@@ -119,17 +122,17 @@ export function TokenManager({ tokens }: { tokens: TokenRow[] }) {
         </ul>
       )}
 
-      <form onSubmit={create} className="flex items-end gap-2">
-        <div className="grid flex-1 gap-1.5">
+      <form onSubmit={create} className={`${insetBlock} flex items-end gap-2`}>
+        <div className="grid min-w-0 flex-1 gap-1.5">
           <Label htmlFor="key-name">New key for</Label>
-          <Input id="key-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="h-11 text-base" />
+          <Input id="key-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
         </div>
-        <Button type="submit" className="h-11" disabled={pending || !name.trim()}>
+        <Button type="submit" size="lg" disabled={pending || !name.trim()}>
           Make a key
         </Button>
       </form>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className={fieldErrorText}>
           {error}
         </p>
       )}

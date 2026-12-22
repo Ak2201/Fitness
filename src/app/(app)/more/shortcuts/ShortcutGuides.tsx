@@ -1,7 +1,8 @@
 import { ChevronDown } from "lucide-react";
+import { SectionHeader } from "@/components/layout/SectionHeader";
 
 const Url = ({ baseUrl, path }: { baseUrl: string; path: string }) => <span className="break-all font-mono text-xs">{`${baseUrl}${path}`}</span>;
-const Code = ({ children }: { children: React.ReactNode }) => <span className="rounded bg-muted px-1 font-mono text-xs">{children}</span>;
+const Code = ({ children }: { children: React.ReactNode }) => <span className="rounded bg-surface-2 px-1 font-mono text-xs">{children}</span>;
 const Request = ({ baseUrl, path, fields }: { baseUrl: string; path: string; fields: [string, string, string][] }) => (
     <li>
       Add <b>Get Contents of URL</b>. URL: <Url baseUrl={baseUrl} path={path} />. Tap the arrow to show more, then:
@@ -34,16 +35,20 @@ const ShowReply = () => (
       </li>
     </>
   );
+/** Steps are numbered by a CSS counter, each number in a 24 px circle. */
+const STEPS =
+  "grid gap-3 px-4 pb-4 text-sm [counter-reset:step] *:relative *:min-h-6 *:pl-9 *:[counter-increment:step] *:before:absolute *:before:top-0 *:before:left-0 *:before:grid *:before:size-6 *:before:place-items-center *:before:rounded-full *:before:bg-surface-2 *:before:text-xs *:before:font-semibold *:before:text-foreground *:before:tabular-nums *:before:content-[counter(step)]";
+
 const Guide = ({ id, title, intro, children }: { id?: string; title: string; intro: string; children: React.ReactNode }) => (
-    <details id={id} className="group scroll-mt-20 rounded-xl border bg-card">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium">
-        <span className="flex-1">
+    <details id={id} className="group scroll-mt-20 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 text-[15px] leading-5 font-medium transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
           {title}
-          <span className="block text-sm font-normal text-muted-foreground">{intro}</span>
+          <span className="block text-[13px] leading-[18px] font-normal text-muted-foreground">{intro}</span>
         </span>
-        <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--dur-base) group-open:rotate-180" aria-hidden />
       </summary>
-      <ol className="grid list-decimal gap-2 px-4 pb-4 pl-9 text-sm">{children}</ol>
+      <ol className={STEPS}>{children}</ol>
     </details>
   );
 
@@ -51,9 +56,7 @@ const Guide = ({ id, title, intro, children }: { id?: string; title: string; int
 export function ShortcutGuides({ baseUrl }: { baseUrl: string }) {
   return (
     <section className="grid gap-3" aria-labelledby="guides-h">
-      <h2 id="guides-h" className="font-semibold">
-        Set up a shortcut (about 5 minutes each)
-      </h2>
+      <SectionHeader id="guides-h" title="Set up a shortcut (about 5 minutes each)" />
       <p className="text-sm text-muted-foreground">
         Make a key above first. In the Shortcuts app, tap <b>+</b> to make a new shortcut and add these actions in order. Search for each action by its name.
       </p>

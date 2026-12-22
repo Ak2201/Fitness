@@ -1,27 +1,25 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
 import { getLatestPlan, getTrainingSchedule } from "@/lib/plans/queries";
 import type { CardioPlan, CardioType } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
 import { CARDIO_TYPES } from "@/lib/validation/onboarding";
+import { pageGrid } from "../styles";
 import { ScheduleForm } from "./ScheduleForm";
 
 export const metadata: Metadata = { title: "Schedule" };
 
 export default function SchedulePage() {
   return (
-    <div className="grid gap-5">
-      <Link href="/more" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" aria-hidden /> More
-      </Link>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Your training days</h1>
-        <p className="mt-1 text-sm text-muted-foreground">When you can go to the gym, and which days you do each kind of cardio.</p>
-      </div>
+    <div className={pageGrid}>
+      <PageHeader
+        title="Your training days"
+        description="When you can go to the gym, and which days you do each kind of cardio."
+        back={{ href: "/more", label: "More" }}
+      />
       <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
         <ScheduleContent />
       </Suspense>

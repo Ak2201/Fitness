@@ -137,6 +137,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"fasting_logs": {
+                  Row: {
+                    "created_at": string,"ended_at": string | null,"goal_hours": number,"id": string,"started_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"ended_at"?: string | null,"goal_hours": number,"id"?: string,"started_at": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"ended_at"?: string | null,"goal_hours"?: number,"id"?: string,"started_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"food_logs": {
                   Row: {
                     "brand": string | null,"calories": number,"carbs_g": number,"created_at": string,"fat_g": number,"grams_per_unit": number | null,"id": string,"logged_on": string,"meal": string,"name": string,"note": string | null,"protein_g": number,"quantity": number,"source": string,"source_id": string | null,"source_url": string | null,"unit": string,"unit_carbs": number,"unit_fat": number,"unit_fiber_g": number | null,"unit_kcal": number,"unit_protein": number,"unit_sodium_mg": number | null,"unit_sugar_g": number | null,"updated_at": string,"user_id": string

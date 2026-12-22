@@ -350,6 +350,19 @@ describe.skipIf(!canRun)("RLS isolation", () => {
     });
   });
 
+  describe("Fasting (Phase 13)", () => {
+    it("fasting logs: owner only", async () => {
+      expect((await a.from("fasting_logs").insert({ user_id: userA, started_at: new Date(Date.now() - 3600_000).toISOString(), goal_hours: 16 })).error).toBeNull();
+      expect((await a.from("fasting_logs").select("user_id")).data).toHaveLength(1);
+      expect((await b.from("fasting_logs").select("user_id")).data).toEqual([]);
+      expect((await anon.from("fasting_logs").select("user_id")).data ?? []).toEqual([]);
+      expect((await b.from("fasting_logs").insert({ user_id: userA, started_at: new Date().toISOString(), goal_hours: 16 })).error).not.toBeNull();
+      await b.from("fasting_logs").update({ ended_at: new Date().toISOString() }).eq("user_id", userA);
+      await b.from("fasting_logs").delete().eq("user_id", userA);
+      expect((await a.from("fasting_logs").select("ended_at")).data).toEqual([{ ended_at: null }]);
+    });
+  });
+
   describe("Body progress (measurements, photos and their files)", () => {
     const photoPath = () => `${userA}/${randomUUID()}.jpg`;
     let pathA = "";

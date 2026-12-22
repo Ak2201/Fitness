@@ -19,6 +19,7 @@ export const EXPORT_TABLES: { table: Table; order: string; filter?: "own_exercis
   { table: "food_logs", order: "created_at" },
   { table: "custom_foods", order: "created_at" },
   { table: "water_logs", order: "created_at" },
+  { table: "fasting_logs", order: "started_at" },
   { table: "saved_meals", order: "created_at" },
   { table: "workout_logs", order: "started_at" },
   { table: "workout_exercises", order: "id" },

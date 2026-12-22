@@ -727,8 +727,12 @@ export function ExerciseCard({
               {header[k]}
             </span>
           ))}
+          {stopwatch && (
+            <span className="flex justify-center" aria-label="Stopwatch">
+              <Timer className="size-3.5" aria-hidden />
+            </span>
+          )}
           {showRpe && <span className="text-center">RPE</span>}
-          {stopwatch && <span className="sr-only">Stopwatch</span>}
           <span className="flex justify-center" aria-label="Done">
             <Check className="size-3.5" strokeWidth={3} aria-hidden />
           </span>
@@ -749,7 +753,7 @@ export function ExerciseCard({
             next={i === nextIndex}
             records={records.get(row.key) ?? []}
             waiting={row.savedId === QUEUED && !row.dirty && outbox.isQueued(keyFor(row))}
-            onChange={(patch) => update(i, { ...patch, dirty: true, error: null })}
+            onChange={(patch) => update(i, { ...patch, dirty: true, error: null, confirmZero: false })}
             onSave={() => (!editing && isDone(row) ? uncheck(i) : save(i))}
             onConfirmZero={(yes) => (yes ? void save(i, { allowZero: true }) : update(i, { confirmZero: false }))}
             onCopyPrevious={(p) => copyPrevious(i, p)}

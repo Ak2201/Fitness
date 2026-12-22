@@ -55,6 +55,21 @@ export function planSuperset(list: readonly SupersetItem[], anchorId: string, pi
 }
 
 /**
+ * Order after taking `id` out of its superset: if it sat between other members, it moves to just after the group's
+ * last member so the group stays together. Returns null when nothing needs to move.
+ */
+export function ungroupOrder(list: readonly SupersetItem[], id: string): string[] | null {
+  const me = list.find((e) => e.id === id);
+  if (!me || me.group === null) return null;
+  const rest = list.filter((e) => e.id !== id);
+  const last = rest.map((e) => e.group).lastIndexOf(me.group);
+  const first = rest.findIndex((e) => e.group === me.group);
+  const at = list.indexOf(me);
+  if (first === -1 || at <= first || at > last) return null;
+  return [...rest.slice(0, last + 1), me, ...rest.slice(last + 1)].map((e) => e.id);
+}
+
+/**
  * After a set in a superset member `from`, the member to go to next: the following one (wrapping round) that still
  * has a set to log. `open[i]` says whether member i has one. Null when no other member has.
  */

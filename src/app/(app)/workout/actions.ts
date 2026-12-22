@@ -16,7 +16,7 @@ import { prependWarmups, warmupSets, type WarmupSet } from "@/lib/workouts/warmu
 import { getUnits } from "@/lib/units/queries";
 import { addedExerciseRest } from "@/lib/workouts/liveLogger";
 import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
-import { planSuperset } from "@/lib/workouts/supersets";
+import { planSuperset, ungroupOrder } from "@/lib/workouts/supersets";
 import { pinNoteSchema, restTimesSchema, supersetWithSchema } from "@/lib/validation/liveWorkout";
 import {
   addExerciseSchema,
@@ -337,6 +337,12 @@ export async function setSuperset(input: unknown): Promise<ActionResult> {
     await supabase.from("workout_exercises").update({ superset_group: null }).eq("id", me.id);
     const left = list.filter((e) => e.id !== me.id && e.superset_group === group);
     if (group !== null && left.length === 1) await supabase.from("workout_exercises").update({ superset_group: null }).eq("id", left[0].id);
+    // Taken from the middle of a superset: move it after the group so the others stay together.
+    const order = ungroupOrder(list.map((e) => ({ id: e.id, group: e.superset_group })), me.id);
+    if (order) {
+      const position = new Map(list.map((e) => [e.id, e.position]));
+      await Promise.all(order.map((id, k) => (position.get(id) === k + 1 ? null : supabase.from("workout_exercises").update({ position: k + 1 }).eq("id", id))));
+    }
     return { ok: true };
   }
   const next = list[i + 1];

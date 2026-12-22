@@ -221,6 +221,20 @@ describe("zero reps", () => {
     expect(saveSet).not.toHaveBeenCalled();
   });
 
+  it("changing the row after the question takes it away (it never saves other values as 0)", async () => {
+    const user = userEvent.setup();
+    renderLogger([bench]);
+    const reps = screen.getByLabelText("Barbell Bench Press set 1 reps");
+    await user.type(reps, "0");
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+    await screen.findByRole("alertdialog");
+    await user.clear(reps);
+    await user.type(reps, "5");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save Barbell Bench Press set 1" }));
+    await waitFor(() => expect(saveSet).toHaveBeenCalledWith(expect.objectContaining({ reps: 5 })));
+  });
+
   it("Finish's 'Log them' doesn't save a 0-rep set without asking either", async () => {
     const user = userEvent.setup();
     renderLogger([{ ...bench, targetSets: 1, targets: [bench.targets[0]] }]);

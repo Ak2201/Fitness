@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lowestFreeGroup, nextSupersetMember, planSuperset } from "./supersets";
+import { lowestFreeGroup, nextSupersetMember, planSuperset, ungroupOrder } from "./supersets";
 
 const list = (...groups: (number | null)[]) => groups.map((group, i) => ({ id: String.fromCharCode(97 + i), group }));
 
@@ -57,5 +57,17 @@ describe("nextSupersetMember", () => {
     expect(nextSupersetMember([true, false, true], 0)).toBe(2);
     expect(nextSupersetMember([false, false, true], 2)).toBeNull();
     expect(nextSupersetMember([true], 0)).toBeNull();
+  });
+});
+
+describe("ungroupOrder", () => {
+  it("moves an exercise taken from the middle of a superset to just after it", () => {
+    expect(ungroupOrder(list(1, 1, 1, null), "b")).toEqual(["a", "c", "b", "d"]);
+  });
+  it("leaves the order alone at either end, outside a group, or for unknown ids", () => {
+    expect(ungroupOrder(list(1, 1, 1), "a")).toBeNull();
+    expect(ungroupOrder(list(1, 1, 1), "c")).toBeNull();
+    expect(ungroupOrder(list(null, 1, 1), "a")).toBeNull();
+    expect(ungroupOrder(list(1, 1), "z")).toBeNull();
   });
 });

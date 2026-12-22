@@ -52,7 +52,7 @@ export function parseRange(query: { from?: string | null; to?: string | null }, 
 export type ApiError = { status: 400 | 401 | 403 | 429 | 500; message: string };
 
 /** Maps a database error code (never PostgREST's HTTP status, which differs for anon callers) to a reply. */
-export function apiErrorFor(error: { code?: string } | null | undefined): ApiError {
+export function apiErrorFor(error: { code?: string; message?: string } | null | undefined): ApiError {
   switch (error?.code) {
     case "28000":
       return { status: 401, message: "This key isn't valid. Make a new one under More → Shortcuts." };

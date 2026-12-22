@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { requireUser } from "@/lib/auth/session";
 import { pageGrid } from "../styles";
+import { ApiGuide } from "./ApiGuide";
 import { ShortcutGuides } from "./ShortcutGuides";
 import { TokenManager } from "./TokenManager";
 
@@ -28,7 +29,7 @@ export default function ShortcutsPage() {
 async function ShortcutsContent() {
   const { supabase } = await requireUser();
   const [{ data: tokens }, h] = await Promise.all([
-    supabase.from("access_tokens").select("id, name, prefix, created_at, last_used_at").order("created_at", { ascending: false }),
+    supabase.from("access_tokens").select("id, name, prefix, created_at, last_used_at, can_read").order("created_at", { ascending: false }),
     headers(),
   ]);
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
@@ -37,6 +38,8 @@ async function ShortcutsContent() {
     <>
       <TokenManager tokens={tokens ?? []} />
       <ShortcutGuides baseUrl={`${proto}://${host}`} />
+      {/* Read API (Phase 16) */}
+      <ApiGuide baseUrl={`${proto}://${host}`} />
     </>
   );
 }

@@ -266,6 +266,8 @@ const F = {
   more: { font: "sans", size: 28, weight: 500 },
   footer: { font: "sans", size: 26, weight: 500 },
 } satisfies Record<string, FontSpec>;
+/** Every face and weight the card uses (the component loads these before measuring). */
+export const CARD_FONTS: readonly FontSpec[] = Object.values(F);
 
 const ROW_H = 100;
 const MORE_H = 60;

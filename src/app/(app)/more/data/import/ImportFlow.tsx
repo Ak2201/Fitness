@@ -16,6 +16,7 @@ import type { Units } from "@/lib/units";
 import {
   buildImportPayload,
   chunkWorkouts,
+  countFittingSets,
   LAYOUT_LABELS,
   MAX_FILE_BYTES,
   parseWorkoutCsv,
@@ -25,7 +26,7 @@ import {
   type ParsedSet,
   type ParseResult,
 } from "@/lib/workouts/csvImport";
-import { createMatcher, guessCustomExercise, type ExerciseMatch, type LibraryExercise } from "@/lib/workouts/csvImportMatch";
+import { createMatcher, guessCustomExercise, guessTrackingType, type ExerciseMatch, type LibraryExercise } from "@/lib/workouts/csvImportMatch";
 import { TRACKING_LABELS, TRACKING_TYPES, type TrackingType } from "@/lib/workouts/tracking";
 import { cn } from "@/lib/utils";
 import { caption, cardSection, insetBlock } from "../../styles";
@@ -53,6 +54,8 @@ type Stage =
   | { name: "failed"; batchId: string; totals: Totals; error: string };
 
 const MUSCLE_LABEL = (m: Muscle) => (m === "lower_back" ? "Lower back" : m === "rear_delts" ? "Rear delts" : m[0].toUpperCase() + m.slice(1));
+const customName = (name: string) => name.trim().slice(0, 80);
+const canCreate = (name: string) => name.trim().length >= 2;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 export function ImportFlow({ library, custom, units, timeZone }: { library: LibraryExercise[]; custom: LibraryExercise[]; units: Units; timeZone: string | null }) {
@@ -118,17 +121,23 @@ export function ImportFlow({ library, custom, units, timeZone }: { library: Libr
     if (!c || c.kind === "skip") return null;
     return c.kind === "slug" ? c.slug : (resolved[name] ?? null);
   };
+  const typeBySlug = useMemo(() => new Map([...custom, ...library].map((e) => [e.slug, e.trackingType])), [custom, library]);
 
   // Placeholder slugs for exercises still to be created, so the preview counts are right.
   const preview = useMemo(() => {
     if (!result) return null;
     const pending: Record<string, string> = {};
+    const pendingTypes = new Map<string, TrackingType>();
     Object.entries(choices).forEach(([name, c], i) => {
-      if (c.kind === "custom") pending[name] = `new-${i}`;
+      if (c.kind === "custom" && canCreate(name)) {
+        pending[name] = `new-${i}`;
+        pendingTypes.set(`new-${i}`, c.trackingType);
+      }
     });
-    return buildImportPayload(result.workouts, slugFor(pending), zone);
+    const payload = buildImportPayload(result.workouts, slugFor(pending), zone);
+    return { ...payload, ...countFittingSets(payload.workouts, (slug) => typeBySlug.get(slug) ?? pendingTypes.get(slug)) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, choices, zone]);
+  }, [result, choices, zone, typeBySlug]);
 
   // A retry keeps the same batch id, so "Undo this import" covers every part; parts already saved are skipped.
   const runImport = async (retryBatchId?: string) => {
@@ -140,16 +149,17 @@ export function ImportFlow({ library, custom, units, timeZone }: { library: Libr
     // 1. Custom exercises for the names the user chose to keep.
     const usedNames = new Set(result.workouts.flatMap((w) => w.exercises.map((e) => e.name)));
     const toCreate = Object.entries(choices).flatMap(([name, c]) =>
-      c.kind === "custom" && usedNames.has(name)
-        ? [{ name: name.trim().slice(0, 80), primaryMuscle: c.primaryMuscle, equipment: c.equipment, mechanic: c.mechanic, trackingType: c.trackingType }]
+      c.kind === "custom" && usedNames.has(name) && canCreate(name)
+        ? [{ name: customName(name), primaryMuscle: c.primaryMuscle, equipment: c.equipment, mechanic: c.mechanic, trackingType: c.trackingType }]
         : [],
     );
-    let resolved: Record<string, string> = {};
-    if (toCreate.length) {
-      const created = await createImportExercises({ exercises: toCreate });
+    const createdSlugs: Record<string, string> = {};
+    for (let i = 0; i < toCreate.length; i += 200) {
+      const created = await createImportExercises({ exercises: toCreate.slice(i, i + 200) });
       if (!created.ok) return setStage({ name: "failed", batchId, totals, error: created.error });
-      resolved = Object.fromEntries(Object.entries(choices).flatMap(([name]) => (created.slugs[name.trim().slice(0, 80)] ? [[name, created.slugs[name.trim().slice(0, 80)]]] : [])));
+      Object.assign(createdSlugs, created.slugs);
     }
+    const resolved = Object.fromEntries(Object.keys(choices).flatMap((name) => (createdSlugs[customName(name)] ? [[name, createdSlugs[customName(name)]]] : [])));
 
     // 2. Workouts in batches.
     const payload = buildImportPayload(result.workouts, slugFor(resolved), zone);
@@ -164,14 +174,14 @@ export function ImportFlow({ library, custom, units, timeZone }: { library: Libr
       totals.future += r.future;
       totals.invalidSets += r.invalidSets;
     }
-    totals.invalidSets += payload.skippedSets - countSkippedByChoice();
+    totals.invalidSets += Math.max(0, payload.skippedSets - countSkippedByChoice());
     setStage({ name: "done", batchId, totals, undone: false });
   };
 
   // Sets the user chose to skip aren't "couldn't import"; only limit drops are.
   const countSkippedByChoice = () => {
     let n = 0;
-    for (const w of result?.workouts ?? []) for (const e of w.exercises) if (choices[e.name]?.kind === "skip") n += e.sets.length;
+    for (const w of result?.workouts ?? []) for (const e of w.exercises) if (choices[e.name]?.kind === "skip" || (choices[e.name]?.kind === "custom" && !canCreate(e.name))) n += e.sets.length;
     return n;
   };
 
@@ -180,7 +190,7 @@ export function ImportFlow({ library, custom, units, timeZone }: { library: Libr
     const r = await undoImport({ batchId });
     if (!r.ok) return setUndoState({ pending: false, error: r.error });
     setUndoState({ pending: false, error: null });
-    setStage((s) => (s.name === "done" ? { ...s, undone: true, totals: { ...s.totals, workouts: r.deleted } } : s));
+    setStage((s) => (s.name === "done" || s.name === "failed" ? { name: "done", batchId: s.batchId, undone: true, totals: { ...s.totals, workouts: r.deleted } } : s));
   };
 
   const reset = () => {
@@ -377,7 +387,7 @@ export function ImportFlow({ library, custom, units, timeZone }: { library: Libr
               <SectionHeader id="import-preview-h" title="Ready to import" />
               <StatGrid cols={2} aria-label="What will be imported">
                 <StatTile label="Workouts" value={preview.workouts.length.toLocaleString("en-US")} />
-                <StatTile label="Sets" value={preview.workouts.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets.length, 0), 0).toLocaleString("en-US")} />
+                <StatTile label="Sets" value={preview.fit.toLocaleString("en-US")} />
               </StatGrid>
               <ul className={cn(caption, "grid list-disc gap-1 pl-5")}>
                 {result.firstDate && result.lastDate && (
@@ -386,6 +396,7 @@ export function ImportFlow({ library, custom, units, timeZone }: { library: Libr
                   </li>
                 )}
                 {preview.skippedSets > 0 && <li>{plural(preview.skippedSets, "set")} left out (skipped exercises or over the limits).</li>}
+                {preview.unfit > 0 && <li>{plural(preview.unfit, "set")} don&apos;t fit how the chosen exercise is measured and will be left out.</li>}
                 {result.duplicateSets > 0 && <li>{plural(result.duplicateSets, "repeated row")} counted once.</li>}
                 {result.skippedRows > 0 && <li>{plural(result.skippedRows, "row")} without a date, exercise or values ignored.</li>}
                 <li>Workouts already in your history (same start and name) are skipped, so importing twice is safe.</li>
@@ -420,6 +431,7 @@ function ExerciseReview({
   nameOf: Map<string, string>;
   setsByName: Map<string, ParsedSet[]>;
 }) {
+  const typeBySlug = new Map([...custom, ...library].map((e) => [e.slug, e.trackingType]));
   const attention = names.filter((n) => matches[n.name]?.kind === "fuzzy" || matches[n.name]?.kind === "none");
   const matched = names.filter((n) => !attention.includes(n));
   const row = (n: { name: string; sets: number }, i: number) => (
@@ -434,6 +446,8 @@ function ExerciseReview({
       library={library}
       custom={custom}
       nameOf={nameOf}
+      typeOf={(slug) => typeBySlug.get(slug)}
+      fileType={guessTrackingType(setsByName.get(n.name) ?? [])}
       guess={() => guessCustomExercise(n.name, setsByName.get(n.name) ?? [])}
     />
   );
@@ -466,6 +480,8 @@ function ExerciseRow({
   library,
   custom,
   nameOf,
+  typeOf,
+  fileType,
   guess,
 }: {
   index: number;
@@ -477,8 +493,11 @@ function ExerciseRow({
   library: LibraryExercise[];
   custom: LibraryExercise[];
   nameOf: Map<string, string>;
+  typeOf: (slug: string) => TrackingType | undefined;
+  fileType: TrackingType;
   guess: () => ReturnType<typeof guessCustomExercise>;
 }) {
+  const chosenType = choice?.kind === "slug" ? typeOf(choice.slug) : undefined;
   const id = `import-ex-${index}`;
   const value = !choice ? "skip" : choice.kind === "slug" ? `slug:${choice.slug}` : choice.kind;
   const status =
@@ -547,6 +566,12 @@ function ExerciseRow({
             </NativeSelect>
           </div>
         </div>
+      )}
+      {chosenType && chosenType !== fileType && (
+        <p className="text-[13px] leading-[18px] text-warning-text">
+          This exercise is measured by {TRACKING_LABELS[chosenType].name.toLowerCase()}, but the file has {TRACKING_LABELS[fileType].name.toLowerCase()}. Values it
+          doesn&apos;t use are left out.
+        </p>
       )}
       {choice?.kind === "custom" && name.trim().length < 2 && <p className="text-[13px] text-danger-text">This name is too short to create. Pick an exercise or skip it.</p>}
     </li>

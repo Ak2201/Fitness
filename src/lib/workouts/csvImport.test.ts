@@ -7,6 +7,7 @@ import {
   buildImportRows,
   chunkWorkouts,
   cleanRpe,
+  countFittingSets,
   cleanSetValues,
   detectDateOrder,
   detectLayout,
@@ -59,6 +60,14 @@ describe("detectLayout", () => {
     const c = detectLayout(["Date", "Workout Name", "Exercise Name", "Weight", "Reps"]);
     expect(c?.layout).toBe("workout-sets");
     expect(c?.columns.start).toBe(0);
+  });
+
+  it("prefers the most specific header when two columns could be the same field", () => {
+    const d = detectLayout(["Workout #", "Date", "Workout", "Workout Name", "Exercise", "Exercise Name", "Reps"]);
+    expect(d?.columns).toMatchObject({ workout: 3, exercise: 5 });
+    // In a date-only log a "Duration" column is each set's time.
+    expect(detectLayout(["Date", "Exercise", "Duration"])?.columns).toMatchObject({ seconds: 2 });
+    expect(detectLayout(["Date", "Exercise", "Duration"])?.columns.workoutDuration).toBeUndefined();
   });
 
   it("refuses files without an exercise or any value column", () => {
@@ -384,6 +393,23 @@ describe("buildImportRows", () => {
     expect(rows.sets.find((s) => s.exercise_slug === "outdoor-run")).toMatchObject({ distance_m: 5200, duration_seconds: 1800 });
   });
 
+  it("dates each set at the workout's start (a second apart), so history and previous values stay in order", () => {
+    const rows = buildImportRows([payload[0]], ctx());
+    expect(rows.sets.slice(0, 3).map((s) => s.created_at)).toEqual(["2024-01-15T13:00:00.000Z", "2024-01-15T13:00:01.000Z", "2024-01-15T13:00:02.000Z"]);
+  });
+
+  it("drops out-of-range values instead of failing (150 reps, a run read in the wrong unit)", () => {
+    const w: ImportWorkoutInput = {
+      ...payload[0],
+      exercises: [
+        { slug: "barbell-bench-press", notes: null, superset: null, sets: [{ ...payload[0].exercises[0].sets[1], reps: 150 }, payload[0].exercises[0].sets[1]] },
+        { slug: "outdoor-run", notes: null, superset: null, sets: [{ setType: "normal", weightKg: null, reps: null, distanceM: 5_000_000, durationSeconds: 1800, rpe: null }] },
+      ],
+    };
+    const rows = buildImportRows([w], ctx());
+    expect(rows.counts).toMatchObject({ workouts: 1, sets: 1, invalidSets: 2 });
+  });
+
   it("uses the start time for both ends when the length is unknown", () => {
     const rows = buildImportRows([{ ...payload[0], finishedAt: null }], ctx());
     expect(rows.logs[0]).toMatchObject({ finished_at: rows.logs[0].started_at, duration_seconds: null });
@@ -435,5 +461,23 @@ describe("summariseImportBatches", () => {
       { batchId: "b", workouts: 1, firstDate: "2024-05-05", lastDate: "2024-05-05", importedAt: "2026-12-20T09:00:00Z" },
       { batchId: "a", workouts: 2, firstDate: "2023-06-01", lastDate: "2024-01-15", importedAt: "2026-12-01T10:00:02Z" },
     ]);
+  });
+});
+
+describe("countFittingSets", () => {
+  it("counts sets that fit their exercise's tracking type", () => {
+    const w: ImportWorkoutInput = {
+      name: "W",
+      notes: null,
+      startedAt: "2024-01-01T10:00:00.000Z",
+      finishedAt: null,
+      exercises: [
+        { slug: "pull-up", notes: null, superset: null, sets: [{ setType: "normal", weightKg: 20, reps: 8, distanceM: null, durationSeconds: null, rpe: null }] },
+        { slug: "plank", notes: null, superset: null, sets: [{ setType: "normal", weightKg: null, reps: 10, distanceM: null, durationSeconds: null, rpe: null }] },
+        { slug: "unknown", notes: null, superset: null, sets: [{ setType: "normal", weightKg: null, reps: 10, distanceM: null, durationSeconds: null, rpe: null }] },
+      ],
+    };
+    const types: Record<string, TrackingType> = { "pull-up": "bodyweight_reps", plank: "duration" };
+    expect(countFittingSets([w], (s) => types[s])).toEqual({ fit: 1, unfit: 2 });
   });
 });

@@ -121,27 +121,30 @@ type Field =
   | "workoutNotes"
   | "superset";
 
-/** Header words (lowercase, letters and digits only) for each field. */
+/**
+ * Header words (lowercase, letters and digits only) for each field, most specific first: when two columns
+ * could be the same field ("Workout #" and "Workout Name"), the one matching an earlier word wins.
+ */
 const SYNONYMS: Record<Field, string[]> = {
-  start: ["starttime", "start", "started", "startedat", "workoutstart", "datetime", "startdate"],
-  end: ["endtime", "end", "ended", "endedat", "finishtime", "finished", "finishedat", "enddate"],
-  date: ["date", "day", "workoutdate", "performedon"],
-  workout: ["title", "workoutname", "workout", "workouttitle", "routine", "routinename", "session", "sessionname"],
-  workoutDuration: ["duration", "workoutduration", "totalduration", "elapsedtime"],
-  exercise: ["exercisetitle", "exercisename", "exercise", "movement", "lift"],
-  setIndex: ["setindex", "setorder", "set", "setnumber", "setno"],
+  start: ["starttime", "startedat", "workoutstart", "startdate", "datetime", "start", "started"],
+  end: ["endtime", "endedat", "finishtime", "finishedat", "enddate", "end", "ended", "finished"],
+  date: ["date", "workoutdate", "performedon", "day"],
+  workout: ["workoutname", "workouttitle", "title", "routinename", "sessionname", "workout", "routine", "session"],
+  workoutDuration: ["workoutduration", "totalduration", "duration", "elapsedtime"],
+  exercise: ["exercisename", "exercisetitle", "exercise", "movement", "lift"],
+  setIndex: ["setorder", "setindex", "setnumber", "setno", "set"],
   setType: ["settype", "type"],
-  weight: ["weight", "load", "weightlifted"],
-  weightUnit: ["weightunit", "unit", "units", "weightunits"],
+  weight: ["weight", "weightlifted", "load"],
+  weightUnit: ["weightunit", "weightunits", "unit", "units"],
   reps: ["reps", "repetitions", "rep"],
   distance: ["distance"],
   distanceUnit: ["distanceunit", "distanceunits"],
-  seconds: ["seconds", "durationseconds", "time", "setduration", "timeseconds", "secs"],
+  seconds: ["durationseconds", "seconds", "setduration", "timeseconds", "secs", "time"],
   rpe: ["rpe"],
-  notes: ["notes", "note", "comment", "comments", "setnotes"],
+  notes: ["notes", "setnotes", "note", "comment", "comments"],
   exerciseNotes: ["exercisenotes", "exercisenote"],
-  workoutNotes: ["description", "workoutnotes", "workoutnote", "workoutdescription"],
-  superset: ["supersetid", "superset", "supersetgroup"],
+  workoutNotes: ["workoutnotes", "workoutnote", "workoutdescription", "description"],
+  superset: ["supersetid", "supersetgroup", "superset"],
 };
 
 const WEIGHT_UNIT_WORDS: Record<string, ImportWeightUnit> = { kg: "kg", kgs: "kg", kilograms: "kg", lb: "lb", lbs: "lb", pounds: "lb" };
@@ -183,19 +186,28 @@ export function detectLayout(header: string[], delimiter: "," | ";" | "\t" = ","
   const columns: Partial<Record<Field, number>> = {};
   let weightUnit: ImportWeightUnit | null = null;
   let distanceUnit: ImportDistanceUnit | null = null;
+  const rank: Partial<Record<Field, number>> = {};
   header.forEach((raw, i) => {
     const { key, unit } = splitHeader(raw);
     const field = (Object.keys(SYNONYMS) as Field[]).find((f) => SYNONYMS[f].includes(key));
-    if (!field || columns[field] !== undefined) return;
+    if (!field) return;
+    if (field === "seconds" && unit && !["s", "sec", "secs", "seconds"].includes(unit)) return;
+    const r = SYNONYMS[field].indexOf(key);
+    if (rank[field] !== undefined && rank[field]! <= r) return;
+    rank[field] = r;
     columns[field] = i;
-    if (field === "weight" && unit && WEIGHT_UNIT_WORDS[unit]) weightUnit = WEIGHT_UNIT_WORDS[unit];
-    if (field === "distance" && unit && DISTANCE_UNIT_WORDS[unit]) distanceUnit = DISTANCE_UNIT_WORDS[unit];
-    if (field === "seconds" && unit && !["s", "sec", "secs", "seconds"].includes(unit)) delete columns[field];
+    if (field === "weight") weightUnit = unit && WEIGHT_UNIT_WORDS[unit] ? WEIGHT_UNIT_WORDS[unit] : null;
+    if (field === "distance") distanceUnit = unit && DISTANCE_UNIT_WORDS[unit] ? DISTANCE_UNIT_WORDS[unit] : null;
   });
   // A lone "date" column with times in it acts as the start.
   if (columns.start === undefined && columns.date !== undefined && columns.workout !== undefined) {
     columns.start = columns.date;
     delete columns.date;
+  }
+  // Without workouts there is no workout length: a "Duration" column is each set's time.
+  if (columns.start === undefined && columns.workoutDuration !== undefined && columns.seconds === undefined) {
+    columns.seconds = columns.workoutDuration;
+    delete columns.workoutDuration;
   }
   if (columns.exercise === undefined) return null;
   const hasValue = [columns.reps, columns.weight, columns.distance, columns.seconds].some((c) => c !== undefined);
@@ -722,6 +734,8 @@ export interface ImportRows {
     duration_seconds: number | null;
     distance_m: number | null;
     rpe: number | null;
+    /** The workout's start (plus a second per set): history and "previous" are ordered by when sets were logged. */
+    created_at: string;
   }[];
   counts: ImportCounts;
 }
@@ -752,6 +766,21 @@ export function cleanSetValues(type: TrackingType, s: ImportSetInput): { weightK
   if (v.distanceM !== null && (v.distanceM < 0 || v.distanceM > 1_000_000)) return null;
   if (v.reps === null && v.durationSeconds === null && v.distanceM === null) return null;
   return v;
+}
+
+/** How many sets will be stored and how many don't fit their exercise's tracking type (for the preview). */
+export function countFittingSets(workouts: ImportWorkoutInput[], typeOf: (slug: string) => TrackingType | undefined): { fit: number; unfit: number } {
+  let fit = 0;
+  let unfit = 0;
+  for (const w of workouts)
+    for (const e of w.exercises) {
+      const type = typeOf(e.slug);
+      for (const s of e.sets) {
+        if (type && cleanSetValues(type, s)) fit++;
+        else unfit++;
+      }
+    }
+  return { fit, unfit };
 }
 
 /**
@@ -808,6 +837,7 @@ export function buildImportRows(workouts: ImportWorkoutInput[], ctx: ImportRowsC
           duration_seconds: v.durationSeconds,
           distance_m: v.distanceM,
           rpe: TRACKING_FIELDS[type].reps ? cleanRpe(s.rpe) : null,
+          created_at: new Date(started.getTime() + setRows.length * 1000).toISOString(),
         });
       }
       if (n === 0) continue;

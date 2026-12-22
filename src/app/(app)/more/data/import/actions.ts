@@ -86,9 +86,20 @@ export async function importWorkoutBatch(input: unknown): Promise<({ ok: true } 
   const types = new Map<string, TrackingType>((exercises ?? []).map((e) => [e.slug, asTrackingType(e.tracking_type)]));
 
   const starts = [...new Set(workouts.map((w) => new Date(w.startedAt).toISOString()))];
-  const { data: already, error: existingError } = await supabase.from("workout_logs").select("started_at, name").eq("user_id", userId).in("started_at", starts);
+  const { data: already, error: existingError } = await supabase
+    .from("workout_logs")
+    .select("id, started_at, name, import_batch")
+    .eq("user_id", userId)
+    .in("started_at", starts);
   if (existingError) return failed("existing", existingError);
-  const existing = new Set((already ?? []).map((w) => existingKey(w.started_at, w.name)));
+  // A retry of this same import replaces what it saved before (a part may have stopped half-way); anything else
+  // already in your history is left alone and skipped.
+  const retried = (already ?? []).filter((w) => w.import_batch === batchId).map((w) => w.id);
+  if (retried.length) {
+    const { error } = await supabase.from("workout_logs").delete().eq("user_id", userId).eq("import_batch", batchId).in("id", retried);
+    if (error) return failed("replace", error);
+  }
+  const existing = new Set((already ?? []).filter((w) => w.import_batch !== batchId).map((w) => existingKey(w.started_at, w.name)));
 
   const rows = buildImportRows(workouts, {
     userId,

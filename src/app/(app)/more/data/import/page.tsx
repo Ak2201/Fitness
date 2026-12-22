@@ -12,6 +12,25 @@ import { pageGrid } from "../../styles";
 import { EarlierImports } from "./EarlierImports";
 import { ImportFlow } from "./ImportFlow";
 
+/** Every imported workout's batch and dates, paged (Supabase returns at most 1,000 rows a request). */
+async function importedWorkouts(supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], userId: string) {
+  const PAGE = 1000;
+  const rows: { import_batch: string | null; performed_on: string; created_at: string }[] = [];
+  for (let page = 0; page < 50; page++) {
+    const { data, error } = await supabase
+      .from("workout_logs")
+      .select("import_batch, performed_on, created_at")
+      .eq("user_id", userId)
+      .not("import_batch", "is", null)
+      .order("id")
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (error || !data) break;
+    rows.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return rows;
+}
+
 export const metadata: Metadata = { title: "Import workouts" };
 
 export default function ImportPage() {
@@ -31,11 +50,11 @@ export default function ImportPage() {
 
 async function ImportContent() {
   const { supabase, userId } = await requireUser();
-  const [units, timeZone, exercisesRes, importedRes] = await Promise.all([
+  const [units, timeZone, exercisesRes, imported] = await Promise.all([
     getUnits(supabase, userId),
     getUserTimeZone(),
     supabase.from("exercises").select("slug, name, tracking_type, user_id").is("archived_at", null).order("name").limit(1000),
-    supabase.from("workout_logs").select("import_batch, performed_on, created_at").eq("user_id", userId).not("import_batch", "is", null).limit(1000),
+    importedWorkouts(supabase, userId),
   ]);
   const toLibrary = (e: { slug: string; name: string; tracking_type: string }): LibraryExercise => ({ slug: e.slug, name: e.name, trackingType: asTrackingType(e.tracking_type) });
   const rows = exercisesRes.data ?? [];
@@ -47,7 +66,7 @@ async function ImportContent() {
         units={units}
         timeZone={timeZone ?? null}
       />
-      <EarlierImports batches={summariseImportBatches(importedRes.data ?? [])} />
+      <EarlierImports batches={summariseImportBatches(imported)} />
     </>
   );
 }

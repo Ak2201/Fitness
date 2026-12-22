@@ -97,9 +97,30 @@ describe("importWorkoutBatch", () => {
 
   it("skips workouts already in history and writes nothing when none are left", async () => {
     const base = respond;
-    respond = (op) => (op.table === "workout_logs" && call(op, "select") ? { data: [{ started_at: "2024-01-15T13:00:00+00:00", name: "Push Day" }] } : base(op));
+    respond = (op) => (op.table === "workout_logs" && call(op, "select") ? { data: [{ id: "x", started_at: "2024-01-15T13:00:00+00:00", name: "Push Day", import_batch: null }] } : base(op));
     expect(await actions.importWorkoutBatch({ batchId: BATCH, workouts: [workout()] })).toMatchObject({ ok: true, workouts: 0, alreadyThere: 1 });
     expect(find("workout_logs", "insert")).toBeUndefined();
+  });
+
+  it("leaves out a set with impossible values and imports the rest", async () => {
+    const w = workout({ exercises: [{ slug: "barbell-bench-press", notes: null, superset: null, sets: [set({ reps: 150 }), set(), set({ weightKg: 5000 })] }] });
+    expect(await actions.importWorkoutBatch({ batchId: BATCH, workouts: [w] })).toEqual({ ok: true, workouts: 1, sets: 1, alreadyThere: 0, future: 0, invalidSets: 2 });
+  });
+
+  it("a retry of the same import replaces what it saved before instead of skipping it", async () => {
+    const base = respond;
+    respond = (op) =>
+      op.table === "workout_logs" && call(op, "select")
+        ? { data: [{ id: "old-1", started_at: "2024-01-15T13:00:00+00:00", name: "Push Day", import_batch: BATCH }] }
+        : base(op);
+    expect(await actions.importWorkoutBatch({ batchId: BATCH, workouts: [workout()] })).toMatchObject({ ok: true, workouts: 1, alreadyThere: 0 });
+    const del = find("workout_logs", "delete")!;
+    expect(call(del, "in")).toEqual(["id", ["old-1"]]);
+    expect(del.calls.filter(([m]) => m === "eq").map(([, a]) => a)).toEqual([
+      ["user_id", "user-1"],
+      ["import_batch", BATCH],
+    ]);
+    expect(ops.findIndex((o) => o === del)).toBeLessThan(ops.findIndex((o) => o.table === "workout_logs" && call(o, "insert")));
   });
 
   it("ignores exercises the user can't see (custom ones of another account)", async () => {

@@ -18,16 +18,19 @@ const slugSchema = z
   .max(80)
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Unknown exercise");
 
-const nullableNumber = (min: number, max: number) => z.number().finite().min(min).max(max).nullable();
+/**
+ * Only the shape is checked here: a value out of range (a 150-rep set, a distance read in the wrong unit) must
+ * not reject the whole batch, so `buildImportRows` drops and counts such sets instead.
+ */
+const loose = z.number().finite().min(-1e9).max(1e9).nullable();
 
 export const importSetSchema = z.object({
   setType: z.enum(SET_TYPES),
-  // Negative weights are allowed in: some apps write assistance that way (the server keeps them only for assisted exercises).
-  weightKg: nullableNumber(-1000, 1000),
-  reps: nullableNumber(0, 100),
-  distanceM: nullableNumber(0, 1_000_000),
-  durationSeconds: nullableNumber(0, 86_400),
-  rpe: nullableNumber(0, 10),
+  weightKg: loose,
+  reps: loose,
+  distanceM: loose,
+  durationSeconds: loose,
+  rpe: loose,
 });
 
 export const importExerciseSchema = z.object({

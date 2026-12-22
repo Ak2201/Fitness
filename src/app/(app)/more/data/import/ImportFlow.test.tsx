@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import raw from "@/data/exercises.json";
 import type { LibraryExercise } from "@/lib/workouts/csvImportMatch";
 import type { TrackingType } from "@/lib/workouts/tracking";
 
@@ -18,7 +17,17 @@ vi.mock("./actions", () => ({
 
 import { ImportFlow } from "./ImportFlow";
 
-const LIBRARY: LibraryExercise[] = (raw as { slug: string; name: string; trackingType: string }[]).map((e) => ({ slug: e.slug, name: e.name, trackingType: e.trackingType as TrackingType }));
+const ex = (slug: string, name: string, trackingType: TrackingType = "weight_reps"): LibraryExercise => ({ slug, name, trackingType });
+const LIBRARY: LibraryExercise[] = [
+  ex("barbell-bench-press", "Barbell Bench Press"),
+  ex("dumbbell-lateral-raise", "Dumbbell Lateral Raise"),
+  ex("cable-triceps-pushdown", "Cable Triceps Pushdown"),
+  ex("plank", "Plank", "duration"),
+  ex("outdoor-run", "Outdoor Run", "distance_duration"),
+  ex("barbell-back-squat", "Barbell Back Squat"),
+  ex("leg-extension", "Leg Extension"),
+  ex("pull-up", "Pull-Up", "bodyweight_reps"),
+];
 const csv = (name: string) => readFileSync(join(__dirname, "../../../../../lib/workouts/__fixtures__", name), "utf8");
 
 beforeEach(() => {

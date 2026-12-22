@@ -4,11 +4,29 @@ import type { ParsedSet } from "./csvImport";
 import { createMatcher, EXERCISE_ALIASES, guessCustomExercise, guessTrackingType, nameSimilarity, normaliseExerciseName, type LibraryExercise } from "./csvImportMatch";
 import type { TrackingType } from "./tracking";
 
-const LIBRARY: LibraryExercise[] = (raw as { slug: string; name: string; trackingType: string }[]).map((e) => ({
+/** The real library, only for checking alias targets (it grows; matching tests use a fixed list). */
+const REAL: LibraryExercise[] = (raw as { slug: string; name: string; trackingType: string }[]).map((e) => ({
   slug: e.slug,
   name: e.name,
   trackingType: e.trackingType as TrackingType,
 }));
+const ex = (slug: string, name: string, trackingType: TrackingType = "weight_reps"): LibraryExercise => ({ slug, name, trackingType });
+const LIBRARY: LibraryExercise[] = [
+  ex("barbell-bench-press", "Barbell Bench Press"),
+  ex("dumbbell-lateral-raise", "Dumbbell Lateral Raise"),
+  ex("pull-up", "Pull-Up", "bodyweight_reps"),
+  ex("plank", "Plank", "duration"),
+  ex("barbell-back-squat", "Barbell Back Squat"),
+  ex("conventional-deadlift", "Conventional Deadlift"),
+  ex("lat-pulldown", "Lat Pulldown"),
+  ex("cable-triceps-pushdown", "Cable Triceps Pushdown"),
+  ex("outdoor-run", "Outdoor Run", "distance_duration"),
+  ex("overhead-press", "Barbell Overhead Press"),
+  ex("leg-extension", "Leg Extension"),
+  ex("hammer-curl", "Hammer Curl"),
+  ex("incline-dumbbell-press", "Incline Dumbbell Press"),
+  ex("barbell-row", "Barbell Row"),
+];
 const m = createMatcher(LIBRARY);
 
 describe("normaliseExerciseName", () => {
@@ -26,7 +44,7 @@ describe("normaliseExerciseName", () => {
 
 describe("EXERCISE_ALIASES", () => {
   it("only points at real library exercises, and keys are already normalised", () => {
-    const slugs = new Set(LIBRARY.map((e) => e.slug));
+    const slugs = new Set(REAL.map((e) => e.slug));
     for (const [alias, slug] of Object.entries(EXERCISE_ALIASES)) {
       expect(slugs.has(slug), `${alias} → ${slug}`).toBe(true);
       expect(normaliseExerciseName(alias), alias).toBe(alias);

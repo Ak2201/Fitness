@@ -36,8 +36,8 @@ async function insertRows(tx: Transaction, rows: ImportRows) {
     [JSON.stringify(rows.exercises)],
   );
   await tx.query(
-    `insert into public.workout_sets (user_id, workout_log_id, exercise_slug, position, set_number, set_type, weight_kg, reps, duration_seconds, distance_m, rpe)
-     select user_id, workout_log_id, exercise_slug, position, set_number, set_type, weight_kg, reps, duration_seconds, distance_m, rpe
+    `insert into public.workout_sets (user_id, workout_log_id, exercise_slug, position, set_number, set_type, weight_kg, reps, duration_seconds, distance_m, rpe, created_at)
+     select user_id, workout_log_id, exercise_slug, position, set_number, set_type, weight_kg, reps, duration_seconds, distance_m, rpe, created_at
      from jsonb_populate_recordset(null::public.workout_sets, $1::jsonb)`,
     [JSON.stringify(rows.sets)],
   );
@@ -75,6 +75,8 @@ describe("imported workouts in Postgres", () => {
     expect(logs).toHaveLength(2);
     expect(logs.every((l) => l.finished_at !== null && l.import_batch === BATCH)).toBe(true);
     expect((await as(A, (tx) => tx.query("select 1 from public.workout_sets"))).rows).toHaveLength(8);
+    const oldest = (await as(A, (tx) => tx.query<{ created_at: Date }>("select min(created_at) as created_at from public.workout_sets"))).rows[0];
+    expect(new Date(oldest.created_at).toISOString()).toBe("2024-01-15T13:00:00.000Z");
     // Another account sees none of it and can't attach sets to it.
     expect((await as(B, (tx) => tx.query("select 1 from public.workout_logs"))).rows).toHaveLength(0);
     await expectError(B, "insert into public.workout_sets (workout_log_id, exercise_slug, position, set_number, weight_kg, reps) values ($1, 'barbell-bench-press', 1, 9, 50, 5)", [rows.logs[0].id], /row-level security/);

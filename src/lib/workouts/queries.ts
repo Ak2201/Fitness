@@ -256,11 +256,22 @@ export async function getExerciseInfo(supabase: Client, slugs: readonly string[]
   return (slug) => EXERCISES_BY_SLUG.get(slug) ?? map.get(slug) ?? null;
 }
 
-/** The user's custom exercises. */
+/** The user's custom exercises for the pickers (archived ones are hidden; their history stays). */
 export async function getCustomExercises(supabase: Client) {
   const { data } = await supabase
     .from("exercises")
     .select("slug, name, primary_muscle, equipment, mechanic, pattern, tracking_type")
+    .not("user_id", "is", null)
+    .is("archived_at", null)
+    .order("name");
+  return data ?? [];
+}
+
+/** Every custom exercise of the user, archived ones included (the Exercises page). */
+export async function getAllCustomExercises(supabase: Client) {
+  const { data } = await supabase
+    .from("exercises")
+    .select("slug, name, primary_muscle, secondary_muscles, equipment, mechanic, tracking_type, archived_at")
     .not("user_id", "is", null)
     .order("name");
   return data ?? [];

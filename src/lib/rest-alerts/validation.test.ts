@@ -16,6 +16,12 @@ describe("restAlertScheduleSchema", () => {
   it("takes no other fields (no exercise names or weights)", () => {
     expect(restAlertScheduleSchema.safeParse({ seconds: 90, next: "Bench" }).success).toBe(false);
   });
+  it("optionally takes this device's push endpoint: https, at most 1000 characters", () => {
+    expect(restAlertScheduleSchema.safeParse({ seconds: 90, endpoint: "https://push.example/abc" }).success).toBe(true);
+    expect(restAlertScheduleSchema.safeParse({ seconds: 90, endpoint: "https://push.example/" + "a".repeat(979) }).success).toBe(true);
+    for (const endpoint of ["http://push.example/abc", "not a url", "https://push.example/" + "a".repeat(980), "", 5, null])
+      expect(restAlertScheduleSchema.safeParse({ seconds: 90, endpoint }).success).toBe(false);
+  });
 });
 
 describe("restAlertDispatchSchema", () => {

@@ -23,7 +23,17 @@ describe("restAlertSeconds", () => {
 describe("restAlertRow", () => {
   it("sets created_at and due_at from one server clock reading", () => {
     const now = new Date("2026-12-22T10:00:00.000Z");
-    expect(restAlertRow("u1", 90, now)).toEqual({ user_id: "u1", created_at: "2026-12-22T10:00:00.000Z", due_at: "2026-12-22T10:01:30.000Z" });
+    expect(restAlertRow("u1", 90, now)).toEqual({
+      user_id: "u1",
+      created_at: "2026-12-22T10:00:00.000Z",
+      due_at: "2026-12-22T10:01:30.000Z",
+      endpoint: null,
+    });
+  });
+  it("carries the device's push endpoint (null = every device), so a later upsert from another device moves it", () => {
+    const now = new Date("2026-12-22T10:00:00.000Z");
+    expect(restAlertRow("u1", 90, now, "https://push.example/phone").endpoint).toBe("https://push.example/phone");
+    expect(restAlertRow("u1", 90, now, null).endpoint).toBeNull();
   });
   it("refuses lengths the database would reject", () => {
     expect(() => restAlertRow("u1", 0, new Date())).toThrow();

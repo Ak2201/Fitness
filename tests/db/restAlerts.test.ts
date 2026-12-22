@@ -21,7 +21,9 @@ beforeAll(async () => {
   as = asUser(db);
   expectError = expectErrorFor(db);
   await db.query("insert into auth.users (id) values ($1), ($2)", [A, B]);
-  await as(A, (tx) => tx.query("insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://push.example/a', $1, 'authsecret123456')", [KEY]));
+  await as(A, (tx) =>
+    tx.query("insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://push.example/a', $1, 'authsecret123456')", [KEY]),
+  );
 });
 beforeEach(async () => {
   await db.query("delete from public.rest_alerts");
@@ -54,5 +56,52 @@ describe("rest alert upserts", () => {
     const taken = (await db.query<{ endpoint: string }>("select endpoint from private.take_due_rest_alerts('2026-12-22T10:01:05Z')")).rows;
     expect(taken).toEqual([{ endpoint: "https://push.example/a" }]);
     expect((await db.query("select * from private.take_due_rest_alerts('2026-12-22T10:01:15Z')")).rows).toEqual([]);
+  });
+});
+
+describe("rest alerts for one device (endpoint)", () => {
+  const PHONE = "https://push.example/a";
+  const LAPTOP = "https://push.example/a-laptop";
+  const UPSERT_AT =
+    "insert into public.rest_alerts (user_id, created_at, due_at, endpoint) values ($1, $2, $3, $4) on conflict (user_id) do update set created_at = excluded.created_at, due_at = excluded.due_at, endpoint = excluded.endpoint";
+  const upsertAt = (userId: string, row: ReturnType<typeof restAlertRow>) =>
+    as(userId, (tx) => tx.query(UPSERT_AT, [row.user_id, row.created_at, row.due_at, row.endpoint]));
+  const take = async (iso: string) =>
+    (await db.query<{ endpoint: string }>("select endpoint from private.take_due_rest_alerts($1) order by endpoint", [iso])).rows.map((r) => r.endpoint);
+
+  beforeAll(async () => {
+    await as(A, (tx) => tx.query("insert into public.push_subscriptions (endpoint, p256dh, auth) values ($1, $2, 'authsecret123456')", [LAPTOP, KEY]));
+    await as(B, (tx) =>
+      tx.query("insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://push.example/b', $1, 'authsecret123456')", [KEY]),
+    );
+  });
+
+  it("with an endpoint, only that device gets the push", async () => {
+    await upsertAt(A, restAlertRow(A, 60, at("2026-12-22T10:00:00Z"), PHONE));
+    expect(await take("2026-12-22T10:01:05Z")).toEqual([PHONE]);
+  });
+
+  it("without an endpoint, every device of the owner gets it (never another user's)", async () => {
+    await upsertAt(A, restAlertRow(A, 60, at("2026-12-22T10:00:00Z"), null));
+    expect(await take("2026-12-22T10:01:05Z")).toEqual([PHONE, LAPTOP].sort());
+  });
+
+  it("an endpoint that is another user's subscription sends nothing to them", async () => {
+    // The route refuses this; the join on user_id is the database's own guard.
+    await upsertAt(A, restAlertRow(A, 60, at("2026-12-22T10:00:00Z"), "https://push.example/b"));
+    expect(await take("2026-12-22T10:01:05Z")).toEqual([]);
+    expect((await db.query("select 1 from public.rest_alerts")).rows).toHaveLength(0);
+  });
+
+  it("a later upsert from another device moves the alert there (still one row per user)", async () => {
+    await upsertAt(A, restAlertRow(A, 60, at("2026-12-22T10:00:00Z"), PHONE));
+    await upsertAt(A, restAlertRow(A, 60, at("2026-12-22T10:00:10Z"), LAPTOP));
+    expect((await db.query("select 1 from public.rest_alerts")).rows).toHaveLength(1);
+    expect(await take("2026-12-22T10:01:15Z")).toEqual([LAPTOP]);
+  });
+
+  it("rejects endpoints that aren't https or are over 1000 characters", async () => {
+    await expectError(A, UPSERT_AT, [A, "2026-12-22T10:00:00Z", "2026-12-22T10:01:00Z", "http://push.example/a"], /check constraint/);
+    await expectError(A, UPSERT_AT, [A, "2026-12-22T10:00:00Z", "2026-12-22T10:01:00Z", "https://push.example/" + "a".repeat(980)], /check constraint/);
   });
 });

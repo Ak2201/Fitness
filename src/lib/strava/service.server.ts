@@ -154,8 +154,9 @@ export async function sendWorkoutToStrava(supabase: Client, userId: string, work
 /** The activity for one workout, built from its rows (the client sends nothing but the id). */
 async function activityFor(supabase: Client, userId: string, workoutId: string, zone: string | undefined) {
   const data = await getWorkoutWithSets(supabase, workoutId);
-  if (!data?.workout.finished_at) return null;
+  if (!data?.workout.finished_at || !data.workout.started_at) return null;
   const { workout, sets } = data;
+  const { finished_at: finishedAt, started_at: startedAt } = data.workout;
   const slugs = [...new Set(sets.map((x) => x.exercise_slug))];
   const [info, units] = await Promise.all([getExerciseInfo(supabase, slugs), getUnits(supabase, userId)]);
   const card = buildShareCard(
@@ -176,8 +177,8 @@ async function activityFor(supabase: Client, userId: string, workoutId: string, 
     },
     units,
   );
-  const elapsed = workout.duration_seconds ?? (Date.parse(workout.finished_at) - Date.parse(workout.started_at)) / 1000;
-  return buildWorkoutActivity({ name: workout.name, startedAt: workout.started_at, elapsedSeconds: elapsed, exercises: card.exercises }, zone);
+  const elapsed = workout.duration_seconds ?? (Date.parse(finishedAt) - Date.parse(startedAt)) / 1000;
+  return buildWorkoutActivity({ name: workout.name, startedAt, elapsedSeconds: elapsed, exercises: card.exercises }, zone);
 }
 
 /** Called in the background after a workout is finished: uploads only when the user switched auto-upload on. */

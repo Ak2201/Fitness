@@ -2,6 +2,8 @@
 
 import { Share, SquarePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { installHint, type InstallHint } from "@/lib/pwa/install";
 
 const DISMISS_KEY = "install-tip-dismissed";
@@ -56,36 +58,38 @@ export function InstallTip() {
   };
 
   return (
-    <aside className="animate-slide-up relative rounded-2xl border bg-card p-4 pr-11 text-sm" aria-label="Install the app">
-      <button type="button" onClick={dismiss} className="absolute top-2 right-2 grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="Hide this tip">
-        <X className="size-4" aria-hidden />
-      </button>
-      <p className="font-semibold">Use it like an app</p>
-      {hint === "prompt" ? (
-        <>
-          <p className="mt-1 text-muted-foreground">Install it for full-screen logging that works without signal at the gym.</p>
-          <button
-            type="button"
-            onClick={async () => {
-              await promptEvent.current?.prompt();
-              promptEvent.current = null;
-              setHint(null);
-            }}
-            className="mt-3 h-10 rounded-xl bg-primary px-4 font-medium text-primary-foreground active:scale-95"
-          >
-            Install app
-          </button>
-        </>
-      ) : (
-        <p className="mt-1 text-muted-foreground">
-          {hint === "ios-other" ? "Open this page in Safari, then tap " : "Tap "}
-          <Share className="inline size-4 align-text-bottom" aria-label="Share" /> Share, then{" "}
-          <span className="whitespace-nowrap font-medium text-foreground">
-            <SquarePlus className="inline size-4 align-text-bottom" aria-hidden /> Add to Home Screen
-          </span>
-          . It opens full-screen and keeps logging sets when the gym has no signal.
-        </p>
-      )}
+    <aside className="animate-slide-up" aria-label="Install the app">
+      <Card variant="tint" tone="info" className="relative gap-1 pr-12">
+        <Button type="button" variant="ghost" size="icon-sm" onClick={dismiss} className="absolute top-1.5 right-1.5 text-muted-foreground" aria-label="Hide this tip">
+          <X aria-hidden />
+        </Button>
+        <p className="text-[15px] leading-5 font-semibold">Use it like an app</p>
+        {hint === "prompt" ? (
+          <>
+            <p className="text-muted-foreground">Install it for full-screen logging that works without signal at the gym.</p>
+            <Button
+              type="button"
+              onClick={async () => {
+                await promptEvent.current?.prompt();
+                promptEvent.current = null;
+                setHint(null);
+              }}
+              className="mt-2 w-fit"
+            >
+              Install app
+            </Button>
+          </>
+        ) : (
+          <p className="text-muted-foreground">
+            {hint === "ios-other" ? "Open this page in Safari, then tap " : "Tap "}
+            <Share className="inline size-4 align-text-bottom" aria-label="Share" /> Share, then{" "}
+            <span className="font-medium whitespace-nowrap text-foreground">
+              <SquarePlus className="inline size-4 align-text-bottom" aria-hidden /> Add to Home Screen
+            </span>
+            . It opens full-screen and keeps logging sets when the gym has no signal.
+          </p>
+        )}
+      </Card>
     </aside>
   );
 }

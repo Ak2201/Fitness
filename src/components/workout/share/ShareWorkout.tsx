@@ -14,7 +14,7 @@ const THEMES = [
   { value: "dark", label: "Dark" },
 ] as const;
 
-type Status = { tone: "error" | "success"; text: string } | null;
+type Status = { tone: "error"; text: string } | null;
 
 /**
  * "Share" on a finished workout: previews the workout as a 1080 × 1350 image drawn in the browser, then hands the PNG
@@ -99,7 +99,6 @@ export function ShareWorkout({ card }: { card: ShareCardData }) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    setStatus({ tone: "success", text: "Image saved." });
   };
 
   return (

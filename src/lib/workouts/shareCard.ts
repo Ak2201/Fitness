@@ -261,6 +261,7 @@ const F = {
   statValue: { font: "display", size: 64, weight: 700 },
   section: { font: "sans", size: 28, weight: 600 },
   exercise: { font: "sans", size: 34, weight: 600 },
+  exerciseCompact: { font: "sans", size: 32, weight: 600 },
   detail: { font: "sans", size: 26, weight: 400 },
   best: { font: "sans", size: 32, weight: 600 },
   more: { font: "sans", size: 28, weight: 500 },
@@ -269,7 +270,9 @@ const F = {
 /** Every face and weight the card uses (the component loads these before measuring). */
 export const CARD_FONTS: readonly FontSpec[] = Object.values(F);
 
+/** Two-line rows (name + set count) when everything fits; single-line rows when it doesn't. */
 const ROW_H = 100;
+const ROW_COMPACT = 64;
 const MORE_H = 60;
 const LIST_PAD = 8;
 const CELL_PAD = 32;
@@ -304,7 +307,7 @@ export function layoutShareCard(card: ShareCardData, measure: Measure): DrawOp[]
   // Stats: 2 × 2 tiles.
   const GAP = 20;
   const TILE_W = (INNER - GAP) / 2;
-  const TILE_H = 140;
+  const TILE_H = 148;
   card.stats.slice(0, 4).forEach((s, i) => {
     const tx = P + (i % 2) * (TILE_W + GAP);
     const ty = y + Math.floor(i / 2) * (TILE_H + GAP);
@@ -327,8 +330,10 @@ export function layoutShareCard(card: ShareCardData, measure: Measure): DrawOp[]
   const listBottom = footerY - 32;
   const avail = listBottom - y - 2 * LIST_PAD;
   const n = card.exercises.length;
-  const fit = n === 0 ? { shown: 0, more: 0 } : fitExercises(n, avail, ROW_H, MORE_H);
-  const contentH = n === 0 ? MORE_H : fit.shown * ROW_H + (fit.more ? MORE_H : 0);
+  const compact = n * ROW_H > avail;
+  const rowH = compact ? ROW_COMPACT : ROW_H;
+  const fit = n === 0 ? { shown: 0, more: 0 } : fitExercises(n, avail, rowH, MORE_H);
+  const contentH = n === 0 ? MORE_H : fit.shown * rowH + (fit.more ? MORE_H : 0);
   if (avail < MORE_H) return ops;
   ops.push({ kind: "rect", x: P, y, w: INNER, h: contentH + 2 * LIST_PAD, radius: 28, color: "card" });
   let ry = y + LIST_PAD;
@@ -339,10 +344,15 @@ export function layoutShareCard(card: ShareCardData, measure: Measure): DrawOp[]
     if (i > 0) ops.push({ kind: "rect", x: left, y: ry - 1, w: right - left, h: 2, radius: 0, color: "border" });
     const best = e.best ? truncateToWidth(e.best, (right - left) / 2, F.best, measure) : "";
     const bestW = best ? measure(best, F.best) + 32 : 0;
-    text("exercise", truncateToWidth(e.name, right - left - bestW, F.exercise, measure), F.exercise, left, ry + 14, "ink");
-    text("detail", e.detail, F.detail, left, ry + 14 + F.exercise.size + 10, "muted");
-    text("best", best, F.best, right, ry + (ROW_H - F.best.size) / 2, "ink", "right");
-    ry += ROW_H;
+    const nameFont = compact ? F.exerciseCompact : F.exercise;
+    const name = truncateToWidth(e.name, right - left - bestW, nameFont, measure);
+    if (compact) text("exercise", name, nameFont, left, ry + (rowH - nameFont.size) / 2, "ink");
+    else {
+      text("exercise", name, nameFont, left, ry + 14, "ink");
+      text("detail", e.detail, F.detail, left, ry + 14 + F.exercise.size + 10, "muted");
+    }
+    text("best", best, F.best, right, ry + (rowH - F.best.size) / 2, "ink", "right");
+    ry += rowH;
   });
   if (fit.more) {
     if (fit.shown > 0) ops.push({ kind: "rect", x: left, y: ry - 1, w: right - left, h: 2, radius: 0, color: "border" });

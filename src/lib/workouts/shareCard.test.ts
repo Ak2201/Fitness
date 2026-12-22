@@ -239,6 +239,33 @@ describe("layoutShareCard", () => {
     expect(name.x + measure(name.text, name)).toBeLessThan(best.x - measure(best.text, best));
   });
 
+  it("switches to single-line rows so a typical workout (6 exercises) fits without '+N more'", () => {
+    for (const n of [5, 6, 7]) {
+      const ops = layoutShareCard(card(n), measure);
+      expect(texts(ops).filter((o) => o.role === "exercise")).toHaveLength(n);
+      expect(texts(ops).some((o) => o.role === "more")).toBe(false);
+      expect(texts(ops).some((o) => o.role === "detail")).toBe(false);
+      const footer = texts(ops).find((o) => o.role === "footer")!;
+      const ys = texts(ops)
+        .filter((o) => o.role === "exercise")
+        .map((o) => o.y);
+      for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(56);
+      for (const o of texts(ops)) if (o.role !== "footer") expect(o.y + o.size).toBeLessThanOrEqual(footer.y);
+    }
+  });
+
+  it("keeps each stat label above its value inside the tile", () => {
+    const ops = layoutShareCard(card(), measure);
+    const labels = texts(ops).filter((o) => o.role === "statLabel");
+    const values = texts(ops).filter((o) => o.role === "statValue");
+    const tiles = ops.filter((o) => o.kind === "rect" && (o.color === "card" || o.color === "brandSoft")).slice(0, 4);
+    labels.forEach((l, i) => {
+      expect(l.y + l.size).toBeLessThanOrEqual(values[i].y);
+      const t = tiles[i] as { y: number; h: number };
+      expect(values[i].y + values[i].size).toBeLessThanOrEqual(t.y + t.h);
+    });
+  });
+
   it("does not let rows overlap", () => {
     const ops = layoutShareCard(card(4), measure);
     const ys = texts(ops)

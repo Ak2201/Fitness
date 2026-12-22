@@ -70,7 +70,6 @@ describe("ShareWorkout", () => {
     fireEvent.click(download);
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
-    expect(sheet.getByText("Image saved.")).toBeTruthy();
   });
 
   it("shares the PNG through the system share sheet, and ignores a cancel", async () => {

@@ -63,3 +63,21 @@ export async function saveProfile(input: unknown): Promise<SaveProfileResult> {
   revalidatePath("/dashboard");
   return { ok: true, under18: isUnder18(next.dateOfBirth, today), bodyChanged: bodyDetailsChanged(before, next) };
 }
+
+/**
+ * After a password change Supabase ends every other session, so a paired Apple Watch and any Watch Shortcut key stop
+ * working. Forget them (watch_sign_out also ends their session, in case one survived) so they don't stay listed as if
+ * they still worked. Returns how many were removed.
+ */
+export async function forgetWatchesAfterPasswordChange(): Promise<{ removed: number }> {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("watch_devices").select("id");
+  let removed = 0;
+  for (const d of data ?? []) {
+    const { data: ok, error } = await supabase.rpc("watch_sign_out", { p_device_id: d.id });
+    if (error) logFailure("profile", "forget watch", error);
+    else if (ok) removed++;
+  }
+  if (removed) revalidatePath("/more/watch");
+  return { removed };
+}

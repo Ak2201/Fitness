@@ -86,7 +86,8 @@ async function TodayContent() {
   }));
 
   return (
-    <div className="grid gap-5">
+    // minmax(0,1fr): long one-line summaries truncate instead of widening the page past the phone screen.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <header>
         <p className="text-sm text-muted-foreground">
           <TodayDate />

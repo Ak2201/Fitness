@@ -376,15 +376,14 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await expect(page.getByText("First workout").first()).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/achievements.png`, fullPage: false });
   await page.goto("/food");
+  // Plenty of today's calories are left (one meal logged), so the card always has ideas.
   const ideas = page.locator("section[aria-labelledby='gap-ideas-title']:visible");
-  if (await ideas.count()) {
-    const idea = ideas.getByRole("link").first();
-    if (await idea.count()) {
-      await idea.click();
-      await expect(page).toHaveURL(/\/food\/add\?.*pick=/);
-      await expect(page.getByText(/How many|Grams/).first()).toBeVisible(); // the amount picker opened on that food
-    }
-  }
+  await expect(ideas.getByRole("link").first()).toBeVisible();
+  const ideaName = (await ideas.getByRole("link").first().locator("p").first().textContent())!.trim();
+  await ideas.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/food\/add\?.*pick=/);
+  await expect(page.getByText(ideaName, { exact: false }).first()).toBeVisible(); // Add food opened on that food
+  await expect(page.getByText(/How many|Grams/).first()).toBeVisible(); // with its amount picker
   await page.goto("/food/fasting");
   await expect(page.getByRole("heading", { level: 1, name: "Fasting" })).toBeVisible();
   await page.getByRole("group", { name: "Fasting plan" }).getByRole("button").first().click();
@@ -401,12 +400,63 @@ test("sign up, onboarding with chosen days, log sets against targets, finish, re
   await expect(page.getByText("Saved.")).toBeVisible();
   await expect.poll(async () => (await admin!.from("profiles").select("display_name").eq("id", userId!).single()).data?.display_name).toBe("E2E Tester");
   if (shots) await page.screenshot({ path: `${shots}/profile.png`, fullPage: false });
-  // None of the new screens may scroll sideways on a phone (a long email once pushed Profile off-screen).
-  for (const path of ["/more/profile", "/food/fasting", "/progress/achievements", "/workout", "/dashboard", "/food"]) {
+  // No screen may be wider than the phone (a long email once pushed Profile off-screen; Today's meal line widened Today).
+  for (const path of [
+    "/dashboard", "/food", "/food/add", "/food/fasting", "/food/recipes", "/workout", "/workout/history", "/workout/stats",
+    "/workout/exercises", "/progress", "/progress/body", "/progress/week", "/progress/achievements", "/activity", "/more",
+    "/more/profile", "/more/watch", "/more/shortcuts", "/more/units", "/more/data",
+  ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    // Compare with the real screen width: on a phone the browser zooms out to fit wide content, so innerWidth grows too.
+    const screenWidth = page.viewportSize()!.width;
+    const overflow = (await page.evaluate(() => document.documentElement.scrollWidth)) - screenWidth;
+    if (overflow > 1) {
+      const wide = await page.evaluate((w) => {
+        const out: string[] = [];
+        for (const el of Array.from(document.querySelectorAll("main *"))) {
+          const r = el.getBoundingClientRect();
+          if (r.right > w + 1 && !Array.from(el.children).some((c) => c.getBoundingClientRect().right > w + 1)) {
+            out.push(`${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).slice(0, 60)} → ${Math.round(r.right)}px "${(el.textContent ?? "").trim().slice(0, 40)}"`);
+          }
+        }
+        return out.slice(0, 6);
+      }, screenWidth);
+      console.log(`WIDE on ${path}:`, JSON.stringify(wide));
+      const blocks = await page.evaluate(() => {
+        const root = document.querySelector("main")!.firstElementChild!;
+        const out: string[] = [];
+        const walk = (el: Element, depth: number) => {
+          for (const c of Array.from(el.children) as HTMLElement[]) {
+            const prev = c.style.width;
+            c.style.width = "min-content";
+            const w = c.getBoundingClientRect().width;
+            c.style.width = prev;
+            if (w > 380) {
+              out.push(`${"  ".repeat(depth)}${c.tagName.toLowerCase()}.${String(c.className).slice(0, 70)} min=${Math.round(w)} "${(c.textContent ?? "").trim().slice(0, 30)}"`);
+              if (depth < 6) walk(c, depth + 1);
+            }
+          }
+        };
+        walk(root, 0);
+        return out.slice(0, 25);
+      });
+      console.log(`BLOCKS on ${path}:\n${blocks.join("\n")}`);
+    }
     expect(overflow, `${path} scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);
+  }
+  // The new cards must fit inside the screen (an outer element could hide content that sticks out).
+  for (const [path, selector] of [
+    ["/dashboard", "section[aria-labelledby='daily-score-h']"],
+    ["/workout", "section[aria-labelledby='recovery-title']"],
+    ["/food", "section[aria-labelledby='gap-ideas-title']"],
+  ] as const) {
+    await page.goto(path);
+    const card = page.locator(`${selector}:visible`).first();
+    await expect(card).toBeVisible();
+    const box = (await card.boundingBox())!;
+    const width = page.viewportSize()!.width;
+    expect(box.x + box.width, `${selector} on ${path} ends at ${Math.round(box.x + box.width)}px, screen is ${width}px`).toBeLessThanOrEqual(width);
   }
 
   // 13. Body: save a measurement, upload a photo (resized in the browser, private storage), weekly check-in

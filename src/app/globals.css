@@ -259,3 +259,10 @@
     display: none;
   }
 }
+
+/* A page's top-level single-column grid must never be wider than the screen: grid items default to their content's
+   width, so one long line meant to truncate ("Breakfast 250 · Morning snack …") would otherwise widen the whole page
+   and a phone zooms out to fit. Explicit multi-column grids (grid-cols-*) are left alone. */
+main > .grid:not([class*="grid-cols"]) {
+  grid-template-columns: minmax(0, 1fr);
+}

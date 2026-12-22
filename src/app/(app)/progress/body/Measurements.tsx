@@ -166,7 +166,7 @@ export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: st
           </label>
           <div className="grid grid-cols-2 gap-3">
             {MEASUREMENT_SITES.map((s) => (
-              <label key={s} className="grid gap-1 text-sm font-medium">
+              <label key={s} className="grid min-w-0 gap-1 text-sm font-medium">
                 <span>
                   {SITE_LABELS[s]} <span className="font-normal text-muted-foreground">cm</span>
                 </span>
@@ -176,7 +176,7 @@ export function Measurements({ rows, today }: { rows: (MeasurementRow & { id: st
                   onChange={(e) => setForm((f) => ({ ...f, [s]: e.target.value }))}
                   aria-invalid={Boolean(errors[s])}
                   aria-describedby={`hint-${s}`}
-                  className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal tabular-nums aria-invalid:border-destructive"
+                  className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base font-normal tabular-nums aria-invalid:border-destructive"
                 />
                 <span id={`hint-${s}`} className="text-xs font-normal text-muted-foreground">
                   {errors[s] ?? SITE_HINTS[s]}

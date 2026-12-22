@@ -88,6 +88,19 @@ describe("pairing codes", () => {
     await expectError(null, "select public.watch_claim_pairing($1, $2)", [hash("GUESS-10"), ip], /rate limited/);
     expect(await claim("GUESS-11", hash("192.0.2.78"))).toBeNull(); // another address is unaffected
   });
+
+  it("a correct code doesn't use up a try", async () => {
+    const ip = hash("192.0.2.99");
+    for (let i = 0; i < 9; i++) expect(await claim(`MISS-${i}`, ip)).toBeNull();
+    const id = (await db.query<{ id: string }>("select id from public.watch_devices where user_id = $1", [A])).rows[0].id;
+    for (const code of ["GOOD-AAA1", "GOOD-AAA2"]) {
+      await db.query("delete from public.watch_pairings where device_id = $1", [id]);
+      await pairing(A, id, code);
+      expect(await claim(code, ip)).toMatchObject({ deviceId: id }); // still allowed: only 9 wrong so far
+    }
+    expect(await claim("MISS-9", ip)).toBeNull();
+    await expectError(null, "select public.watch_claim_pairing($1, $2)", [hash("MISS-10"), ip], /rate limited/);
+  });
 });
 
 describe("watch_sign_out", () => {

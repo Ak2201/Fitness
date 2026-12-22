@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { changePasswordSchema } from "@/lib/validation/profile";
+import { forgetWatchesAfterPasswordChange } from "./actions";
 import { verifyCurrentPassword } from "./verifyPassword";
 
 type Field = "currentPassword" | "newPassword" | "confirmPassword";
@@ -53,7 +54,15 @@ export function ChangePasswordForm({ email }: { email: string | null }) {
       }
       const { error } = await createClient().auth.updateUser({ password: newPassword });
       clear();
-      setMessage(error ? { ok: false, text: updateErrorText(error.code) } : { ok: true, text: "Password changed." });
+      if (error) return setMessage({ ok: false, text: updateErrorText(error.code) });
+      // Every other session has just ended, including a paired Apple Watch and Watch Shortcut keys.
+      const { removed } = await forgetWatchesAfterPasswordChange().catch(() => ({ removed: 0 }));
+      setMessage({
+        ok: true,
+        text: removed
+          ? "Password changed. Your Apple Watch and Watch Shortcuts were signed out: set them up again in More → Apple Watch."
+          : "Password changed.",
+      });
     });
   };
 
@@ -104,7 +113,7 @@ export function ChangePasswordForm({ email }: { email: string | null }) {
         {field("newPassword", "New password", "new-password", "At least 8 characters.")}
         {field("confirmPassword", "Type the new password again", "new-password")}
         <p className="text-sm text-muted-foreground">
-          Other devices may be logged out, including a paired Apple Watch and Watch Shortcuts. If so, set them up again in More → Apple Watch.
+          Changing it logs out your other devices, including a paired Apple Watch and Watch Shortcuts (you set those up again in More → Apple Watch).
         </p>
         {message && (
           <p role={message.ok ? "status" : "alert"} className={cn("text-sm", message.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>

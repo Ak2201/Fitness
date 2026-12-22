@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const verifyCurrentPassword = vi.fn();
 const updateUser = vi.fn();
+const forgetWatches = vi.fn();
+vi.mock("./actions", () => ({ forgetWatchesAfterPasswordChange: () => forgetWatches() }));
 vi.mock("./verifyPassword", () => ({ verifyCurrentPassword: (...a: unknown[]) => verifyCurrentPassword(...a) }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { updateUser: (...a: unknown[]) => updateUser(...a) } }) }));
 
@@ -12,6 +14,7 @@ import { ChangePasswordForm } from "./ChangePasswordForm";
 beforeEach(() => {
   verifyCurrentPassword.mockReset().mockResolvedValue("ok");
   updateUser.mockReset().mockResolvedValue({ data: {}, error: null });
+  forgetWatches.mockReset().mockResolvedValue({ removed: 0 });
 });
 afterEach(cleanup);
 
@@ -32,6 +35,15 @@ describe("ChangePasswordForm", () => {
     expect(verifyCurrentPassword.mock.invocationCallOrder[0]).toBeLessThan(updateUser.mock.invocationCallOrder[0]);
     expect((screen.getByLabelText("Current password") as HTMLInputElement).value).toBe("");
     expect((screen.getByLabelText("New password") as HTMLInputElement).value).toBe("");
+  });
+
+  it("after the change, signed-out watches and Shortcut keys are forgotten and the message says to set them up again", async () => {
+    forgetWatches.mockResolvedValue({ removed: 2 });
+    render(<ChangePasswordForm email="me@example.test" />);
+    fill("old-secret", "new-secret-1", "new-secret-1");
+    expect((await screen.findByRole("status")).textContent).toMatch(/Apple Watch and Watch Shortcuts were signed out/);
+    expect(forgetWatches).toHaveBeenCalledTimes(1);
+    expect(updateUser.mock.invocationCallOrder[0]).toBeLessThan(forgetWatches.mock.invocationCallOrder[0]);
   });
 
   it("a wrong current password shows an error and changes nothing", async () => {

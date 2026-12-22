@@ -5,6 +5,8 @@ type Op = { table: string; calls: [string, unknown[]][] };
 const ops: Op[] = [];
 let current: Record<string, unknown> | null = { display_name: "Sam", date_of_birth: "1990-05-01", sex: "male", height_cm: 178 };
 let updateError: { code: string } | null = null;
+let watches: string[] = [];
+const signOuts: unknown[] = [];
 
 function builder(op: Op) {
   const b: Record<string, unknown> = {};
@@ -16,6 +18,7 @@ function builder(op: Op) {
   }
   b.then = (resolve: (v: unknown) => void) => {
     const isUpdate = op.calls.some(([m]) => m === "update");
+    if (op.table === "watch_devices") return resolve({ data: watches.map((id) => ({ id })), error: null });
     resolve(isUpdate ? { data: null, error: updateError } : { data: current, error: null });
   };
   return b;
@@ -26,6 +29,10 @@ const fake = {
     ops.push(op);
     return builder(op);
   },
+  async rpc(fn: string, args: unknown) {
+    signOuts.push([fn, args]);
+    return { data: true, error: null };
+  },
 };
 vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ supabase: fake, userId: "user-1" }) }));
 vi.mock("@/lib/time/server", () => ({ getUserToday: async () => "2026-12-22" }));
@@ -34,7 +41,7 @@ vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePa
 const logFailure = vi.fn();
 vi.mock("@/lib/log", () => ({ logFailure: (...a: unknown[]) => logFailure(...a) }));
 
-const { saveProfile } = await import("./actions");
+const { saveProfile, forgetWatchesAfterPasswordChange } = await import("./actions");
 
 const input = { displayName: "Sam", dateOfBirth: "1990-05-01", sex: "male", height: { unit: "cm", cm: 178 } };
 const updateOp = () => ops.find((o) => o.calls.some(([m]) => m === "update"));
@@ -105,5 +112,19 @@ describe("saveProfile", () => {
     current = null;
     expect(await saveProfile(input)).toMatchObject({ ok: false });
     expect(updateOp()).toBeUndefined();
+  });
+});
+
+describe("forgetWatchesAfterPasswordChange", () => {
+  it("signs out every watch and Shortcut key of the user through watch_sign_out", async () => {
+    watches = ["d1", "d2"];
+    signOuts.length = 0;
+    expect(await forgetWatchesAfterPasswordChange()).toEqual({ removed: 2 });
+    expect(signOuts).toEqual([
+      ["watch_sign_out", { p_device_id: "d1" }],
+      ["watch_sign_out", { p_device_id: "d2" }],
+    ]);
+    watches = [];
+    expect(await forgetWatchesAfterPasswordChange()).toEqual({ removed: 0 });
   });
 });

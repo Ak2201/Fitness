@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft, ChevronRight, Mail, Palette, Ruler, type LucideIcon } from "lucide-react";
+import { Mail, Palette, Ruler } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { IconTile } from "@/components/ui/icon-tile";
+import { ListGroup, ListRow } from "@/components/ui/list";
 import { requireUser } from "@/lib/auth/session";
 import { logFailure } from "@/lib/log";
 import { getUserToday } from "@/lib/time/server";
@@ -10,19 +12,14 @@ import { getUnits } from "@/lib/units/queries";
 import type { ProfileValues } from "@/lib/validation/profile";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { ProfileForm } from "./ProfileForm";
+import { pageGrid } from "../styles";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default function ProfilePage() {
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
-      <Link href="/more" className="-mb-2 flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" aria-hidden /> More
-      </Link>
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Your details and password.</p>
-      </div>
+    <div className={pageGrid}>
+      <PageHeader title="Profile" description="Your details and password." back={{ href: "/more", label: "More" }} />
       <Suspense fallback={<PageSkeleton hero={false} cards={2} />}>
         <ProfileContent />
       </Suspense>
@@ -46,39 +43,27 @@ async function ProfileContent() {
   };
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
-      <section aria-labelledby="email-title" className="flex min-w-0 items-center gap-3 rounded-3xl border bg-card p-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground" aria-hidden>
-          <Mail className="size-5" />
-        </span>
+    <div className={pageGrid}>
+      <section aria-labelledby="email-title" className="flex min-w-0 items-center gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card">
+        <IconTile size="lg">
+          <Mail />
+        </IconTile>
         <div className="min-w-0 flex-1">
-          <h2 id="email-title" className="text-sm text-muted-foreground">
+          <h2 id="email-title" className="text-[13px] leading-[18px] text-muted-foreground">
             Email
           </h2>
-          <p className="truncate font-medium">{email ?? "Not available"}</p>
+          <p className="truncate text-[15px] leading-5 font-medium">{email ?? "Not available"}</p>
         </div>
       </section>
 
       <ProfileForm initial={initial} today={today} preferFeet={units.weight === "lb"} />
 
-      <ul className="divide-y overflow-hidden rounded-3xl border bg-card" aria-label="Related settings">
-        <LinkRow href="/more/units" icon={Ruler} label="Units" />
-        <LinkRow href="/more/appearance" icon={Palette} label="Appearance" />
-      </ul>
+      <ListGroup aria-label="Related settings">
+        <ListRow href="/more/units" icon={<Ruler />} title="Units" />
+        <ListRow href="/more/appearance" icon={<Palette />} title="Appearance" />
+      </ListGroup>
 
       <ChangePasswordForm email={email} />
     </div>
-  );
-}
-
-function LinkRow({ href, icon: Icon, label }: { href: string; icon: LucideIcon; label: string }) {
-  return (
-    <li>
-      <Link href={href} className="flex items-center gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-muted/50">
-        <Icon className="size-5 text-muted-foreground" aria-hidden />
-        <span className="flex-1 font-medium">{label}</span>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </Link>
-    </li>
   );
 }

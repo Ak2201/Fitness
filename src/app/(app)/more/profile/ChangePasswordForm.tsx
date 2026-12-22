@@ -3,11 +3,13 @@
 import { useState, useTransition } from "react";
 import { KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
+import { StatusMessage } from "@/components/ui/status";
 import { changePasswordSchema } from "@/lib/validation/profile";
+import { caption, cardSection, fieldErrorText } from "../styles";
 import { forgetWatchesAfterPasswordChange } from "./actions";
 import { verifyCurrentPassword } from "./verifyPassword";
 
@@ -75,18 +77,17 @@ export function ChangePasswordForm({ email }: { email: string | null }) {
         autoComplete={autoComplete}
         value={values[f]}
         onChange={set(f)}
-        className="h-11"
         aria-invalid={fieldErrors[f] ? true : undefined}
         aria-describedby={fieldErrors[f] ? `pw-${f}-error` : hint ? `pw-${f}-hint` : undefined}
         maxLength={72}
       />
       {hint && !fieldErrors[f] && (
-        <p id={`pw-${f}-hint`} className="text-xs text-muted-foreground">
+        <p id={`pw-${f}-hint`} className={caption}>
           {hint}
         </p>
       )}
       {fieldErrors[f] && (
-        <p id={`pw-${f}-error`} role="alert" className="text-sm text-destructive">
+        <p id={`pw-${f}-error`} role="alert" className={fieldErrorText}>
           {fieldErrors[f]}
         </p>
       )}
@@ -94,16 +95,16 @@ export function ChangePasswordForm({ email }: { email: string | null }) {
   );
 
   return (
-    <section aria-labelledby="pw-title" className="rounded-3xl border bg-card p-4">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand-text" aria-hidden>
-          <KeyRound className="size-5" />
-        </span>
-        <div>
-          <h2 id="pw-title" className="font-semibold">
+    <section aria-labelledby="pw-title" className={cardSection}>
+      <div className="flex min-w-0 items-center gap-3">
+        <IconTile size="lg">
+          <KeyRound />
+        </IconTile>
+        <div className="min-w-0">
+          <h2 id="pw-title" className="text-base font-semibold">
             Change password
           </h2>
-          <p className="text-sm text-muted-foreground">You&apos;ll stay logged in here.</p>
+          <p className={caption}>You&apos;ll stay logged in here.</p>
         </div>
       </div>
       <form onSubmit={submit} noValidate className="grid gap-4">
@@ -112,15 +113,15 @@ export function ChangePasswordForm({ email }: { email: string | null }) {
         {field("currentPassword", "Current password", "current-password")}
         {field("newPassword", "New password", "new-password", "At least 8 characters.")}
         {field("confirmPassword", "Type the new password again", "new-password")}
-        <p className="text-sm text-muted-foreground">
+        <p className={caption}>
           Changing it logs out your other devices, including a paired Apple Watch and Watch Shortcuts (you set those up again in More → Apple Watch).
         </p>
         {message && (
-          <p role={message.ok ? "status" : "alert"} className={cn("text-sm", message.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>
+          <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"} className="rounded-2xl">
             {message.text}
-          </p>
+          </StatusMessage>
         )}
-        <Button type="submit" className="h-11 bg-brand text-brand-foreground hover:bg-brand/90" disabled={pending}>
+        <Button type="submit" variant="secondary" size="lg" className="w-full" disabled={pending}>
           {pending ? "Changing…" : "Change password"}
         </Button>
       </form>

@@ -2,16 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
+import { StatusMessage } from "@/components/ui/status";
 import type { DistanceUnit, Units, WeightUnit } from "@/lib/units";
-import { cn } from "@/lib/utils";
+import { caption, cardSection } from "../styles";
 import { saveUnits } from "./actions";
 
 function Choice<T extends string>({ legend, hint, value, options, onChange }: { legend: string; hint: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <fieldset className="grid gap-2">
-      <legend className="text-sm font-medium">{legend}</legend>
-      <p className="-mt-1 text-sm text-muted-foreground">{hint}</p>
-      <div className="flex gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label={legend}>
+    <fieldset className="grid min-w-0 gap-2">
+      <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      <p className={caption}>{hint}</p>
+      <div className={segmentedList} role="radiogroup" aria-label={legend}>
         {options.map((o) => (
           <button
             key={o.value}
@@ -19,9 +21,9 @@ function Choice<T extends string>({ legend, hint, value, options, onChange }: { 
             role="radio"
             aria-checked={value === o.value}
             onClick={() => onChange(o.value)}
-            className={cn("h-11 flex-1 rounded-lg text-sm font-medium transition-colors", value === o.value ? "bg-background shadow-sm" : "text-muted-foreground")}
+            className={segmentedItem(value === o.value)}
           >
-            {o.label}
+            <span className="truncate">{o.label}</span>
           </button>
         ))}
       </div>
@@ -43,7 +45,7 @@ export function UnitsForm({ initial }: { initial: Units }) {
     });
 
   return (
-    <div className="grid gap-5 rounded-xl border bg-card p-4">
+    <div className={cardSection}>
       <Choice
         legend="Weight"
         hint="For lifts, plates and volume. Pounds use 5 lb steps when the weight goes up."
@@ -65,11 +67,11 @@ export function UnitsForm({ initial }: { initial: Units }) {
         ]}
       />
       {message && (
-        <p role={message.ok ? "status" : "alert"} className={cn("text-sm", message.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>
+        <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"} className="rounded-2xl">
           {message.text}
-        </p>
+        </StatusMessage>
       )}
-      <Button className="h-11" onClick={save} disabled={pending}>
+      <Button size="lg" className="w-full" onClick={save} disabled={pending}>
         {pending ? "Saving…" : "Save units"}
       </Button>
     </div>

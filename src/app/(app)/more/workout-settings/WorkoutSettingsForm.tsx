@@ -321,10 +321,10 @@ export function WorkoutSettingsForm({ initial, unit }: { initial: WorkoutSetting
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="grid min-w-0 gap-1">
-                  <label htmlFor={`ws-step-${st.key}-percent`} className={caption}>
+                  <label htmlFor={`ws-step-${i + 1}-percent`} className={caption}>
                     Weight
                   </label>
-                  <NativeSelect id={`ws-step-${st.key}-percent`} value={st.percent} onChange={(e) => updateStep(i, { percent: Number(e.target.value) })} aria-label={`Step ${i + 1} weight`}>
+                  <NativeSelect id={`ws-step-${i + 1}-percent`} value={st.percent} onChange={(e) => updateStep(i, { percent: Number(e.target.value) })} aria-label={`Step ${i + 1} weight`}>
                     {warmupPercentChoices(st.percent).map((p) => (
                       <option key={p} value={p}>
                         {warmupPercentLabel(p)}
@@ -333,10 +333,10 @@ export function WorkoutSettingsForm({ initial, unit }: { initial: WorkoutSetting
                   </NativeSelect>
                 </div>
                 <div className="grid min-w-0 gap-1">
-                  <label htmlFor={`ws-step-${st.key}-reps`} className={caption}>
+                  <label htmlFor={`ws-step-${i + 1}-reps`} className={caption}>
                     Reps
                   </label>
-                  <NativeSelect id={`ws-step-${st.key}-reps`} value={st.reps} onChange={(e) => updateStep(i, { reps: Number(e.target.value) })} aria-label={`Step ${i + 1} reps`}>
+                  <NativeSelect id={`ws-step-${i + 1}-reps`} value={st.reps} onChange={(e) => updateStep(i, { reps: Number(e.target.value) })} aria-label={`Step ${i + 1} reps`}>
                     {WARMUP_REP_CHOICES.map((r) => (
                       <option key={r} value={r}>
                         {r}
@@ -361,18 +361,16 @@ export function WorkoutSettingsForm({ initial, unit }: { initial: WorkoutSetting
         </p>
       </Section>
 
-      <div className="grid gap-3">
-        {message && (
-          <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"}>
-            {message.text}
-          </StatusMessage>
-        )}
-        <StickyActionBar>
-          <Button type="submit" size="lg" disabled={pending}>
-            {pending ? "Saving…" : "Save workout settings"}
-          </Button>
-        </StickyActionBar>
-      </div>
+      {message && (
+        <StatusMessage tone={message.ok ? "success" : "error"} role={message.ok ? "status" : "alert"}>
+          {message.text}
+        </StatusMessage>
+      )}
+      <StickyActionBar>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? "Saving…" : "Save workout settings"}
+        </Button>
+      </StickyActionBar>
     </form>
   );
 }

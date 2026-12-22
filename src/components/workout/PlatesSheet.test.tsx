@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { KG_PER_LB } from "@/lib/units";
-import { PlateSettingsProvider } from "./PlateSettings";
+import { PlateSettingsProvider, useWarmupOptions } from "./PlateSettings";
+import { warmupSets } from "@/lib/workouts/warmup";
 import { PlatesSheet } from "./PlatesSheet";
 
 afterEach(cleanup);
@@ -38,5 +40,19 @@ describe("PlatesSheet", () => {
     );
     expect(screen.getByText("Each side: 25 + 25 lb")).toBeTruthy();
     expect(screen.getByText("Each side: 45 lb")).toBeTruthy();
+  });
+});
+
+describe("useWarmupOptions", () => {
+  it("no provider: nothing set, so the preview uses the same defaults as the server", () => {
+    const { result } = renderHook(() => useWarmupOptions("kg"));
+    expect(result.current).toEqual({});
+  });
+  it("with a provider: your steps and this unit's plates and bars, giving the same sets the server would add", () => {
+    const kit = { plates: { kg: [20, 10, 5], lb: [45] }, bars: { kg: [15], lb: [45] }, warmupSteps: [{ percent: 50, reps: 5 }] };
+    const wrapper = ({ children }: { children: ReactNode }) => <PlateSettingsProvider kit={kit}>{children}</PlateSettingsProvider>;
+    const { result } = renderHook(() => useWarmupOptions("kg"), { wrapper });
+    expect(result.current).toEqual({ steps: kit.warmupSteps, plates: kit.plates.kg, bars: kit.bars.kg });
+    expect(warmupSets(100, { ...result.current, unit: "kg", equipment: "barbell" })).toEqual([{ weightKg: 55, reps: 5 }]);
   });
 });

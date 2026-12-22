@@ -24,6 +24,9 @@ describe("WorkoutSettingsForm", () => {
     fireEvent.click(screen.getByRole("switch", { name: /Rest after a drop set/ }));
     fireEvent.click(screen.getByRole("switch", { name: /Sound when rest ends/ }));
     fireEvent.click(screen.getByRole("switch", { name: /Show RPE column/ }));
+    fireEvent.click(screen.getByRole("switch", { name: /Vibrate when rest ends/ }));
+    fireEvent.click(screen.getByRole("switch", { name: /Keep screen on/ }));
+    fireEvent.click(screen.getByRole("switch", { name: /Jump to the next exercise in a superset/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Sunday" }));
     fireEvent.click(screen.getByRole("radio", { name: "Same routine" }));
     save();
@@ -33,12 +36,12 @@ describe("WorkoutSettingsForm", () => {
       warmupRestSeconds: 45,
       restAfterDropSet: true,
       sound: false,
-      vibration: true,
+      vibration: false,
       showRpe: true,
-      keepScreenOn: true,
+      keepScreenOn: false,
       firstDayOfWeek: "sun",
       previousFrom: "routine",
-      supersetAutoScroll: true,
+      supersetAutoScroll: false,
     });
   });
 

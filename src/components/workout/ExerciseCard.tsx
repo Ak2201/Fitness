@@ -18,6 +18,7 @@ import type { ExerciseMenuView } from "./ExerciseActions";
 import { useOutbox } from "./Outbox";
 import { useShowRpe } from "./rpePref";
 import { PlatesSheet } from "./PlatesSheet";
+import { useWarmupOptions } from "./PlateSettings";
 import { Sheet } from "./Sheet";
 
 /** One set row. Text fields hold what's on screen (in the user's units); targets are stored values (kg, m, s). */
@@ -253,6 +254,8 @@ export function ExerciseCard({
   const [warmupFor, setWarmupFor] = useState<number | null>(null);
   const [warmupError, setWarmupError] = useState<string | null>(null);
   const [warmupPending, setWarmupPending] = useState(false);
+  // Your warm-up steps, plates and bars (More → Workout settings), so the preview matches what the server adds.
+  const warmupOptions = useWarmupOptions(units.weight);
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
 
   const done = rows.filter(isDone);
@@ -752,6 +755,7 @@ export function ExerciseCard({
           <WarmupPreview
             workingKg={warmupFor}
             sets={warmupSets(warmupFor, {
+              ...warmupOptions,
               unit: units.weight,
               equipment: ex.equipment,
             })}
@@ -771,6 +775,7 @@ export function ExerciseCard({
             warmupPending ||
             (warmupFor !== null &&
               warmupSets(warmupFor, {
+                ...warmupOptions,
                 unit: units.weight,
                 equipment: ex.equipment,
               }).length === 0)

@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, CalendarRange, ChevronRight, Flame } from "lucide-react";
+import { CalendarRange, Flame } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { Badge } from "@/components/ui/badge";
+import { ListGroup, ListRow } from "@/components/ui/list";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
+import { StatGrid } from "@/components/ui/stat";
+import { cardSurface, StatCell } from "@/components/workout/StatCell";
 import { MuscleSplit } from "@/components/workout/stats/MuscleSplit";
 import { WeeklyMuscleChart } from "@/components/workout/stats/WeeklyMuscleChart";
 import { WeeklyTotalsChart } from "@/components/workout/stats/WeeklyTotalsChart";
@@ -22,12 +28,9 @@ const WEEKS = 12;
 
 export default function StatsPage({ searchParams }: PageProps<"/workout/stats">) {
   return (
-    <div className="grid gap-5">
-      <Link href="/workout" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> Workout
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Statistics</h1>
-      <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <PageHeader title="Statistics" back={{ href: "/workout", label: "Workout" }} />
+      <Suspense fallback={<PageSkeleton variant="stats" />}>
         <StatsContent searchParams={searchParams} />
       </Suspense>
     </div>
@@ -55,65 +58,58 @@ async function StatsContent({ searchParams }: { searchParams: Promise<Record<str
   const chartMuscles = muscleSplit(setsBetween(workouts, sets, weeks[0], today), lookup).map((m) => m.muscle);
   const streak = weekStreak(today, (streakRows ?? []).map((r) => r.performed_on));
 
+  const card = cn(cardSurface, "grid gap-4 p-4");
+
   return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Period" className="flex gap-1 rounded-lg bg-muted p-1">
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <nav aria-label="Period" className={segmentedList}>
           {[7, 30, 90].map((d) => (
             <Link
               key={d}
               href={d === 30 ? "/workout/stats" : `/workout/stats?range=${d}`}
               aria-current={range === d ? "page" : undefined}
-              className={cn("rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap", range === d ? "bg-background shadow-sm" : "text-muted-foreground")}
+              className={cn(segmentedItem(range === d), "whitespace-nowrap")}
             >
               {d} days
             </Link>
           ))}
         </nav>
         {streak > 0 && (
-          <p className="flex items-center gap-1 text-sm font-medium whitespace-nowrap text-orange-600 dark:text-orange-400">
-            <Flame className="size-4" aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
-          </p>
+          <Badge variant="brand">
+            <Flame aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
+          </Badge>
         )}
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          ["Workouts", String(totals.workouts)],
-          ["Time", formatHours(totals.durationSeconds)],
-          ["Volume", formatVolume(totals.volumeKg, units.weight)],
-          ["Sets", String(totals.sets)],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-xl border bg-card p-3">
-            <dt className="text-xs text-muted-foreground">{k}</dt>
-            <dd className="text-lg font-semibold tabular-nums">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <StatGrid cols={4}>
+        <StatCell label="Workouts" value={String(totals.workouts)} />
+        <StatCell label="Time" value={formatHours(totals.durationSeconds)} />
+        <StatCell label="Volume" value={formatVolume(totals.volumeKg, units.weight)} />
+        <StatCell label="Sets" value={String(totals.sets)} />
+      </StatGrid>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4">
-        <h2 className="font-semibold">Muscle split · last {range} days</h2>
+      <section className={card}>
+        <h2 className="text-base font-semibold">Muscle split · last {range} days</h2>
         <MuscleSplit muscles={split} />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
           Working sets only (no warm-ups). A set counts 1 for the main muscle and ½ for each muscle that helps. Cardio isn&apos;t included.
         </p>
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4">
-        <h2 className="font-semibold">Sets per muscle each week</h2>
+      <section className={card}>
+        <h2 className="text-base font-semibold">Sets per muscle each week</h2>
         <WeeklyMuscleChart weeks={perWeekMuscles} muscles={chartMuscles} />
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4">
-        <h2 className="font-semibold">Each week</h2>
+      <section className={card}>
+        <h2 className="text-base font-semibold">Each week</h2>
         <WeeklyTotalsChart weeks={weeklyTotals(weeks, workouts, sets, lookup)} unit={units.weight} />
       </section>
 
-      <Link href="/workout/stats/report" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 font-medium hover:bg-muted/50">
-        <CalendarRange className="size-5 text-primary" aria-hidden />
-        <span className="flex-1">Monthly report</span>
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </Link>
-    </div>
+      <ListGroup>
+        <ListRow href="/workout/stats/report" icon={<CalendarRange />} iconTone="brand" title="Monthly report" />
+      </ListGroup>
+    </>
   );
 }

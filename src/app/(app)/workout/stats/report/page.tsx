@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Dumbbell, Trophy } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatGrid } from "@/components/ui/stat";
+import { cardSurface, StatCell } from "@/components/workout/StatCell";
 import { MuscleSplit } from "@/components/workout/stats/MuscleSplit";
 import { requireUser } from "@/lib/auth/session";
 import { getUserToday } from "@/lib/time/server";
@@ -11,6 +16,7 @@ import { getUnits } from "@/lib/units/queries";
 import { monthSchema } from "@/lib/validation/workout";
 import { formatHours, monthlyReport, monthRange, shiftMonth, type MonthSummary } from "@/lib/workouts/stats";
 import { getStatsData } from "@/lib/workouts/statsQueries";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Monthly report" };
 
@@ -18,11 +24,8 @@ const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateStrin
 
 export default function ReportPage({ searchParams }: PageProps<"/workout/stats/report">) {
   return (
-    <div className="grid gap-5">
-      <Link href="/workout/stats" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> Statistics
-      </Link>
-      <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <Suspense fallback={<PageSkeleton variant="stats" />}>
         <ReportContent searchParams={searchParams} />
       </Suspense>
     </div>
@@ -58,46 +61,62 @@ async function ReportContent({ searchParams }: { searchParams: Promise<Record<st
   const prev = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
 
+  const monthNav = cn(buttonVariants({ variant: "ghost", size: "icon" }), "rounded-full text-muted-foreground");
+
   return (
-    <div className="grid gap-5">
-      <header className="flex items-center justify-between gap-2">
-        <Link href={`/workout/stats/report?month=${prev}`} className="grid size-10 place-items-center rounded-full hover:bg-muted" aria-label={`Previous month, ${monthName(prev)}`}>
-          <ChevronLeft className="size-5" aria-hidden />
-        </Link>
-        <h1 className="text-xl font-semibold tracking-tight">{monthName(month)}</h1>
-        {next <= thisMonth ? (
-          <Link href={`/workout/stats/report?month=${next}`} className="grid size-10 place-items-center rounded-full hover:bg-muted" aria-label={`Next month, ${monthName(next)}`}>
-            <ChevronRight className="size-5" aria-hidden />
-          </Link>
-        ) : (
-          <span className="size-10" aria-hidden />
-        )}
-      </header>
+    <>
+      <PageHeader
+        back={{ href: "/workout/stats", label: "Statistics" }}
+        title={monthName(month)}
+        actions={
+          <>
+            <Link href={`/workout/stats/report?month=${prev}`} className={monthNav} aria-label={`Previous month, ${monthName(prev)}`}>
+              <ChevronLeft className="size-5" aria-hidden />
+            </Link>
+            {next <= thisMonth ? (
+              <Link href={`/workout/stats/report?month=${next}`} className={monthNav} aria-label={`Next month, ${monthName(next)}`}>
+                <ChevronRight className="size-5" aria-hidden />
+              </Link>
+            ) : (
+              <span className="size-11" aria-hidden />
+            )}
+          </>
+        }
+      />
 
-      {r.current.workouts === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No finished workouts this month.</p>}
+      {r.current.workouts === 0 && <EmptyState icon={Dumbbell}>No finished workouts this month.</EmptyState>}
 
-      <dl className="grid grid-cols-2 gap-3">
+      <StatGrid>
         {tiles.map(([key, label, value]) => (
-          <div key={key} className="rounded-xl border bg-card p-3">
-            <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-              {key === "records" && <Trophy className="size-3 text-amber-500" aria-hidden />} {label}
-            </dt>
-            <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-            <dd className="text-xs text-muted-foreground">{change(key, r.change[key], units.weight)}</dd>
-          </div>
+          <StatCell
+            key={key}
+            label={label}
+            icon={key === "records" ? <Trophy className="text-brand-text" aria-hidden /> : undefined}
+            value={value}
+            hint={
+              <span className={cn("flex items-center gap-1", r.change[key] > 0 && "text-success-text")}>
+                {r.change[key] > 0 && <ArrowUpRight className="size-3.5 shrink-0" aria-hidden />}
+                {r.change[key] < 0 && <ArrowDownRight className="size-3.5 shrink-0" aria-hidden />}
+                <span className="min-w-0">{change(key, r.change[key], units.weight)}</span>
+              </span>
+            }
+          />
         ))}
-      </dl>
+      </StatGrid>
 
       {r.topExercises.length > 0 && (
-        <section className="grid gap-2">
-          <h2 className="font-semibold">Top exercises</h2>
-          <ol className="divide-y overflow-hidden rounded-xl border bg-card text-sm">
+        <section className="grid gap-3">
+          <h2 className="text-base font-semibold">Top exercises</h2>
+          <ol className={cn(cardSurface, "divide-y divide-border/70 overflow-hidden text-sm")}>
             {r.topExercises.map((t, i) => (
               <li key={t.slug}>
-                <Link href={`/workout/exercises/${t.slug}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50">
-                  <span className="w-4 text-muted-foreground tabular-nums">{i + 1}</span>
-                  <span className="flex-1 font-medium">{t.name}</span>
-                  <span className="text-muted-foreground tabular-nums">
+                <Link
+                  href={`/workout/exercises/${t.slug}`}
+                  className="flex min-h-12 items-center gap-3 px-4 py-2.5 transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] active:bg-surface-3"
+                >
+                  <span className="w-4 shrink-0 text-muted-foreground tabular-nums">{i + 1}</span>
+                  <span className="min-w-0 flex-1 text-[15px] leading-5 font-medium">{t.name}</span>
+                  <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
                     {t.sets} sets · {t.workouts} {t.workouts === 1 ? "workout" : "workouts"}
                   </span>
                 </Link>
@@ -107,14 +126,14 @@ async function ReportContent({ searchParams }: { searchParams: Promise<Record<st
         </section>
       )}
 
-      <section className="grid gap-3 rounded-xl border bg-card p-4">
-        <h2 className="font-semibold">Muscle split</h2>
+      <section className={cn(cardSurface, "grid gap-4 p-4")}>
+        <h2 className="text-base font-semibold">Muscle split</h2>
         <MuscleSplit muscles={r.muscles} empty="No working sets this month." />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
           Working sets; ½ set for each helping muscle. Records count each new best (weight, estimated 1RM, set volume, reps, time, distance or pace) once per exercise
           per workout.
         </p>
       </section>
-    </div>
+    </>
   );
 }

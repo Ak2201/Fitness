@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { Trophy } from "lucide-react";
+import { History, Trophy } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
+import { StatGrid } from "@/components/ui/stat";
 import { formatDistance, formatDuration, formatNumber, formatVolume, formatWeight, M_PER_MI, displayWeight, type Units } from "@/lib/units";
 import type { ExercisePoint } from "@/lib/workouts/exerciseStats";
 import { EXERCISE_TABS, setE1RM, type DetailSession, type ExerciseRecords, type ExerciseTab, type RecordEntry } from "@/lib/workouts/exerciseDetail";
@@ -10,16 +13,17 @@ import type { SetType } from "@/lib/workouts/records";
 import { formatSet, TRACKING_FIELDS, type TrackingType } from "@/lib/workouts/tracking";
 import { cn } from "@/lib/utils";
 import { ExerciseChart } from "./ExerciseChart";
+import { cardSurface, StatCell } from "./StatCell";
 
 const TAB_LABELS: Record<ExerciseTab, string> = { summary: "Summary", history: "History", records: "Records", howto: "How-to" };
 
 const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const SET_LABEL: Record<SetType, string> = { warmup: "W", normal: "", drop: "D", failure: "F" };
 const SET_COLOR: Record<SetType, string> = {
-  warmup: "text-amber-600 dark:text-amber-400",
+  warmup: "text-warning-text",
   normal: "text-muted-foreground",
-  drop: "text-violet-600 dark:text-violet-400",
-  failure: "text-red-600 dark:text-red-400",
+  drop: "text-info-text",
+  failure: "text-danger-text",
 };
 
 export interface RecordRow {
@@ -93,7 +97,7 @@ export function ExerciseTabs({
 
   return (
     <div className="grid gap-4">
-      <div role="tablist" aria-label="Exercise details" className="flex gap-1 rounded-lg bg-muted p-1">
+      <div role="tablist" aria-label="Exercise details" className={segmentedList}>
         {tabs.map((t, i) => (
           <button
             key={t}
@@ -110,7 +114,7 @@ export function ExerciseTabs({
               choose(next);
               document.getElementById(`${base}-tab-${next}`)?.focus();
             }}
-            className={cn("h-9 flex-1 rounded-md text-sm font-medium transition-colors", tab === t ? "bg-background shadow-sm" : "text-muted-foreground")}
+            className={cn(segmentedItem(tab === t), "px-1")}
           >
             {TAB_LABELS[t]}
           </button>
@@ -121,19 +125,14 @@ export function ExerciseTabs({
         {tab === "summary" && (
           <div className="grid gap-4">
             {rows.length > 0 && (
-              <div className="grid grid-cols-3 gap-3">
+              <StatGrid cols={3}>
                 {rows.slice(0, 3).map((r) => (
-                  <div key={r.label} className="rounded-xl border bg-card p-3">
-                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Trophy className="size-3 shrink-0 text-amber-500" aria-hidden /> {r.label}
-                    </p>
-                    <p className="text-base font-semibold tabular-nums">{r.value}</p>
-                  </div>
+                  <StatCell key={r.label} size="sm" label={r.label} icon={<Trophy className="text-brand-text" aria-hidden />} value={r.value} />
                 ))}
-              </div>
+              </StatGrid>
             )}
-            <section className="grid gap-3 rounded-xl border bg-card p-4">
-              <h2 className="font-semibold">Progress</h2>
+            <section className={cn(cardSurface, "grid gap-4 p-4")}>
+              <h2 className="text-base font-semibold">Progress</h2>
               <ExerciseChart points={points} name={name} trackingType={type} units={units} />
             </section>
           </div>
@@ -145,21 +144,21 @@ export function ExerciseTabs({
               {sessions.map((s) => {
                 let n = 0;
                 return (
-                  <li key={s.workoutId} className="rounded-xl border bg-card p-3">
+                  <li key={s.workoutId} className={cn(cardSurface, "p-4")}>
                     <Link href={`/workout/history/${s.workoutId}`} className="block hover:underline">
-                      <span className="font-medium">{s.workoutName}</span>
+                      <span className="text-[15px] leading-5 font-semibold">{s.workoutName}</span>
                     </Link>
-                    <p className="text-xs text-muted-foreground">{fmtDate(s.date)}</p>
-                    <ol className="mt-2 grid gap-1 text-sm tabular-nums">
+                    <p className="text-[13px] leading-[18px] text-muted-foreground">{fmtDate(s.date)}</p>
+                    <ol className="mt-3 grid gap-1.5 text-sm tabular-nums">
                       {s.sets.map((x) => {
                         if (x.setType !== "warmup") n++;
                         const label = x.setType === "normal" ? String(n) : SET_LABEL[x.setType];
                         const e1 = x.setType === "warmup" ? null : setE1RM(type, x);
                         return (
                           <li key={x.setNumber} className="flex items-center gap-3">
-                            <span className={cn("w-5 text-center font-bold", SET_COLOR[x.setType])}>{label}</span>
-                            <span className="flex-1">{formatSet(type, x, units)}</span>
-                            {e1 !== null && <span className="text-xs text-muted-foreground">1RM {formatNumber(displayWeight(e1, units.weight), 1)}</span>}
+                            <span className={cn("w-5 text-center font-semibold", SET_COLOR[x.setType])}>{label}</span>
+                            <span className="min-w-0 flex-1">{formatSet(type, x, units)}</span>
+                            {e1 !== null && <span className="shrink-0 text-[13px] text-muted-foreground">1RM {formatNumber(displayWeight(e1, units.weight), 1)}</span>}
                           </li>
                         );
                       })}
@@ -169,47 +168,50 @@ export function ExerciseTabs({
               })}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">No sets logged yet.</p>
+            <EmptyState icon={History} compact>
+              No sets logged yet.
+            </EmptyState>
           ))}
 
         {tab === "records" &&
           (rows.length ? (
             <div className="grid gap-4">
-              <ul className="divide-y overflow-hidden rounded-xl border bg-card text-sm">
+              <ul className={cn(cardSurface, "divide-y divide-border/70 overflow-hidden text-sm")}>
                 {rows.map((r) => (
-                  <li key={r.label} className="flex items-center gap-3 px-4 py-2.5">
-                    <span className="flex-1">
-                      <span className="block font-medium">{r.label}</span>
-                      <Link href={`/workout/history/${r.entry.workoutId}`} className="text-xs text-muted-foreground hover:underline">
+                  <li key={r.label} className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] leading-5 font-medium">{r.label}</span>
+                      <Link href={`/workout/history/${r.entry.workoutId}`} className="text-[13px] leading-[18px] text-muted-foreground hover:underline">
                         {fmtDate(r.entry.date)}
                         {r.set && ` · ${r.set}`}
                       </Link>
                     </span>
-                    <span className="font-semibold tabular-nums">{r.value}</span>
+                    <span className="shrink-0 font-semibold tabular-nums">{r.value}</span>
                   </li>
                 ))}
               </ul>
               {records.repRecords.length > 0 && (
                 <section className="grid gap-2">
-                  <h2 className="font-semibold">Rep records</h2>
-                  <p className="text-xs text-muted-foreground">The heaviest weight you&apos;ve lifted for at least this many reps.</p>
-                  <table className="w-full overflow-hidden rounded-xl border bg-card text-left text-sm tabular-nums">
-                    <thead className="text-muted-foreground">
+                  <h2 className="text-base font-semibold">Rep records</h2>
+                  <p className="text-[13px] leading-[18px] text-muted-foreground">The heaviest weight you&apos;ve lifted for at least this many reps.</p>
+                  <div className={cn(cardSurface, "overflow-hidden")}>
+                  <table className="w-full text-left text-sm tabular-nums">
+                    <thead className="type-overline text-muted-foreground">
                       <tr>
-                        <th className="px-4 py-2 font-medium">Reps</th>
-                        <th className="px-4 py-2 font-medium">Best weight</th>
-                        <th className="px-4 py-2 font-medium">Date</th>
+                        <th className="px-4 py-2.5 font-semibold">Reps</th>
+                        <th className="px-4 py-2.5 font-semibold">Best weight</th>
+                        <th className="px-4 py-2.5 font-semibold">Date</th>
                       </tr>
                     </thead>
                     <tbody>
                       {records.repRecords.map((r) => (
-                        <tr key={r.reps} className="border-t">
-                          <td className="px-4 py-2">{r.reps}</td>
-                          <td className="px-4 py-2 font-medium">
+                        <tr key={r.reps} className="border-t border-border/70">
+                          <td className="px-4 py-2.5">{r.reps}</td>
+                          <td className="px-4 py-2.5 font-medium">
                             {formatWeight(r.weightKg, units.weight, { sign: type === "weighted_bodyweight" ? "+" : undefined })}
                             {(r.set.reps ?? 0) > r.reps && <span className="font-normal text-muted-foreground"> (× {r.set.reps})</span>}
                           </td>
-                          <td className="px-4 py-2">
+                          <td className="px-4 py-2.5">
                             <Link href={`/workout/history/${r.workoutId}`} className="hover:underline">
                               {new Date(`${r.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" })}
                             </Link>
@@ -218,16 +220,19 @@ export function ExerciseTabs({
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </section>
               )}
-              <p className="text-xs text-muted-foreground">Warm-up sets don&apos;t count toward records.</p>
+              <p className="text-[13px] leading-[18px] text-muted-foreground">Warm-up sets don&apos;t count toward records.</p>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Records show up after you log this exercise.</p>
+            <EmptyState icon={Trophy} compact>
+              Records show up after you log this exercise.
+            </EmptyState>
           ))}
 
         {tab === "howto" && (
-          <ol className="list-decimal space-y-2 pl-5 text-sm">
+          <ol className={cn(cardSurface, "list-decimal space-y-2 py-4 pr-4 pl-9 text-sm")}>
             {instructions.map((s, i) => (
               <li key={i}>{s}</li>
             ))}

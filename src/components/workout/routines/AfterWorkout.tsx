@@ -1,10 +1,13 @@
 "use client";
 
-import { BookmarkPlus, Check, RefreshCw } from "lucide-react";
+import { BookmarkPlus, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveWorkoutAsRoutine, updateRoutineFromWorkout } from "@/app/(app)/workout/routines/actions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/select";
+import { StatusMessage } from "@/components/ui/status";
 import { Sheet } from "../Sheet";
 
 /** Shown after finishing a routine-based workout whose exercises or sets changed. */
@@ -15,15 +18,15 @@ export function RoutineUpdatePrompt({ workoutId, routineName, changes }: { worko
   if (state === "kept") return null;
   if (state === "updated") {
     return (
-      <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 px-4 py-3 text-sm">
-        <Check className="size-4 text-emerald-600" aria-hidden /> &ldquo;{routineName}&rdquo; now matches this workout.
-      </p>
+      <StatusMessage tone="success" role="status" className="rounded-2xl">
+        &ldquo;{routineName}&rdquo; now matches this workout.
+      </StatusMessage>
     );
   }
   return (
-    <section aria-labelledby="update-routine-q" className="grid gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
-      <h2 id="update-routine-q" className="flex items-center gap-2 font-semibold">
-        <RefreshCw className="size-4 text-primary" aria-hidden /> Update &ldquo;{routineName}&rdquo;?
+    <section aria-labelledby="update-routine-q" className="grid gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card">
+      <h2 id="update-routine-q" className="flex items-center gap-2 text-base font-semibold">
+        <RefreshCw className="size-4 shrink-0 text-brand-text" aria-hidden /> Update &ldquo;{routineName}&rdquo;?
       </h2>
       <p className="text-sm text-muted-foreground">This workout was different from the routine:</p>
       <ul className="grid list-disc gap-0.5 pl-5 text-sm">
@@ -32,13 +35,13 @@ export function RoutineUpdatePrompt({ workoutId, routineName, changes }: { worko
         ))}
       </ul>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-[13px] leading-[18px] font-medium text-danger-text">
           {error}
         </p>
       )}
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 gap-3">
         <Button
-          className="h-11 flex-1"
+          className="order-last"
           disabled={pending}
           onClick={() =>
             start(async () => {
@@ -51,7 +54,7 @@ export function RoutineUpdatePrompt({ workoutId, routineName, changes }: { worko
         >
           {pending ? "Updating…" : "Update routine"}
         </Button>
-        <Button variant="outline" className="h-11 flex-1" disabled={pending} onClick={() => setState("kept")}>
+        <Button variant="outline" disabled={pending} onClick={() => setState("kept")}>
           Keep original
         </Button>
       </div>
@@ -70,12 +73,12 @@ export function SaveAsRoutine({ workoutId, defaultName, folders }: { workoutId: 
   const [pending, start] = useTransition();
   return (
     <>
-      <Button variant="outline" className="h-12 w-full" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="lg" className="w-full" onClick={() => setOpen(true)}>
         <BookmarkPlus aria-hidden /> Save as routine
       </Button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Save as routine" description="The exercises, sets, rest times and supersets you did.">
         <form
-          className="grid gap-3"
+          className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
@@ -89,34 +92,34 @@ export function SaveAsRoutine({ workoutId, defaultName, folders }: { workoutId: 
         >
           <label className="grid gap-1.5 text-sm font-medium">
             Routine name
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required className="font-normal" />
           </label>
           {folders.length > 0 && (
             <label className="grid gap-1.5 text-sm font-medium">
               Folder
-              <select value={folderId} onChange={(e) => setFolderId(e.target.value)} className="h-11 rounded-lg border border-input bg-background px-3 text-base font-normal">
+              <NativeSelect value={folderId} onChange={(e) => setFolderId(e.target.value)} className="font-normal">
                 <option value="">No folder</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={keepValues} onChange={(e) => setKeepValues(e.target.checked)} className="mt-0.5 size-4" />
+          <label className="flex min-h-11 items-start gap-3 text-sm">
+            <input type="checkbox" checked={keepValues} onChange={(e) => setKeepValues(e.target.checked)} className="size-5 shrink-0 rounded-[6px] accent-(--brand)" />
             <span>
               Keep today&apos;s weights and reps as fixed targets
               <span className="block text-muted-foreground">Leave off to get a new target from your progress each time.</span>
             </span>
           </label>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-[13px] leading-[18px] font-medium text-danger-text">
               {error}
             </p>
           )}
-          <Button type="submit" className="h-11" disabled={pending}>
+          <Button type="submit" size="lg" className="w-full" disabled={pending}>
             {pending ? "Saving…" : "Save routine"}
           </Button>
         </form>

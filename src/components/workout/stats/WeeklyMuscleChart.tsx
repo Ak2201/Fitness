@@ -1,11 +1,13 @@
 "use client";
 
+import { ChartLine } from "lucide-react";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { shortDate, TooltipBox } from "@/components/progress/ChartTooltip";
+import { Chip, chipRowWrap } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { Muscle } from "@/lib/training/library";
 import type { WeekMuscleSets } from "@/lib/workouts/stats";
-import { cn } from "@/lib/utils";
 import { muscleName } from "./MuscleSplit";
 
 /** Validated series tokens; up to three muscles are compared at once (colour follows the chip order). */
@@ -19,31 +21,30 @@ export function WeeklyMuscleChart({ weeks, muscles }: { weeks: WeekMuscleSets[];
   const [chosen, setChosen] = useState<Muscle[]>(() => muscles.slice(0, MAX));
   const toggle = (m: Muscle) =>
     setChosen((c) => (c.includes(m) ? c.filter((x) => x !== m) : c.length >= MAX ? c : [...c, m]));
-  if (muscles.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">Finish a workout to see sets per muscle.</p>;
+  if (muscles.length === 0)
+    return (
+      <EmptyState icon={ChartLine} compact>
+        Finish a workout to see sets per muscle.
+      </EmptyState>
+    );
   const data = weeks.map((w) => ({ week: w.week, ...Object.fromEntries(chosen.map((m) => [m, w.sets[m] ?? 0])) }));
   const colorOf = (m: Muscle) => COLORS[chosen.indexOf(m)];
 
   return (
     <figure className="grid gap-3">
-      <div role="group" aria-label={`Muscles to compare (up to ${MAX})`} className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label={`Muscles to compare (up to ${MAX})`} className={chipRowWrap}>
         {muscles.map((m) => {
           const on = chosen.includes(m);
           return (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={on}
-              disabled={!on && chosen.length >= MAX}
-              onClick={() => toggle(m)}
-              className={cn("h-8 rounded-full border px-3 text-sm disabled:opacity-40", on ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground")}
-            >
+            <Chip key={m} selected={on} disabled={!on && chosen.length >= MAX} onClick={() => toggle(m)}>
+              {on && <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colorOf(m) }} />}
               {muscleLabel(m)}
-            </button>
+            </Chip>
           );
         })}
       </div>
       {chosen.length > 1 && (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="Legend">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] leading-[18px] text-muted-foreground" aria-label="Legend">
           {chosen.map((m, i) => (
             <li key={m} className="flex items-center gap-1.5">
               <span aria-hidden className="inline-block w-4" style={{ borderTop: `2px ${i === 0 ? "solid" : i === 1 ? "dashed" : "dotted"} ${colorOf(m)}` }} />
@@ -86,13 +87,13 @@ export function WeeklyMuscleChart({ weeks, muscles }: { weeks: WeekMuscleSets[];
         </ResponsiveContainer>
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
-        <table className="mt-2 w-full text-left tabular-nums">
-          <thead className="text-muted-foreground">
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center text-[13px] font-medium text-muted-foreground hover:text-foreground">Show as table</summary>
+        <table className="mt-1 w-full text-left tabular-nums">
+          <thead className="type-overline text-muted-foreground">
             <tr>
-              <th className="py-1 font-medium">Week of</th>
+              <th className="py-1.5 pr-2 font-semibold">Week of</th>
               {chosen.map((m) => (
-                <th key={m} className="py-1 font-medium">
+                <th key={m} className="py-1.5 pr-2 font-semibold">
                   {muscleLabel(m)}
                 </th>
               ))}
@@ -100,10 +101,10 @@ export function WeeklyMuscleChart({ weeks, muscles }: { weeks: WeekMuscleSets[];
           </thead>
           <tbody>
             {[...weeks].reverse().map((w) => (
-              <tr key={w.week} className="border-t">
-                <td className="py-1">{shortDate(w.week)}</td>
+              <tr key={w.week} className="border-t border-border/70">
+                <td className="py-1.5 pr-2">{shortDate(w.week)}</td>
                 {chosen.map((m) => (
-                  <td key={m} className="py-1">
+                  <td key={m} className="py-1.5 pr-2">
                     {w.sets[m] ?? 0}
                   </td>
                 ))}

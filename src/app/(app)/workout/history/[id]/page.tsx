@@ -2,13 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, Pencil, Repeat, Trophy } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Pencil, Repeat, Trophy } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { StatGrid } from "@/components/ui/stat";
+import { StatusMessage } from "@/components/ui/status";
 import { Confetti } from "@/components/workout/Confetti";
 import { DeleteWorkout } from "@/components/workout/DeleteWorkout";
 import { RoutineUpdatePrompt, SaveAsRoutine } from "@/components/workout/routines/AfterWorkout";
+import { cardSurface, StatCell } from "@/components/workout/StatCell";
 import { requireUser } from "@/lib/auth/session";
 import { formatVolume } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
@@ -18,6 +22,7 @@ import { getPerformed, getRoutine, getRoutineLibrary } from "@/lib/workouts/rout
 import { describeDiff, diffRoutine } from "@/lib/workouts/routines";
 import { formatSet, type TrackingType } from "@/lib/workouts/tracking";
 import { formatElapsed, liveStats } from "@/lib/workouts/viewModel";
+import { cn } from "@/lib/utils";
 import { repeatWorkout } from "../../actions";
 
 export const metadata: Metadata = { title: "Workout summary" };
@@ -41,11 +46,8 @@ async function routineChanges(supabase: Awaited<ReturnType<typeof requireUser>>[
 
 export default function HistoryPage({ params, searchParams }: PageProps<"/workout/history/[id]">) {
   return (
-    <div className="grid gap-5">
-      <Link href="/workout" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> Workout
-      </Link>
-      <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <Suspense fallback={<PageSkeleton variant="stats" />}>
         <HistoryContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
@@ -91,41 +93,37 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
   const name = (slug: string) => info(slug)?.name ?? slug;
 
   return (
-    <div className="grid gap-5">
+    <>
       {justFinished && <Confetti />}
-      <header className={justFinished ? "animate-slide-up" : undefined}>
-        {justFinished && <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">Workout complete. Nice work!</p>}
-        <p className="text-sm text-muted-foreground">{fmtDate(workout.performed_on)}</p>
-        <div className="flex items-start justify-between gap-2">
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            {workout.name} {workout.is_deload && <Badge variant="secondary">Deload</Badge>}
-          </h1>
-          <Link
-            href={`/workout/history/${workout.id}/edit`}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium hover:bg-muted"
-          >
-            <Pencil className="size-4" aria-hidden /> Edit
-          </Link>
-        </div>
-      </header>
+      <div className="grid gap-2">
+        {justFinished && <StatusMessage tone="success">Workout complete. Nice work!</StatusMessage>}
+        <PageHeader
+          back={{ href: "/workout", label: "Workout" }}
+          overline={fmtDate(workout.performed_on)}
+          wrap
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              {workout.name} {workout.is_deload && <Badge variant="secondary">Deload</Badge>}
+            </span>
+          }
+          actions={
+            <Link href={`/workout/history/${workout.id}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "relative after:absolute after:-inset-1")}>
+              <Pencil aria-hidden /> Edit
+            </Link>
+          }
+        />
+      </div>
 
-      <dl className="grid grid-cols-3 gap-3">
-        {[
-          ["Duration", seconds > 0 && seconds < 86400 ? formatElapsed(seconds) : "–"],
-          ["Volume", formatVolume(stats.volumeKg, units.weight)],
-          ["Sets", String(stats.setsDone)],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-xl border bg-card p-3">
-            <dt className="text-xs text-muted-foreground">{k}</dt>
-            <dd className="text-lg font-semibold tabular-nums">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <StatGrid cols={3}>
+        <StatCell size="sm" label="Duration" value={seconds > 0 && seconds < 86400 ? formatElapsed(seconds) : "–"} />
+        <StatCell size="sm" label="Volume" value={formatVolume(stats.volumeKg, units.weight)} />
+        <StatCell size="sm" label="Sets" value={String(stats.setsDone)} />
+      </StatGrid>
 
       {delta !== null && previous && (
-        <p className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
-          {delta >= 0 ? <ArrowUpRight className="size-4 text-emerald-600" aria-hidden /> : <ArrowDownRight className="size-4 text-amber-600" aria-hidden />}
-          <span>
+        <p className={cn(cardSurface, "flex items-center gap-2 px-4 py-3 text-sm")}>
+          {delta >= 0 ? <ArrowUpRight className="size-4 shrink-0 text-success-text" aria-hidden /> : <ArrowDownRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+          <span className="min-w-0 tabular-nums">
             {delta >= 0 ? "+" : "−"}
             {formatVolume(Math.abs(delta), units.weight)} volume vs last {workout.name} ({formatVolume(previous.volumeKg, units.weight)})
           </span>
@@ -133,11 +131,11 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
       )}
 
       {records.length > 0 && (
-        <section className={`rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 ${justFinished ? "animate-slide-up" : ""}`}>
-          <h2 className="flex items-center gap-2 font-semibold">
-            <Trophy className="animate-trophy size-5 text-amber-500" aria-hidden /> {records.length === 1 ? "New personal record" : `${records.length} new personal records`}
+        <section className={cn("grid gap-2 rounded-xl bg-brand-soft p-4", justFinished && "animate-slide-up")}>
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <Trophy className="animate-trophy size-5 shrink-0 text-brand-text" aria-hidden /> {records.length === 1 ? "New personal record" : `${records.length} new personal records`}
           </h2>
-          <ul className="mt-2 grid gap-1.5 text-sm">
+          <ul className="grid gap-1.5 text-sm">
             {records.map((r) => (
               <li key={r.slug}>
                 <span className="font-medium">{name(r.slug)}</span>
@@ -152,25 +150,29 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
         {slugs.map((slug) => {
           let n = 0;
           return (
-            <div key={slug} className="rounded-xl border bg-card">
-              <h2 className="border-b px-4 py-2.5 font-semibold text-brand-text">
+            <div key={slug} className={cn(cardSurface, "overflow-hidden")}>
+              <h2 className="border-b border-border/70 px-4 py-3 text-[15px] leading-5 font-semibold">
                 <Link href={`/workout/exercises/${slug}`} className="hover:underline">
                   {name(slug)}
                 </Link>
               </h2>
-              <ol className="divide-y text-sm">
+              <ol className="divide-y divide-border/70 text-sm">
                 {sets
                   .filter((s) => s.exercise_slug === slug)
                   .map((s) => {
                     const tag = TYPE_TAG[s.set_type] ?? String(++n);
                     const rec = recordsBySet.get(s.id) ?? [];
                     return (
-                      <li key={s.id} className="flex items-center justify-between gap-2 px-4 py-2 tabular-nums">
-                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                      <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2.5 tabular-nums">
+                        <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
                           Set {tag}
-                          {rec.length > 0 && <Trophy className="size-3.5 text-amber-500" aria-label={rec.map((k) => RECORD_LABELS[k]).join(", ")} />}
+                          {rec.length > 0 && (
+                            <Badge variant="brand">
+                              <Trophy aria-label={rec.map((k) => RECORD_LABELS[k]).join(", ")} />
+                            </Badge>
+                          )}
                         </span>
-                        <span>
+                        <span className="min-w-0 text-right">
                           {formatSet(typeOf(slug), values(s), units)}
                           {hasTarget(s) && (
                             <span className="text-muted-foreground">
@@ -193,7 +195,7 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
         })}
       </section>
 
-      {workout.notes && <p className="rounded-xl border bg-card p-4 text-sm">{workout.notes}</p>}
+      {workout.notes && <p className={cn(cardSurface, "p-4 text-sm")}>{workout.notes}</p>}
 
       {routineChange && routineChange.lines.length > 0 && (
         <RoutineUpdatePrompt
@@ -203,14 +205,18 @@ async function HistoryContent({ params, searchParams }: { params: Promise<{ id: 
         />
       )}
 
-      <SaveAsRoutine workoutId={workout.id} defaultName={workout.name} folders={library.folders} />
-      <form action={repeatWorkout}>
-        <input type="hidden" name="id" value={workout.id} />
-        <Button type="submit" variant="outline" className="h-12 w-full">
-          <Repeat aria-hidden /> Repeat this workout
-        </Button>
-      </form>
-      <DeleteWorkout workoutId={workout.id} name={workout.name} />
-    </div>
+      <div className="grid gap-3 min-[30rem]:grid-cols-2">
+        <SaveAsRoutine workoutId={workout.id} defaultName={workout.name} folders={library.folders} />
+        <form action={repeatWorkout}>
+          <input type="hidden" name="id" value={workout.id} />
+          <Button type="submit" variant="outline" size="lg" className="w-full">
+            <Repeat aria-hidden /> Repeat this workout
+          </Button>
+        </form>
+      </div>
+      <div className="mt-4 grid">
+        <DeleteWorkout workoutId={workout.id} name={workout.name} />
+      </div>
+    </>
   );
 }

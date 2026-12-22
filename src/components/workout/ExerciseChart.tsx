@@ -1,8 +1,12 @@
 "use client";
 
+import { ChartLine } from "lucide-react";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { shortDate, TooltipBox } from "@/components/progress/ChartTooltip";
+import { Chip } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
+import { segmentedItem, segmentedList } from "@/components/ui/segmented";
 import { dateFromDay, dayNumber } from "@/lib/progress/chartData";
 import { DEFAULT_UNITS, displayDistance, formatDuration, kgToUnit, M_PER_MI, type Units } from "@/lib/units";
 import { CHART_METRICS, METRICS, type ExercisePoint, type MetricInfo } from "@/lib/workouts/exerciseStats";
@@ -56,7 +60,12 @@ export function ExerciseChart({
   const [key, setKey] = useState(() => metrics.find((m) => points.some((p) => p.values[m.key] !== null))?.key ?? metrics[0].key);
   const metric = metrics.find((m) => m.key === key) ?? metrics[0];
   const data = points.filter((p) => p.values[metric.key] !== null).map((p) => ({ ...p, t: dayNumber(p.date), v: toDisplay(metric, p.values[metric.key]!, units) }));
-  if (points.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">Log this exercise in a workout to see your progress.</p>;
+  if (points.length === 0)
+    return (
+      <EmptyState icon={ChartLine} compact>
+        Log this exercise in a workout to see your progress.
+      </EmptyState>
+    );
   const best = data.length ? (metric.lowerIsBetter ? Math.min(...data.map((d) => d.v)) : Math.max(...data.map((d) => d.v))) : null;
   const timeAxis = metric.kind === "duration" || metric.kind === "pace";
   const bestText = (p: ExercisePoint) => (p.best ? formatSet(trackingType, p.best, units) : "–");
@@ -64,22 +73,22 @@ export function ExerciseChart({
   return (
     <figure className="grid gap-3">
       {metrics.length > 1 && (
-        <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1" role="group" aria-label="Chart metric">
-          {metrics.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => setKey(m.key)}
-              aria-pressed={key === m.key}
-              className={cn("h-8 flex-1 shrink-0 rounded-md px-2 text-sm font-medium whitespace-nowrap transition-colors", key === m.key ? "bg-background shadow-sm" : "text-muted-foreground")}
-            >
-              {m.label}
-            </button>
-          ))}
+        <div className={metrics.length <= 4 ? segmentedList : "flex gap-2 overflow-x-auto py-1 [scrollbar-width:none]"} role="group" aria-label="Chart metric">
+          {metrics.map((m) =>
+            metrics.length <= 4 ? (
+              <button key={m.key} type="button" onClick={() => setKey(m.key)} aria-pressed={key === m.key} className={cn(segmentedItem(key === m.key), "px-1")}>
+                <span className="truncate">{m.label}</span>
+              </button>
+            ) : (
+              <Chip key={m.key} selected={key === m.key} onClick={() => setKey(m.key)}>
+                {m.label}
+              </Chip>
+            ),
+          )}
         </div>
       )}
       {best !== null && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
           Best {metric.long.toLowerCase()}: <span className="font-medium text-foreground tabular-nums">{formatValue(metric, best, units)}</span>
         </p>
       )}
@@ -132,14 +141,14 @@ export function ExerciseChart({
         </ResponsiveContainer>
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
-        <table className="mt-2 w-full text-left tabular-nums">
-          <thead className="text-muted-foreground">
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center text-[13px] font-medium text-muted-foreground hover:text-foreground">Show as table</summary>
+        <table className="mt-1 w-full text-left tabular-nums">
+          <thead className="type-overline text-muted-foreground">
             <tr>
-              <th className="py-1 font-medium">Date</th>
-              <th className="py-1 font-medium">Best set</th>
+              <th className="py-1.5 pr-2 font-semibold">Date</th>
+              <th className="py-1.5 pr-2 font-semibold">Best set</th>
               {metrics.map((m) => (
-                <th key={m.key} className="py-1 font-medium">
+                <th key={m.key} className="py-1.5 pr-2 font-semibold">
                   {m.label}
                 </th>
               ))}
@@ -147,11 +156,11 @@ export function ExerciseChart({
           </thead>
           <tbody>
             {[...points].reverse().map((p) => (
-              <tr key={p.date} className="border-t">
-                <td className="py-1">{shortDate(p.date)}</td>
-                <td className="py-1">{bestText(p)}</td>
+              <tr key={p.date} className="border-t border-border/70">
+                <td className="py-1.5 pr-2">{shortDate(p.date)}</td>
+                <td className="py-1.5 pr-2">{bestText(p)}</td>
                 {metrics.map((m) => (
-                  <td key={m.key} className="py-1">
+                  <td key={m.key} className="py-1.5 pr-2">
                     {p.values[m.key] === null ? "–" : formatValue(m, toDisplay(m, p.values[m.key]!, units), units)}
                   </td>
                 ))}

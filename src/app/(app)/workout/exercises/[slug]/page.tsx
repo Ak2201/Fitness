@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { Badge } from "@/components/ui/badge";
 import { ExerciseTabs } from "@/components/workout/ExerciseTabs";
 import { requireUser } from "@/lib/auth/session";
 import { EXERCISES_BY_SLUG } from "@/lib/training/library";
@@ -19,11 +19,8 @@ const label = (s: string) => s.replace(/_/g, " ");
 
 export default function ExercisePage({ params, searchParams }: PageProps<"/workout/exercises/[slug]">) {
   return (
-    <div className="grid gap-5">
-      <Link href="/workout/exercises" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> Exercises
-      </Link>
-      <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <Suspense fallback={<PageSkeleton variant="stats" />}>
         <ExerciseContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
@@ -63,18 +60,25 @@ async function ExerciseContent({
   const records = exerciseRecords(sessions, ex.type);
 
   return (
-    <div className="grid gap-5">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{ex.name}</h1>
-        <p className="text-sm text-muted-foreground capitalize">
-          {label(ex.muscle)} · {label(ex.equipment)}
-          {!lib && " · your exercise"}
+    <>
+      <div className="grid gap-2">
+        <PageHeader title={ex.name} wrap back={{ href: "/workout/exercises", label: "Exercises" }} />
+        <p className="flex flex-wrap gap-1.5">
+          <Badge variant="brand" className="capitalize">
+            {label(ex.muscle)}
+          </Badge>
+          <Badge variant="secondary" className="capitalize">
+            {label(ex.equipment)}
+          </Badge>
+          {!lib && <Badge variant="outline">your exercise</Badge>}
         </p>
-        {ex.secondary.length > 0 && <p className="text-xs text-muted-foreground">
+        {ex.secondary.length > 0 && (
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
             Also works: <span className="capitalize">{ex.secondary.map(label).join(", ")}</span>
-          </p>}
-        <p className="text-xs text-muted-foreground">Logged as: {TRACKING_LABELS[ex.type].name.toLowerCase()}</p>
-      </header>
+          </p>
+        )}
+        <p className="text-[13px] leading-[18px] text-muted-foreground">Logged as: {TRACKING_LABELS[ex.type].name.toLowerCase()}</p>
+      </div>
       <ExerciseTabs
         initialTab={tab}
         name={ex.name}
@@ -85,6 +89,6 @@ async function ExerciseContent({
         records={records}
         instructions={ex.instructions ?? []}
       />
-    </div>
+    </>
   );
 }

@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Flame } from "lucide-react";
+import { ChevronLeft, ChevronRight, Dumbbell, Flame } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { HistoryList } from "@/components/workout/HistoryList";
+import { cardSurface } from "@/components/workout/StatCell";
+import { calendarDayClass, CalendarWeekdays } from "@/components/workout/WorkoutCalendar";
 import { requireUser } from "@/lib/auth/session";
 import { getUserToday } from "@/lib/time/server";
-import { DAY_SHORT } from "@/lib/training/schedule";
 import { formatVolume } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
 import { monthSchema } from "@/lib/validation/workout";
@@ -21,11 +26,8 @@ const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateStrin
 
 export default function HistoryIndexPage({ searchParams }: PageProps<"/workout/history">) {
   return (
-    <div className="grid gap-5">
-      <Link href="/workout" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> Workout
-      </Link>
-      <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <Suspense fallback={<PageSkeleton variant="list" />}>
         <HistoryIndex searchParams={searchParams} />
       </Suspense>
     </div>
@@ -50,47 +52,44 @@ async function HistoryIndex({ searchParams }: { searchParams: Promise<Record<str
   const next = shiftMonth(month, 1);
   const volume = items.reduce((t, w) => t + w.volumeKg, 0);
 
-  return (
-    <div className="grid gap-5">
-      <div className="flex items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">History</h1>
-        {streak > 0 && (
-          <p className="flex items-center gap-1 text-sm font-medium text-orange-600 dark:text-orange-400">
-            <Flame className="size-4" aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
-          </p>
-        )}
-      </div>
+  const monthNav = cn(buttonVariants({ variant: "ghost", size: "icon" }), "rounded-full text-muted-foreground");
 
-      <section className="rounded-xl border bg-card p-3" aria-label={`Calendar for ${monthName(month)}`}>
+  return (
+    <>
+      <PageHeader
+        title="History"
+        back={{ href: "/workout", label: "Workout" }}
+        actions={
+          streak > 0 && (
+            <Badge variant="brand" className="mb-1.5">
+              <Flame aria-hidden /> {streak} {streak === 1 ? "week" : "weeks"} in a row
+            </Badge>
+          )
+        }
+      />
+
+      <section className={cn(cardSurface, "p-3")} aria-label={`Calendar for ${monthName(month)}`}>
         <div className="mb-2 flex items-center justify-between">
-          <Link href={`/workout/history?month=${prev}`} className="grid size-10 place-items-center rounded-full hover:bg-muted" aria-label={`Previous month, ${monthName(prev)}`}>
+          <Link href={`/workout/history?month=${prev}`} className={monthNav} aria-label={`Previous month, ${monthName(prev)}`}>
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
-          <h2 className="font-semibold">{monthName(month)}</h2>
+          <h2 className="text-base font-semibold">{monthName(month)}</h2>
           {next <= thisMonth ? (
-            <Link href={`/workout/history?month=${next}`} className="grid size-10 place-items-center rounded-full hover:bg-muted" aria-label={`Next month, ${monthName(next)}`}>
+            <Link href={`/workout/history?month=${next}`} className={monthNav} aria-label={`Next month, ${monthName(next)}`}>
               <ChevronRight className="size-5" aria-hidden />
             </Link>
           ) : (
-            <span className="size-10" aria-hidden />
+            <span className="size-11" aria-hidden />
           )}
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted-foreground">
-          {DAY_SHORT.map((d) => (
-            <span key={d}>{d.slice(0, 1)}</span>
-          ))}
-        </div>
+        <CalendarWeekdays />
         <div className="mt-1 grid grid-cols-7 gap-1">
           {monthGrid(month)
             .flat()
             .map((date, i) => {
               if (!date) return <span key={`x${i}`} aria-hidden />;
               const count = byDay.get(date) ?? 0;
-              const cls = cn(
-                "grid aspect-square place-items-center rounded-full text-xs tabular-nums",
-                count ? "bg-primary font-semibold text-primary-foreground" : date > today ? "text-muted-foreground/40" : "text-muted-foreground",
-                date === today && !count && "ring-2 ring-primary/50",
-              );
+              const cls = calendarDayClass({ workout: count > 0, today: date === today, future: date > today });
               return count ? (
                 <Link key={date} href={`/workout/history/${firstOn.get(date)}`} className={cls} aria-label={`${count} ${count === 1 ? "workout" : "workouts"} on ${date}`}>
                   {Number(date.slice(8))}
@@ -102,16 +101,12 @@ async function HistoryIndex({ searchParams }: { searchParams: Promise<Record<str
               );
             })}
         </div>
-        <p className="mt-3 text-center text-sm text-muted-foreground">
+        <p className="mt-3 text-center text-[13px] leading-[18px] text-muted-foreground tabular-nums">
           {items.length} {items.length === 1 ? "workout" : "workouts"} · {formatVolume(volume, units.weight)}
         </p>
       </section>
 
-      {items.length > 0 ? (
-        <HistoryList items={items} units={units} />
-      ) : (
-        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No finished workouts in {monthName(month)}.</p>
-      )}
-    </div>
+      {items.length > 0 ? <HistoryList items={items} units={units} /> : <EmptyState icon={Dumbbell}>No finished workouts in {monthName(month)}.</EmptyState>}
+    </>
   );
 }

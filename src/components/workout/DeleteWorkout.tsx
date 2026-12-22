@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { deleteWorkout } from "@/app/(app)/workout/history/actions";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 /** "Delete workout" with an in-page confirmation (browser confirm() is blocked in some embedded views). */
 export function DeleteWorkout({ workoutId, name }: { workoutId: string; name: string }) {
@@ -25,29 +26,29 @@ export function DeleteWorkout({ workoutId, name }: { workoutId: string; name: st
 
   if (!confirming) {
     return (
-      <Button variant="ghost" className="h-11 text-destructive hover:bg-destructive/5 hover:text-destructive" onClick={() => setConfirming(true)}>
+      <Button variant="ghost" className="justify-self-center text-danger-text hover:bg-danger-soft" onClick={() => setConfirming(true)}>
         <Trash2 aria-hidden /> Delete workout
       </Button>
     );
   }
   return (
-    <div role="alertdialog" aria-labelledby="delete-workout-q" className="grid gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3">
+    <Card variant="tint" tone="danger" role="alertdialog" aria-labelledby="delete-workout-q" className="gap-3">
       <p id="delete-workout-q" className="text-sm font-medium">
         Delete “{name}” and all its sets? Records and stats will be worked out again without it. This can&apos;t be undone.
       </p>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-[13px] leading-[18px] font-medium text-danger-text">
           {error}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button variant="destructive" className="h-10 flex-1" onClick={remove} disabled={pending}>
-          {pending ? "Deleting…" : "Yes, delete"}
-        </Button>
-        <Button variant="outline" className="h-10 flex-1" onClick={() => setConfirming(false)} disabled={pending}>
+      <div className="grid grid-cols-2 gap-3">
+        <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>
           Keep it
         </Button>
+        <Button variant="destructive-solid" onClick={remove} disabled={pending}>
+          {pending ? "Deleting…" : "Yes, delete"}
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 }

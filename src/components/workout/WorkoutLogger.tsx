@@ -581,6 +581,7 @@ function LoggerBody({
         rest={rest}
         sound={settings.sound}
         vibration={settings.vibration}
+        alertPush={settings.restAlertPush}
         onAdjust={(s) =>
           setRest((r) =>
             r === null

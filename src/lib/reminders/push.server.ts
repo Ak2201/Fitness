@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import webpush from "web-push";
+import type { RestAlertMessage } from "@/lib/rest-alerts/messages";
 import type { PushMessage } from "./messages";
 
 export interface PushTarget {
@@ -28,19 +29,20 @@ export function secretMatches(given: string | null | undefined, expected: string
 
 /**
  * Sends one push. "gone" means the phone unsubscribed or the subscription expired (404/410):
- * the caller should forget it. Messages live up to 30 minutes if the phone is offline.
+ * the caller should forget it. Messages live up to 30 minutes if the phone is offline, unless `ttl` (seconds) and
+ * `urgency` say otherwise (the rest-over alert is useless a minute late, so it uses a short life and high urgency).
  */
 export async function sendPush(
   target: PushTarget,
-  message: PushMessage,
-  opts: { subject: string; keys: { publicKey: string; privateKey: string } },
+  message: PushMessage | RestAlertMessage,
+  opts: { subject: string; keys: { publicKey: string; privateKey: string }; ttl?: number; urgency?: "normal" | "high" },
   send: Sender = webpush.sendNotification,
 ): Promise<PushOutcome> {
   try {
     await send({ endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } }, JSON.stringify(message), {
       vapidDetails: { subject: opts.subject, publicKey: opts.keys.publicKey, privateKey: opts.keys.privateKey },
-      TTL: 1800,
-      urgency: "normal",
+      TTL: opts.ttl ?? 1800,
+      urgency: opts.urgency ?? "normal",
       timeout: 10_000,
     });
     return "sent";

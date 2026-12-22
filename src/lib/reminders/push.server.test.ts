@@ -32,6 +32,11 @@ describe("sendPush", () => {
     expect(JSON.parse(payload)).toEqual(msg);
     expect(options).toMatchObject({ TTL: 1800, vapidDetails: { subject: "https://app.example", publicKey: "pub", privateKey: "priv" } });
   });
+  it("can send with a short life and high urgency", async () => {
+    const send = vi.fn().mockResolvedValue({ statusCode: 201 });
+    await sendPush(target, msg, { subject: "s", keys, ttl: 60, urgency: "high" }, send);
+    expect(send.mock.calls[0][2]).toMatchObject({ TTL: 60, urgency: "high" });
+  });
   it("404/410 mean the phone is gone; other errors are just failures", async () => {
     expect(await sendPush(target, msg, { subject: "s", keys }, vi.fn().mockRejectedValue({ statusCode: 410 }))).toBe("gone");
     expect(await sendPush(target, msg, { subject: "s", keys }, vi.fn().mockRejectedValue({ statusCode: 404 }))).toBe("gone");

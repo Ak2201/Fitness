@@ -161,7 +161,9 @@ export function ShortcutGuides({ baseUrl }: { baseUrl: string }) {
             <a href={HEALTH_SHORTCUT_FILE} download className="font-medium text-brand-text underline underline-offset-2">
               Add the ready-made Shortcut
             </a>{" "}
-            (FitPlan Health), paste your key when asked, then open its Health step (the one that logs the workout) once and check the type, date and duration before the first run.
+            (<Code>FitPlan-Health</Code>, a separate Shortcut) and paste your key when asked. Then add <b>Run Shortcut</b>: <Code>FitPlan-Health</Code> as the last step here,
+            so it runs with every sync. Before the first run, open its Health step (the one that logs the workout) and check the type, date and duration; after it, check
+            in the Health app that the workout shows your session&apos;s start time and a strength type. If not, delete it there and use the steps below instead.
           </span>
         </li>
         <Request baseUrl={baseUrl} path="/api/shortcuts/health/pending" fields={[["Number", "weightKg", "the Weight Health Samples (optional, for a closer calorie estimate)"]]} />

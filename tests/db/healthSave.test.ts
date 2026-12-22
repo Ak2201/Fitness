@@ -8,6 +8,7 @@ import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { normalizeShortcutWorkouts } from "@/lib/activity/shortcutSync";
 import { toHealthWorkouts, type PendingWorkout } from "@/lib/health/healthSave";
+import { pendingRowsSchema } from "@/lib/validation/healthSave";
 import { asUser, createDb } from "./helpers";
 
 let db: PGlite;
@@ -91,10 +92,12 @@ describe("Phase 17: the latest weigh-in comes with the pending workouts", () => 
     let rows = await rowsFor(HASH_C);
     expect(rows).toHaveLength(1);
     expect(rows[0].weightKg).toBeNull();
+    expect(pendingRowsSchema.safeParse(rows).success).toBe(true);
 
     await as(C, (tx) => tx.query("insert into public.body_metrics (measured_on, weight_kg) values (current_date - 10, 84.2), (current_date - 1, 82.4)"));
     rows = await rowsFor(HASH_C);
     expect(Number(rows[0].weightKg)).toBe(82.4);
+    expect(pendingRowsSchema.safeParse(rows).success).toBe(true); // the route's schema accepts the real function output
     expect(toHealthWorkouts(rows, rows[0].weightKg)[0].kcal).toBe(toHealthWorkouts(rows, 82.4)[0].kcal);
   });
 

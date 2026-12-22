@@ -20,7 +20,20 @@ export interface RestState {
  * The countdown is worked out from the end time, so it's right again the moment the phone is unlocked.
  * The clock is only read in effects.
  */
-export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null; onAdjust: (seconds: number) => void; onClose: () => void }) {
+export function RestTimer({
+  rest,
+  onAdjust,
+  onClose,
+  sound = true,
+  vibration = true,
+}: {
+  rest: RestState | null;
+  onAdjust: (seconds: number) => void;
+  onClose: () => void;
+  /** Workout settings: beep and/or vibrate when the rest is over. */
+  sound?: boolean;
+  vibration?: boolean;
+}) {
   const [now, setNow] = useState<number | null>(null);
   const buzzed = useRef<number | null>(null);
 
@@ -53,13 +66,14 @@ export function RestTimer({ rest, onAdjust, onClose }: { rest: RestState | null;
     if (!done || !rest || buzzed.current === rest.endsAt) return;
     buzzed.current = rest.endsAt;
     // Only beep if the rest ended just now, not when the phone is unlocked long after it ended.
-    if (Date.now() - rest.endsAt < 5000) beep();
+    if (sound && Date.now() - rest.endsAt < 5000) beep();
+    if (!vibration) return;
     try {
       navigator.vibrate?.([200, 100, 200]);
     } catch {
       // Vibration isn't available everywhere; the colour change is the main signal.
     }
-  }, [done, rest]);
+  }, [done, rest, sound, vibration]);
 
   if (rest === null || left === null) return null;
   const progress = rest.totalSeconds > 0 ? Math.min(1, left / rest.totalSeconds) : 0;

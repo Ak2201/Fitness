@@ -7,7 +7,8 @@ import { WorkoutLogger } from "@/components/workout/WorkoutLogger";
 import { requireUser } from "@/lib/auth/session";
 import { EXERCISES } from "@/lib/training/library";
 import { getUnits } from "@/lib/units/queries";
-import { getCustomExercises, getExerciseHistory, getExerciseInfo, getRecentExerciseSlugs, getWorkoutWithSets } from "@/lib/workouts/queries";
+import { getCustomExercises, getExerciseHistory, getExerciseInfo, getExercisePrefs, getRecentExerciseSlugs, getWorkoutWithSets } from "@/lib/workouts/queries";
+import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
 import { buildLoggerExercises } from "@/lib/workouts/viewModel";
 
 export const metadata: Metadata = { title: "Workout in progress" };
@@ -30,15 +31,22 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
   const { workout, sets } = data;
   if (workout.finished_at) redirect(`/workout/history/${id}`);
 
-  const [{ data: rows }, custom, units, recent] = await Promise.all([
+  const [{ data: rows }, custom, units, recent, settings] = await Promise.all([
     supabase.from("workout_exercises").select("*").eq("workout_log_id", id).order("position").order("id"),
     getCustomExercises(supabase),
     getUnits(supabase, userId),
     getRecentExerciseSlugs(supabase),
+    getWorkoutSettings(supabase, userId),
   ]);
   const slugs = [...new Set([...(rows ?? []).map((r) => r.exercise_slug), ...sets.map((s) => s.exercise_slug)])];
-  const [{ history, bests }, info] = await Promise.all([getExerciseHistory(supabase, slugs, id), getExerciseInfo(supabase, slugs)]);
-  const exercises = buildLoggerExercises({ rows: rows ?? [], saved: sets, history, bests, info });
+  // "Previous" from the same routine when that's the setting and this workout came from a routine.
+  const routineId = settings.previousFrom === "routine" ? workout.routine_id : null;
+  const [{ history, bests }, info, prefs] = await Promise.all([
+    getExerciseHistory(supabase, slugs, id, 4, undefined, { routineId }),
+    getExerciseInfo(supabase, slugs),
+    getExercisePrefs(supabase, slugs),
+  ]);
+  const exercises = buildLoggerExercises({ rows: rows ?? [], saved: sets, history, bests, info, prefs });
 
   const library: PickerExercise[] = [
     ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true })),
@@ -55,6 +63,7 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
       library={library}
       units={units}
       recent={recent}
+      settings={settings}
     />
   );
 }

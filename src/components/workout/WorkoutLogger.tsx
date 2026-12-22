@@ -13,6 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { DISCLAIMER } from "@/lib/config";
 import { DEFAULT_UNITS, formatVolume, type Units } from "@/lib/units";
 import { loadRest, saveRest } from "@/lib/workouts/restStore";
+import { DEFAULT_WORKOUT_SETTINGS, type WorkoutSettings } from "@/lib/workouts/settings";
+import { nextSupersetMember } from "@/lib/workouts/supersets";
 import { formatElapsed, liveStats, type LoggerExercise } from "@/lib/workouts/viewModel";
 import { restNextLabel } from "@/lib/workouts/restNext";
 import { addExercisesToWorkout } from "./addExercises";
@@ -24,9 +26,13 @@ import { ReorderSheet } from "./ReorderSheet";
 import { RestTimer, type RestState } from "./RestTimer";
 import { Sheet } from "./Sheet";
 
-/** Keeps the screen on while a workout is open (where the browser supports it). */
-function useWakeLock() {
+/**
+ * Keeps the screen on while a workout is open (Screen Wake Lock, where the browser supports it; silently skipped
+ * elsewhere). The browser drops the lock when the page is hidden, so it is taken again when the page is shown.
+ */
+function useWakeLock(enabled: boolean) {
   useEffect(() => {
+    if (!enabled) return;
     let lock: { release: () => Promise<void> } | null = null;
     let cancelled = false;
     const request = async () => {
@@ -52,7 +58,7 @@ function useWakeLock() {
       document.removeEventListener("visibilitychange", onVisible);
       void lock?.release().catch(() => {});
     };
-  }, []);
+  }, [enabled]);
 }
 
 function useElapsed(startedAt: number | null) {
@@ -82,6 +88,8 @@ interface LoggerProps {
   units?: Units;
   /** Exercises you logged recently, most recent first (shown first in the picker). */
   recent?: readonly string[];
+  /** The user's workout settings (rest rules, sound, vibration, RPE, keep screen on, superset auto-scroll). */
+  settings?: WorkoutSettings;
 }
 
 /** The live workout screen. Sets save through an outbox, so logging keeps working without signal. */
@@ -93,7 +101,17 @@ export function WorkoutLogger(props: LoggerProps) {
   );
 }
 
-function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, exercises, library = [], units = DEFAULT_UNITS, recent = [] }: LoggerProps) {
+function LoggerBody({
+  workoutId,
+  name = "Workout",
+  startedAt = null,
+  isDeload,
+  exercises,
+  library = [],
+  units = DEFAULT_UNITS,
+  recent = [],
+  settings = DEFAULT_WORKOUT_SETTINGS,
+}: LoggerProps) {
   const router = useRouter();
   const outbox = useOutbox();
   const waiting = outbox.queue.filter((q) => q.input.workoutId === workoutId).length;
@@ -173,7 +191,7 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
     },
     [],
   );
-  useWakeLock();
+  useWakeLock(settings.keepScreenOn);
   const elapsed = useElapsed(startedAt);
 
   const onSetsChange = useCallback((slug: string, sets: LoggedSet[]) => setLogged((l) => ({ ...l, [slug]: sets })), []);
@@ -191,7 +209,18 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
     return g === null || exercises[i + 1]?.supersetGroup !== g;
   };
 
+  // Superset auto-scroll: after a set, bring the next member's next set into view and focus it.
+  const goToNextInSuperset = (i: number, next: string | undefined) => {
+    const g = exercises[i].supersetGroup;
+    if (g === null || !settings.supersetAutoScroll) return;
+    const members = exercises.flatMap((e, j) => (e.supersetGroup === g ? [j] : []));
+    const open = members.map((j) => (j === i ? next !== undefined : pendingApis.current.get(exercises[j].slug)?.nextSet() !== undefined));
+    const k = nextSupersetMember(open, members.indexOf(i));
+    if (k !== null) pendingApis.current.get(exercises[members[k]].slug)?.focusNext();
+  };
+
   const onSetSaved = (i: number) => (restSeconds: number, next: string | undefined) => {
+    goToNextInSuperset(i, next);
     if (!restsAfter(i)) {
       setRest(null);
       return;
@@ -377,6 +406,7 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
               ex={ex}
               workoutId={workoutId}
               units={units}
+              settings={settings}
               onSetSaved={onSetSaved(i)}
               onSetsChange={onSetsChange}
               registerPending={registerPending}
@@ -510,6 +540,10 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
             setReorderError(null);
             setReordering(true);
           }}
+          others={exercises
+            .filter((e): e is LoggerExercise & { id: string } => e.id !== null && e.id !== menuEx.id)
+            .map((e) => ({ id: e.id, name: e.name, group: e.supersetGroup, label: e.supersetGroup !== null ? `Superset ${groups.get(e.supersetGroup)}` : null }))}
+          settingsShowRpe={settings.showRpe}
         />
       )}
 
@@ -545,6 +579,8 @@ function LoggerBody({ workoutId, name = "Workout", startedAt = null, isDeload, e
 
       <RestTimer
         rest={rest}
+        sound={settings.sound}
+        vibration={settings.vibration}
         onAdjust={(s) =>
           setRest((r) =>
             r === null

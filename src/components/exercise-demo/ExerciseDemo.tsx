@@ -10,9 +10,15 @@ import { cn } from "@/lib/utils";
 
 /** Theme classes per drawing tone: our tokens, so light and dark both work. */
 const STROKE: Record<Tone, string> = {
-  body: "stroke-foreground",
-  bodyFar: "stroke-muted-foreground",
-  skin: "stroke-foreground",
+  body: "stroke-demo-body",
+  bodyFar: "stroke-demo-body-far",
+  bodyLight: "stroke-demo-body-light",
+  skin: "stroke-demo-body",
+  outline: "stroke-demo-outline",
+  muscle: "stroke-demo-muscle",
+  muscleFar: "stroke-demo-muscle-far",
+  shadow: "stroke-none",
+  floor: "stroke-none",
   gear: "stroke-brand-text",
   gearSoft: "stroke-brand-soft",
   scene: "stroke-border-strong",
@@ -21,9 +27,15 @@ const STROKE: Record<Tone, string> = {
   cable: "stroke-muted-foreground",
 };
 const FILL: Record<Tone, string> = {
-  body: "fill-foreground",
-  bodyFar: "fill-muted-foreground",
-  skin: "fill-foreground",
+  body: "fill-demo-body",
+  bodyFar: "fill-demo-body-far",
+  bodyLight: "fill-demo-body-light",
+  skin: "fill-demo-body",
+  outline: "fill-demo-outline",
+  muscle: "fill-demo-muscle",
+  muscleFar: "fill-demo-muscle-far",
+  shadow: "fill-demo-shadow",
+  floor: "fill-demo-floor",
   gear: "fill-brand-text",
   gearSoft: "fill-brand-soft",
   scene: "fill-border-strong",

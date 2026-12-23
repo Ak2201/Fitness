@@ -22,7 +22,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pointsOf = (el: Element) => [...el.querySelectorAll("line")].map((l) => `${l.getAttribute("x1")},${l.getAttribute("y1")}`).join(" ");
+// The figure is drawn with circles (joints) and polygons (body parts); their positions change as it moves.
+const pointsOf = (el: Element) =>
+  [...el.querySelectorAll("circle, polygon")].map((s) => s.getAttribute("points") ?? `${s.getAttribute("cx")},${s.getAttribute("cy")}`).join(" ");
 
 describe("ExerciseDemo", () => {
   it("is a labelled image with the form cues as text and the medical note", () => {

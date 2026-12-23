@@ -111,7 +111,22 @@ export interface Family {
   cues: string[];
 }
 
-export type Tone = "body" | "bodyFar" | "skin" | "gear" | "gearSoft" | "scene" | "sceneFill" | "ground" | "cable";
+export type Tone =
+  | "body"
+  | "bodyFar"
+  | "bodyLight"
+  | "skin"
+  | "outline"
+  | "muscle"
+  | "muscleFar"
+  | "shadow"
+  | "floor"
+  | "gear"
+  | "gearSoft"
+  | "scene"
+  | "sceneFill"
+  | "ground"
+  | "cable";
 
 export type Shape =
   | { type: "line"; x1: number; y1: number; x2: number; y2: number; w: number; tone: Tone }
@@ -148,4 +163,6 @@ export interface DemoSpec {
   equipment: Equipment;
   /** How the family was chosen: a slug override, a name rule, the movement pattern, main muscle/tracking type, or the last resort. */
   source: "override" | "rule" | "pattern" | "muscle" | "fallback";
+  /** The worked muscle, tinted on the figure (exercises.primary_muscle). Absent: nothing is tinted. */
+  muscle?: string;
 }

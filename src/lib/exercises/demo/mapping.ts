@@ -18,6 +18,8 @@ export interface DemoInput {
   mechanic?: string | null;
   /** Main muscle (exercises.primary_muscle); used when neither the name nor the pattern decides. */
   primaryMuscle?: string | null;
+  /** Other muscles worked (exercises.secondary_muscles); tinted softly on the figure. */
+  secondaryMuscles?: readonly string[] | null;
   /** How the exercise is measured (exercises.tracking_type): timed and distance exercises get matching movements. */
   trackingType?: string | null;
 }
@@ -328,7 +330,13 @@ export function demoForExercise(ex: DemoInput): DemoSpec {
   const equipment = asEquipment(ex.equipment);
   const lib = ex.slug ? LIBRARY_DEMOS.get(ex.slug) : undefined;
   if (lib) return lib;
-  return resolve(ex, equipment);
+  return withMuscle(resolve(ex, equipment), ex.primaryMuscle, ex.secondaryMuscles);
+}
+
+/** Adds the worked muscle (tinted on the figure) when there is one. */
+function withMuscle(spec: DemoSpec, muscle: string | null | undefined, others?: readonly string[] | null): DemoSpec {
+  const out: DemoSpec = muscle ? { ...spec, muscle } : spec;
+  return others && others.length ? { ...out, otherMuscles: others } : out;
 }
 
 function resolve(ex: DemoInput, equipment: Equipment): DemoSpec {
@@ -345,9 +353,9 @@ function resolve(ex: DemoInput, equipment: Equipment): DemoSpec {
   return { family: "stance", equipment, source: "fallback" };
 }
 
-type LibraryRow = { slug: string; name: string; pattern: string; equipment: string; mechanic: string };
+type LibraryRow = { slug: string; name: string; pattern: string; equipment: string; mechanic: string; primaryMuscle?: string; secondaryMuscles?: string[] };
 const LIBRARY_DEMOS: ReadonlyMap<string, DemoSpec> = new Map(
-  (raw as LibraryRow[]).map((e) => [e.slug, resolve(e, asEquipment(e.equipment))] as const),
+  (raw as LibraryRow[]).map((e) => [e.slug, withMuscle(resolve(e, asEquipment(e.equipment)), e.primaryMuscle, e.secondaryMuscles)] as const),
 );
 
 /** The demo for a library exercise, or null for a slug that isn't in the library. */

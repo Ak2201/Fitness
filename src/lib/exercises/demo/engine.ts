@@ -1,12 +1,12 @@
 import { FAMILIES } from "./families";
-import { dir, FLOOR_Y, place, round, solve, VIEW_H, VIEW_W } from "./skeleton";
+import { dir, FLOOR_Y, place, round, SEG, solve, VIEW_H, VIEW_W } from "./skeleton";
 import type { DemoSpec, Equipment, Family, Joints, Point, Pose, SceneItem, Shape, Tone } from "./types";
 
 /** Smooth start and stop between two key poses (sine in-out): 0 → 0, 1 → 1. */
 export function easeInOut(u: number): number {
   if (u <= 0) return 0;
   if (u >= 1) return 1;
-  return round(-(Math.cos(Math.PI * u) - 1) / 2 * 1e6) / 1e6;
+  return round((-(Math.cos(Math.PI * u) - 1) / 2) * 1e6) / 1e6;
 }
 
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
@@ -52,13 +52,30 @@ export interface DemoFrame {
 export function frame(spec: DemoSpec, t: number): DemoFrame {
   const f = familyOf(spec);
   const p = poseAt(f, t);
-  const joints = place(solve(p, { view: f.view, feet: f.feet ?? "flat", torsoScale: f.torsoScale, thighScale: f.thighScale, elbowBend: f.elbowBend }), f.anchor, f.view, { x: f.at.x + p.dx, y: f.at.y - p.rise });
+  const joints = place(
+    solve(p, { view: f.view, feet: f.feet ?? "flat", torsoScale: f.torsoScale, thighScale: f.thighScale, elbowBend: f.elbowBend }),
+    f.anchor,
+    f.view,
+    { x: f.at.x + p.dx, y: f.at.y - p.rise },
+  );
   const shapes: Shape[] = [];
   const machine = spec.equipment === "machine" || spec.equipment === "smith_machine";
   for (const s of f.scene ?? []) drawScene(shapes, s, joints);
   if (machine) for (const s of f.machine ?? []) drawScene(shapes, s, joints);
+  shapes.unshift(
+    poly(
+      [
+        { x: 0, y: FLOOR_Y },
+        { x: VIEW_W, y: FLOOR_Y },
+        { x: VIEW_W, y: VIEW_H },
+        { x: 0, y: VIEW_H },
+      ],
+      "floor",
+    ),
+  );
   shapes.push(line({ x: 4, y: FLOOR_Y }, { x: 156, y: FLOOR_Y }, 1.5, "ground"));
-  drawFigure(shapes, joints, f);
+  drawShadow(shapes, joints);
+  drawFigure(shapes, joints, f, spec.muscle, spec.otherMuscles);
   drawGear(shapes, joints, f, spec.equipment);
   return { joints, shapes: shapes.map(roundShape) };
 }
@@ -75,37 +92,291 @@ function roundShape(s: Shape): Shape {
   return { ...s, points: s.points.map((q) => ({ x: round(q.x), y: round(q.y) })) };
 }
 
-function drawFigure(out: Shape[], j: Joints, f: Family) {
+// ---- The figure (Phase 18): rounded body parts with an outline, the worked muscle tinted. ----
+
+const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
+const along = (a: Point, d: Point, k: number): Point => ({ x: a.x + d.x * k, y: a.y + d.y * k });
+function unit(v: Point): Point {
+  const l = Math.hypot(v.x, v.y);
+  return l < 1e-6 ? { x: 0, y: 0 } : { x: v.x / l, y: v.y / l };
+}
+const lerpPt = (a: Point, b: Point, k: number): Point => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+
+/** A limb segment: a tapered band with round ends (so bent joints stay round). */
+function limb(out: Shape[], a: Point, b: Point, wa: number, wb: number, tone: Tone) {
+  const d = unit(sub(b, a));
+  const n = { x: -d.y, y: d.x };
+  out.push(circle(a, wa / 2, tone), circle(b, wb / 2, tone));
+  if (d.x !== 0 || d.y !== 0) out.push(poly([along(a, n, wa / 2), along(b, n, wb / 2), along(b, n, -wb / 2), along(a, n, -wa / 2)], tone));
+}
+/**
+ * One side of a limb segment, from just off its centre line to near its edge: a muscle on the front (+1) or back (−1).
+ * Limbs run from the body outwards, so "front" is the segment direction turned a quarter towards the face.
+ */
+function limbSide(out: Shape[], a: Point, b: Point, wa: number, wb: number, side: 1 | -1, tone: Tone, from = 0, to = 1) {
+  const d = unit(sub(b, a));
+  if (d.x === 0 && d.y === 0) return;
+  const n = { x: d.y * side, y: -d.x * side };
+  out.push(lens(a, b, n, (k) => (wa + (wb - wa) * k) / 2, from, to, 0.5, 0.36, tone));
+}
+/** A soft highlight along the lit (front, upper) side of a near limb, for a rounder look. */
+function limbLight(out: Shape[], a: Point, b: Point, wa: number, wb: number, side: 1 | -1) {
+  const d = unit(sub(b, a));
+  if (d.x === 0 && d.y === 0) return;
+  const n = { x: d.y * side, y: -d.x * side };
+  out.push(lens(a, b, n, (k) => (wa + (wb - wa) * k) / 2, 0.1, 0.9, 0.42, 0.3, "bodyLight"));
+}
+/**
+ * A muscle belly: a lens between two points along a centre line, sitting off it towards `n`. `half(k)` is the body
+ * part's half-width at k (0–1 along the line); the lens sits at `at` × half-width and is `thick` × half-width thick.
+ */
+function lens(a: Point, b: Point, n: Point, half: (k: number) => number, from: number, to: number, at: number, thick: number, tone: Tone): Shape {
+  const ks = Array.from({ length: 9 }, (_, i) => from + ((to - from) * i) / 8);
+  const bulge = (i: number) => Math.sin((Math.PI * i) / 8) ** 0.7;
+  const outer = ks.map((k, i) => along(lerpPt(a, b, k), n, half(k) * (at + thick * bulge(i) * 0.9)));
+  const inner = ks.map((k, i) => along(lerpPt(a, b, k), n, half(k) * (at - thick * bulge(i) * 0.6))).reverse();
+  return poly([...outer, ...inner], tone);
+}
+
+/** Limb widths at each end (view-box units, for a figure about 76 tall). */
+const W = { thigh: [7.4, 5.2], shin: [5.2, 3.5], upperArm: [4.6, 3.7], forearm: [3.7, 2.8], hand: [2.7, 2.3], foot: [3.3, 2.5], neck: [3.4, 3.4] } as const;
+const OUTLINE = 1.3;
+
+/** Torso half-widths (front, back) along the spine from the hips (0) to the shoulders (1), side view. */
+const TORSO_SIDE: readonly [number, number, number][] = [
+  [0, 4.0, 4.8],
+  [0.2, 3.8, 5.1],
+  [0.45, 3.6, 3.9],
+  [0.75, 5.1, 4.3],
+  [0.92, 4.2, 3.9],
+  [1.02, 3.0, 3.1],
+  [1.1, 1.9, 2.0],
+];
+/** Torso half-width along the spine, front view, from hip width (0) to shoulder width (1). */
+function torsoFrontHalf(t: number, hipHalf: number, shoulderHalf: number): number {
+  if (t <= 0.45) return hipHalf + (5.2 - hipHalf) * (t / 0.45);
+  if (t <= 0.8) return 5.2 + (shoulderHalf - 5.2) * ((t - 0.45) / 0.35);
+  return shoulderHalf;
+}
+
+type Side = "N" | "F";
+type TorsoFrame = { hip: Point; up: Point; len: number; n: Point };
+function torsoFrame(j: Joints): TorsoFrame {
+  const v = sub(j.shoulder, j.hip);
+  const up = unit(v);
+  // Side view: the chest side (the spine turned a quarter towards the face). Front view: to the figure's right.
+  return { hip: j.hip, up, len: Math.hypot(v.x, v.y), n: { x: -up.y, y: up.x } };
+}
+const spineAt = (tf: TorsoFrame, t: number): Point => along(tf.hip, tf.up, tf.len * t);
+
+function torsoSideOutline(tf: TorsoFrame, grow: number): Point[] {
+  const front = TORSO_SIDE.map(([t, f]) => along(spineAt(tf, t), tf.n, f + grow));
+  const back = TORSO_SIDE.map(([t, , b]) => along(spineAt(tf, t), tf.n, -(b + grow))).reverse();
+  return [...front, ...back];
+}
+/** Half-widths interpolated from the side profile. */
+function sideWidths(t: number): [number, number] {
+  for (let i = 1; i < TORSO_SIDE.length; i++) {
+    const [t1, f1, b1] = TORSO_SIDE[i];
+    const [t0, f0, b0] = TORSO_SIDE[i - 1];
+    if (t <= t1) {
+      const k = (t - t0) / (t1 - t0);
+      return [f0 + (f1 - f0) * k, b0 + (b1 - b0) * k];
+    }
+  }
+  return [TORSO_SIDE[TORSO_SIDE.length - 1][1], TORSO_SIDE[TORSO_SIDE.length - 1][2]];
+}
+/** A muscle zone on the torso, side view: chest side (+1) or back (−1), between two points along the spine. */
+function torsoZoneSide(out: Shape[], tf: TorsoFrame, side: 1 | -1, t0: number, t1: number, tone: Tone) {
+  const n = { x: tf.n.x * side, y: tf.n.y * side };
+  out.push(lens(tf.hip, spineAt(tf, 1), n, (k) => sideWidths(k)[side === 1 ? 0 : 1], t0, t1, 0.52, 0.42, tone));
+}
+/** A muscle zone on the torso, front view: a band across the body between two points along the spine. */
+function torsoZoneFront(out: Shape[], tf: TorsoFrame, t0: number, t1: number, hipHalf: number, shoulderHalf: number, widthK: number, tone: Tone) {
+  const ts = [0, 0.25, 0.5, 0.75, 1].map((k) => t0 + (t1 - t0) * k);
+  const right = ts.map((t) => along(spineAt(tf, t), tf.n, torsoFrontHalf(t, hipHalf, shoulderHalf) * widthK));
+  const left = ts.map((t) => along(spineAt(tf, t), tf.n, -torsoFrontHalf(t, hipHalf, shoulderHalf) * widthK)).reverse();
+  out.push(poly([...right, ...left], tone));
+}
+
+/** Which parts a worked muscle tints. */
+type MuscleSpot =
+  | { on: "thigh" | "shin" | "upperArm" | "forearm"; side: 1 | -1 | 0; from?: number; to?: number }
+  | { on: "torso"; side: 1 | -1; t0: number; t1: number; frontK?: number }
+  | { on: "shoulder" };
+const MUSCLE_SPOTS: Record<string, MuscleSpot[]> = {
+  quads: [{ on: "thigh", side: 1 }],
+  hamstrings: [{ on: "thigh", side: -1 }],
+  glutes: [
+    { on: "torso", side: -1, t0: 0, t1: 0.26 },
+    { on: "thigh", side: -1, from: 0, to: 0.35 },
+  ],
+  calves: [{ on: "shin", side: -1, from: 0.05, to: 0.6 }],
+  chest: [{ on: "torso", side: 1, t0: 0.6, t1: 0.93, frontK: 0.82 }],
+  abs: [{ on: "torso", side: 1, t0: 0.1, t1: 0.6, frontK: 0.42 }],
+  back: [{ on: "torso", side: -1, t0: 0.4, t1: 0.9 }],
+  lats: [{ on: "torso", side: -1, t0: 0.35, t1: 0.8 }],
+  lower_back: [{ on: "torso", side: -1, t0: 0.12, t1: 0.42 }],
+  traps: [{ on: "torso", side: -1, t0: 0.8, t1: 1 }],
+  shoulders: [{ on: "shoulder" }],
+  rear_delts: [{ on: "shoulder" }],
+  biceps: [{ on: "upperArm", side: 1, from: 0.12, to: 0.9 }],
+  triceps: [{ on: "upperArm", side: -1, from: 0.12, to: 0.9 }],
+  forearms: [{ on: "forearm", side: 0 }],
+};
+
+const LIMB_POINTS = {
+  thigh: (j: Joints, s: Side): [Point, Point] => [j[`hip${s}`], j[`knee${s}`]],
+  shin: (j: Joints, s: Side): [Point, Point] => [j[`knee${s}`], j[`ankle${s}`]],
+  upperArm: (j: Joints, s: Side): [Point, Point] => [j[`shoulder${s}`], j[`elbow${s}`]],
+  forearm: (j: Joints, s: Side): [Point, Point] => [j[`elbow${s}`], j[`wrist${s}`]],
+};
+
+function legShapes(out: Shape[], j: Joints, s: Side, grow: number, tone: Tone) {
+  const g = grow;
+  limb(out, j[`hip${s}`], j[`knee${s}`], W.thigh[0] + g, W.thigh[1] + g, tone);
+  limb(out, j[`knee${s}`], j[`ankle${s}`], W.shin[0] + g, W.shin[1] + g, tone);
+  limb(out, j[`ankle${s}`], j[`toe${s}`], W.foot[0] + g, W.foot[1] + g, tone);
+}
+function armShapes(out: Shape[], j: Joints, s: Side, grow: number, tone: Tone) {
+  const g = grow;
+  limb(out, j[`shoulder${s}`], j[`elbow${s}`], W.upperArm[0] + g, W.upperArm[1] + g, tone);
+  limb(out, j[`elbow${s}`], j[`wrist${s}`], W.forearm[0] + g, W.forearm[1] + g, tone);
+  limb(out, j[`wrist${s}`], j[`hand${s}`], W.hand[0] + g, W.hand[1] + g, tone);
+}
+function limbMuscle(out: Shape[], j: Joints, s: Side, which: "legs" | "arms", spots: MuscleSpot[], tone: Tone, front: boolean) {
+  for (const spot of spots) {
+    if (spot.on === "torso" || spot.on === "shoulder") continue;
+    if ((which === "legs") !== (spot.on === "thigh" || spot.on === "shin")) continue;
+    const [a, b] = LIMB_POINTS[spot.on](j, s);
+    const [wa, wb] = W[spot.on];
+    // Front view: limbs face the viewer, so the whole segment is tinted.
+    if (front || spot.side === 0) {
+      const from = lerpPt(a, b, spot.from ?? 0.08);
+      const to = lerpPt(a, b, spot.to ?? 0.92);
+      limb(out, from, to, wa * 0.62, wb * 0.62, tone);
+    } else limbSide(out, a, b, wa, wb, spot.side, tone, spot.from, spot.to);
+  }
+}
+
+function drawFigure(out: Shape[], j: Joints, f: Family, muscle?: string, others: readonly string[] = []) {
+  const main = (muscle && MUSCLE_SPOTS[muscle]) || [];
+  // Other muscles worked get a softer tint, under the main one (and never repeat it).
+  const soft = others.filter((m) => m !== muscle).flatMap((m) => MUSCLE_SPOTS[m] ?? []);
+  const tints: [MuscleSpot[], Tone, Tone][] = [
+    [soft, "muscleSoft", "muscleSoft"],
+    [main, "muscle", "muscleFar"],
+  ];
+  const tf = torsoFrame(j);
+  const layer = (draw: (grow: number, tone: Tone) => void, tone: Tone) => {
+    draw(OUTLINE, "outline");
+    draw(0, tone);
+  };
+  const limbTints = (s: Side, which: "legs" | "arms", front: boolean, far: boolean) => {
+    for (const [spots, near, farTone] of tints) limbMuscle(out, j, s, which, spots, far ? farTone : near, front);
+  };
+
   if (f.view === "front") {
-    const limbs = (tone: Tone, side: "N" | "F") => {
-      out.push(line(j[`hip${side}`], j[`knee${side}`], 5.5, tone), line(j[`knee${side}`], j[`ankle${side}`], 4.5, tone), line(j[`ankle${side}`], j[`toe${side}`], 3.5, tone));
+    const hipHalf = Math.hypot(j.hipN.x - j.hipF.x, j.hipN.y - j.hipF.y) / 2 + 2.6;
+    const shoulderHalf = Math.hypot(j.shoulderN.x - j.shoulderF.x, j.shoulderN.y - j.shoulderF.y) / 2 + 1.6;
+    const torso = (grow: number): Point[] => {
+      const ts = [0, 0.2, 0.45, 0.65, 0.85, 1];
+      const r = ts.map((t) => along(spineAt(tf, t), tf.n, torsoFrontHalf(t, hipHalf, shoulderHalf) + grow));
+      const l = ts.map((t) => along(spineAt(tf, t), tf.n, -(torsoFrontHalf(t, hipHalf, shoulderHalf) + grow))).reverse();
+      return [...r, ...l];
     };
-    const arms = (tone: Tone, side: "N" | "F") => {
-      out.push(line(j[`shoulder${side}`], j[`elbow${side}`], 4.5, tone), line(j[`elbow${side}`], j[`wrist${side}`], 4, tone), line(j[`wrist${side}`], j[`hand${side}`], 3.5, tone));
-    };
-    limbs("body", "F");
-    limbs("body", "N");
-    out.push(line(j.hipF, j.hipN, 6, "body"), line(j.hip, j.shoulder, 8, "body"), line(j.shoulderF, j.shoulderN, 6, "body"), line(j.shoulder, j.neck, 3, "body"));
-    out.push(circle(j.head, 5, "skin"));
-    arms("body", "F");
-    arms("body", "N");
+    for (const s of ["F", "N"] as const) {
+      layer((g, tone) => legShapes(out, j, s, g, tone), "body");
+      limbTints(s, "legs", true, false);
+    }
+    layer((g, tone) => {
+      limb(out, j.shoulder, j.head, W.neck[0] + g, W.neck[1] + g, tone);
+      out.push(poly(torso(g / 2), tone));
+      out.push(circle(j.shoulderN, 2.6 + g / 2, tone), circle(j.shoulderF, 2.6 + g / 2, tone));
+      out.push(circle(j.head, SEG.headR + g / 2, tone === "outline" ? "outline" : "skin"));
+    }, "body");
+    out.push(lens(spineAt(tf, 0), spineAt(tf, 1), tf.n, (t) => torsoFrontHalf(t, hipHalf, shoulderHalf), 0.1, 0.9, -0.45, 0.3, "bodyLight"));
+    for (const [spots, tone] of tints) {
+      for (const spot of spots) {
+        if (spot.on === "torso" && spot.side === 1) torsoZoneFront(out, tf, spot.t0, spot.t1, hipHalf, shoulderHalf, spot.frontK ?? 0.8, tone);
+        else if (spot.on === "torso" && spot.t0 >= 0.75) {
+          // Traps from the front: from the neck out towards each shoulder.
+          for (const sh of [j.shoulderN, j.shoulderF]) limb(out, lerpPt(j.shoulder, sh, 0.2), lerpPt(j.shoulder, sh, 0.8), 2.0, 1.2, tone);
+        } else if (spot.on === "torso") {
+          // Back muscles (lats, upper and lower back, glutes) show at the sides of the body from the front.
+          const half = (t: number) => torsoFrontHalf(t, hipHalf, shoulderHalf);
+          const from = Math.max(spot.t0, 0.06);
+          const to = Math.min(spot.t1, 0.85);
+          out.push(lens(spineAt(tf, 0), spineAt(tf, 1), tf.n, half, from, to, 0.78, 0.2, tone));
+          out.push(lens(spineAt(tf, 0), spineAt(tf, 1), { x: -tf.n.x, y: -tf.n.y }, half, from, to, 0.78, 0.2, tone));
+        }
+      }
+    }
+    for (const s of ["F", "N"] as const) {
+      layer((g, tone) => armShapes(out, j, s, g, tone), "body");
+      limbTints(s, "arms", true, false);
+      for (const [spots, tone] of tints) if (spots.some((p) => p.on === "shoulder")) deltoid(out, j, s, tone);
+    }
     return;
   }
-  // Far limbs first (lighter), then torso and head, then the near limbs on top.
-  out.push(line(j.hip, j.kneeF, 5.5, "bodyFar"), line(j.kneeF, j.ankleF, 4.5, "bodyFar"), line(j.ankleF, j.toeF, 3.5, "bodyFar"));
-  out.push(line(j.shoulder, j.elbowF, 4.5, "bodyFar"), line(j.elbowF, j.wristF, 4, "bodyFar"), line(j.wristF, j.handF, 3.5, "bodyFar"));
-  out.push(line(j.hip, j.neck, 7.5, "body"), circle(j.head, 5, "skin"));
-  out.push(line(j.hip, j.kneeN, 5.5, "body"), line(j.kneeN, j.ankleN, 4.5, "body"), line(j.ankleN, j.toeN, 3.5, "body"));
-  out.push(line(j.shoulder, j.elbowN, 4.5, "body"), line(j.elbowN, j.wristN, 4, "body"), line(j.wristN, j.handN, 3.5, "body"));
+
+  // Side view, back to front: far leg, far arm, torso and head, near leg, near arm.
+  layer((g, tone) => legShapes(out, j, "F", g, tone), "bodyFar");
+  limbTints("F", "legs", false, true);
+  layer((g, tone) => armShapes(out, j, "F", g, tone), "bodyFar");
+  limbTints("F", "arms", false, true);
+  layer((g, tone) => {
+    limb(out, j.shoulder, j.head, W.neck[0] + g, W.neck[1] + g, tone);
+    out.push(poly(torsoSideOutline(tf, g / 2), tone));
+    out.push(circle(j.hip, 4.1 + g / 2, tone), circle(j.shoulder, 3.5 + g / 2, tone));
+    out.push(circle(j.head, SEG.headR + g / 2, tone === "outline" ? "outline" : "skin"));
+  }, "body");
+  out.push(lens(tf.hip, spineAt(tf, 1), tf.n, (k) => sideWidths(k)[0], 0.08, 0.92, 0.5, 0.32, "bodyLight"));
+  for (const [spots, tone] of tints) for (const spot of spots) if (spot.on === "torso") torsoZoneSide(out, tf, spot.side, spot.t0, spot.t1, tone);
+  layer((g, tone) => legShapes(out, j, "N", g, tone), "body");
+  limbLight(out, j.hipN, j.kneeN, W.thigh[0], W.thigh[1], 1);
+  limbLight(out, j.kneeN, j.ankleN, W.shin[0], W.shin[1], 1);
+  limbTints("N", "legs", false, false);
+  layer((g, tone) => armShapes(out, j, "N", g, tone), "body");
+  limbLight(out, j.shoulderN, j.elbowN, W.upperArm[0], W.upperArm[1], 1);
+  limbLight(out, j.elbowN, j.wristN, W.forearm[0], W.forearm[1], 1);
+  for (const [spots, tone] of tints) if (spots.some((s) => s.on === "shoulder")) deltoid(out, j, "N", tone);
+  limbTints("N", "arms", false, false);
+}
+
+/** The shoulder muscle: a cap over the top of the upper arm. */
+function deltoid(out: Shape[], j: Joints, s: Side, tone: Tone) {
+  const a = j[`shoulder${s}`];
+  const b = j[`elbow${s}`];
+  limb(out, lerpPt(a, b, 0.02), lerpPt(a, b, 0.32), W.upperArm[0] * 0.78, W.upperArm[0] * 0.5, tone);
+}
+
+/** A soft shadow under the figure when it is near the floor. */
+function drawShadow(out: Shape[], j: Joints) {
+  const pts = Object.values(j);
+  const low = pts.filter((p) => p.y > FLOOR_Y - 26);
+  if (!low.length) return;
+  const minX = Math.min(...low.map((p) => p.x));
+  const maxX = Math.max(...low.map((p) => p.x));
+  const cx = (minX + maxX) / 2;
+  const rx = (maxX - minX) / 2 + 5;
+  const ry = 2.2;
+  out.push(
+    poly(
+      Array.from({ length: 18 }, (_, i) => ({ x: cx + rx * Math.cos((i / 18) * 2 * Math.PI), y: FLOOR_Y + ry * Math.sin((i / 18) * 2 * Math.PI) })),
+      "shadow",
+    ),
+  );
 }
 
 const grip = (j: Joints, side: "N" | "F"): Point => mid(j[`wrist${side}`], j[`hand${side}`]);
 
 function plate(out: Shape[], c: Point, r = 8) {
-  out.push(circle(c, r, "gearSoft"), circle(c, r, "gear", false, 1.5), circle(c, 1.6, "gear"));
+  out.push(circle(c, r, "gearSoft"), circle(c, r, "gear", false, 1.5), circle(c, r * 0.62, "gear", false, 0.8), circle(c, 1.6, "gear"));
 }
+/** A dumbbell seen end-on: a round head with a rim and the handle's end. */
 function dumbbell(out: Shape[], c: Point, soft = false) {
-  out.push(circle(c, 3.2, soft ? "gearSoft" : "gear"));
+  out.push(circle(c, 3.4, soft ? "gearSoft" : "gear"), circle(c, 2.1, soft ? "gear" : "gearSoft", false, 0.7), circle(c, 0.8, soft ? "gear" : "gearSoft"));
 }
 function kettlebell(out: Shape[], c: Point) {
   out.push(circle(offset(c, 0, 2.2), 2, "gear", false, 1.2), circle(offset(c, 0, 6), 4.2, "gear"));
@@ -191,7 +462,7 @@ function drawScene(out: Shape[], s: SceneItem, j: Joints) {
     case "bench": {
       const a = s.angle ?? 0;
       const end = { x: s.x + s.w * Math.cos((a * Math.PI) / 180), y: s.y - s.w * Math.sin((a * Math.PI) / 180) };
-      out.push(line({ x: s.x, y: s.y }, end, 4.5, "sceneFill"));
+      out.push(line({ x: s.x, y: s.y }, end, 5.4, "outline"), line({ x: s.x, y: s.y }, end, 3.6, "cushion"));
       if (s.legs !== false) {
         const low = s.y >= end.y ? { x: s.x, y: s.y } : end;
         const leg1 = { x: s.x + 3, y: s.y + 2 };
@@ -222,11 +493,12 @@ function drawScene(out: Shape[], s: SceneItem, j: Joints) {
       out.push(line({ x: s.x, y: 4 }, { x: s.x, y: FLOOR_Y }, 3, "sceneFill"));
       return;
     case "seat": {
-      out.push(line({ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y }, 4.5, "sceneFill"));
       out.push(line({ x: s.x + s.w / 2, y: s.y + 2 }, { x: s.x + s.w / 2, y: FLOOR_Y }, 2, "scene"));
+      out.push(line({ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y }, 5.4, "outline"), line({ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y }, 3.6, "cushion"));
       if (s.back) {
         const d = dir(s.back.angle);
-        out.push(line({ x: s.x, y: s.y - 1 }, { x: s.x + d.x * s.back.len, y: s.y - 1 + d.y * s.back.len }, 4.5, "sceneFill"));
+        const top = { x: s.x + d.x * s.back.len, y: s.y - 1 + d.y * s.back.len };
+        out.push(line({ x: s.x, y: s.y - 1 }, top, 5.4, "outline"), line({ x: s.x, y: s.y - 1 }, top, 3.6, "cushion"));
       }
       return;
     }
@@ -372,7 +644,8 @@ export function demoStage(spec: Pick<DemoSpec, "family">): { x: number; y: numbe
   }
   const cx = (minX + maxX) / 2;
   const x = Math.min(Math.max(cx - w / 2, 0), VIEW_W - w);
-  const y = Math.min(Math.max(bottom - h, 0), VIEW_H - h);
+  // A little room above the scene (up to 10 units) so a head near the top bar isn't cut off.
+  const y = Math.min(Math.max(bottom - h, -10), VIEW_H - h);
   const box = { x: round(x), y: round(y), w: round(w), h: round(h) };
   stageCache.set(f.id, box);
   return box;

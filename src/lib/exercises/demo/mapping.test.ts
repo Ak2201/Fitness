@@ -178,7 +178,11 @@ describe("custom exercises", () => {
   });
 
   it("use the ready stance when nothing matches, and unknown equipment draws no gear", () => {
-    expect(demoForExercise({ name: "Thing 3", pattern: null, equipment: "spaceship" })).toEqual({ family: "stance", equipment: "bodyweight", source: "fallback" });
+    expect(demoForExercise({ name: "Thing 3", pattern: null, equipment: "spaceship" })).toEqual({
+      family: "stance",
+      equipment: "bodyweight",
+      source: "fallback",
+    });
   });
 
   it("library slugs win over the name of a custom row with a different slug", () => {
@@ -241,7 +245,10 @@ describe("custom exercises with unusual names and no pattern (picker, logger)", 
 
   it("still prefer a name rule, then the pattern, over the muscle", () => {
     expect(demoForExercise({ name: "My Lunge", equipment: "dumbbell", primaryMuscle: "glutes" }).family).toBe("lunge");
-    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", pattern: "vertical_pull", primaryMuscle: "biceps" })).toMatchObject({ family: "pull_up", source: "pattern" });
+    expect(demoForExercise({ name: "Zorbik", equipment: "bodyweight", pattern: "vertical_pull", primaryMuscle: "biceps" })).toMatchObject({
+      family: "pull_up",
+      source: "pattern",
+    });
   });
 
   it("give every muscle, equipment and tracking type a real family (never the ready stance)", () => {
@@ -265,5 +272,25 @@ describe("text", () => {
     const spec = demoForSlug("barbell-back-squat")!;
     expect(demoAriaLabel("Barbell Back Squat", spec)).toBe("Animated demo of Barbell Back Squat: a figure sits down into a squat and stands back up.");
     expect(demoCues(spec).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("worked muscles on the demo (Phase 18)", () => {
+  it("carries every library exercise's main and other muscles", async () => {
+    const raw = (await import("@/data/exercises.json")).default as { slug: string; primaryMuscle: string; secondaryMuscles?: string[] }[];
+    for (const e of raw) {
+      const s = demoForSlug(e.slug)!;
+      expect(s.muscle, e.slug).toBe(e.primaryMuscle);
+      expect([...(s.otherMuscles ?? [])], e.slug).toEqual(e.secondaryMuscles ?? []);
+    }
+  });
+  it("carries a custom exercise's muscles, and none when it has none", () => {
+    expect(demoForExercise({ name: "My lift", equipment: "dumbbell", primaryMuscle: "biceps", secondaryMuscles: ["forearms"] })).toMatchObject({
+      muscle: "biceps",
+      otherMuscles: ["forearms"],
+    });
+    const plain = demoForExercise({ name: "My lift", equipment: "dumbbell" });
+    expect(plain.muscle).toBeUndefined();
+    expect(plain.otherMuscles).toBeUndefined();
   });
 });

@@ -186,13 +186,13 @@ describe("demoBounds", () => {
 });
 
 describe("demoStage", () => {
-  it("is a 4:3 box inside the scene that keeps every joint and the floor in view", async () => {
+  it("is a 4:3 box inside the scene (up to 10 units above it, for heads near a top bar) that keeps every joint and the floor in view", async () => {
     const { FAMILIES } = await import("./families");
     const { FLOOR_Y, VIEW_H, VIEW_W } = await import("./skeleton");
     for (const f of Object.values(FAMILIES)) {
       const b = demoStage({ family: f.id });
       expect(b.x).toBeGreaterThanOrEqual(0);
-      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.y).toBeGreaterThanOrEqual(-10);
       expect(b.x + b.w).toBeLessThanOrEqual(VIEW_W + 0.01);
       expect(b.y + b.h).toBeLessThanOrEqual(VIEW_H + 0.01);
       expect(b.y + b.h).toBeGreaterThanOrEqual(FLOOR_Y);
@@ -295,4 +295,82 @@ describe("poses that used to look wrong", () => {
     expect(out.wristN.x).toBeGreaterThan(f.cableFrom!.x + 20);
     expect(Math.abs(out.wristN.y - f.cableFrom!.y)).toBeLessThan(6);
   });
+});
+
+describe("figure (Phase 18)", () => {
+  const FIGURE_TONES = new Set(["body", "bodyFar", "bodyLight", "skin", "outline", "muscle", "muscleFar", "muscleSoft"]);
+  const spec = (family: string, extra: Partial<DemoSpec> = {}): DemoSpec => ({ family, equipment: "bodyweight", source: "override", ...extra });
+  const tones = (s: DemoSpec, t = 0.5) => frame(s, t).shapes.map((x) => x.tone);
+
+  it("tints the worked muscle only when there is one it knows", () => {
+    expect(tones(spec("squat", { muscle: "quads" }))).toContain("muscle");
+    expect(tones(spec("squat"))).not.toContain("muscle");
+    expect(tones(spec("squat", { muscle: "cardio" }))).not.toContain("muscle");
+    expect(tones(spec("squat", { muscle: "spleen" }))).not.toContain("muscle");
+  });
+
+  it("tints other muscles softly and never repeats the main one", () => {
+    expect(tones(spec("squat", { muscle: "quads", otherMuscles: ["glutes"] }))).toContain("muscleSoft");
+    expect(tones(spec("squat", { muscle: "quads", otherMuscles: ["quads"] }))).not.toContain("muscleSoft");
+  });
+
+  it("tints the far limb darker than the near one in side views", () => {
+    const t = tones(spec("squat", { muscle: "quads" }));
+    expect(t).toContain("muscleFar");
+    expect(t).toContain("muscle");
+  });
+
+  it("tints every library muscle somewhere on the figure, in both views", async () => {
+    const raw = (await import("@/data/exercises.json")).default as { primaryMuscle: string }[];
+    const muscles = [...new Set(raw.map((e) => e.primaryMuscle))].filter((m) => m !== "cardio" && m !== "full_body");
+    for (const m of muscles) {
+      for (const family of ["stance", "lateral_raise"]) expect(tones(spec(family, { muscle: m })), `${m} ${family}`).toContain("muscle");
+    }
+  });
+
+  it("draws an outline under each body part: the first figure shape is an outline", () => {
+    for (const id of FAMILY_IDS) {
+      const first = frame(spec(id), 0).shapes.find((x) => FIGURE_TONES.has(x.tone));
+      expect(first?.tone, id).toBe("outline");
+    }
+  });
+
+  it("lays the floor first and puts a shadow on the floor only when the figure is near it", () => {
+    for (const id of FAMILY_IDS) {
+      for (const t of [0, 0.5]) {
+        const { shapes, joints } = frame(spec(id), t);
+        expect(shapes[0].tone, id).toBe("floor");
+        const near = Object.values(joints).some((p) => p.y > FLOOR_Y - 26);
+        const shadow = shapes.find((x) => x.tone === "shadow");
+        expect(Boolean(shadow), `${id} ${t}`).toBe(near);
+        if (shadow?.type === "poly") for (const p of shadow.points) expect(Math.abs(p.y - FLOOR_Y)).toBeLessThanOrEqual(2.3);
+      }
+    }
+  });
+
+  it("keeps the whole body (not just its joints) inside the large demo's frame", () => {
+    for (const id of FAMILY_IDS) {
+      const b = demoStage({ family: id });
+      for (const t of [0, 0.25, 0.5, 0.75]) {
+        for (const x of frame(spec(id), t).shapes) {
+          if (!FIGURE_TONES.has(x.tone)) continue;
+          const pts =
+            x.type === "poly"
+              ? x.points
+              : x.type === "circle"
+                ? [
+                    { x: x.cx - x.r, y: x.cy - x.r },
+                    { x: x.cx + x.r, y: x.cy + x.r },
+                  ]
+                : [];
+          for (const p of pts) {
+            expect(p.x, id).toBeGreaterThanOrEqual(b.x - 0.5);
+            expect(p.x, id).toBeLessThanOrEqual(b.x + b.w + 0.5);
+            expect(p.y, id).toBeGreaterThanOrEqual(b.y - 0.5);
+            expect(p.y, id).toBeLessThanOrEqual(b.y + b.h + 0.5);
+          }
+        }
+      }
+    }
+  }, 30_000);
 });

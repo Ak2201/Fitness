@@ -216,3 +216,11 @@ Single user first, but always multi-user safe (auth + RLS).
   of the user's own push_subscriptions, else all devices). Custom exercises: demo family guessed from muscle/equipment, own picture
   in the picker, picture on create. History "Where" filter searches all history (paged). Plan sessions swap avoided exercises at
   start; plateau hints cover duration, distance, weight-distance and assisted (lower assistance is better).
+
+- Phase 18 (demo figure): the figure is drawn in `drawFigure` (`src/lib/exercises/demo/engine.ts`): tapered limbs with round
+  joints, a shaped torso, an outline under each part, a highlight, far limbs darker, floor band and shadow. The worked muscle
+  (`DemoSpec.muscle`, from primary_muscle) is tinted orange and other muscles (`otherMuscles`) softly, via `MUSCLE_SPOTS`;
+  keyframes/joints are untouched. Colours are `--demo-*` tokens in globals.css (light/dark). `DemoFrame` merges same-colour
+  figure shapes into one clockwise path (`mergeShapes`) so lists of thumbnails stay light; thumbnails rest on `STILL_AT`.
+  Review sheets of all families: `E2E_SHOTS=<dir> npx playwright test tests/e2e/demo-sheet.shots.spec.ts` (SHEET_ONLY=ids);
+  app frames: `tests/e2e/demos.shots.spec.ts` (DEMO_LIST, FRAMES, E2E_DARK).

@@ -59,7 +59,14 @@ export function ExerciseBrowser({ custom = [], demos = {} }: { custom?: readonly
           className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden"
         >
           <ExerciseDemoThumb
-            spec={demoForExercise({ slug: e.slug, name: e.name, equipment: e.equipment, pattern: demos[e.slug]?.pattern })}
+            spec={demoForExercise({
+              slug: e.slug,
+              name: e.name,
+              equipment: e.equipment,
+              pattern: demos[e.slug]?.pattern,
+              primaryMuscle: e.primaryMuscle,
+              secondaryMuscles: e.secondaryMuscles,
+            })}
             imageUrl={demos[e.slug]?.imageUrl}
             className="size-12 shrink-0"
           />

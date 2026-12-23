@@ -49,10 +49,23 @@ async function ExerciseContent({
   const lib = EXERCISES_BY_SLUG.get(slug);
   const custom = lib
     ? null
-    : (await supabase.from("exercises").select("slug, name, primary_muscle, secondary_muscles, equipment, mechanic, instructions, tracking_type, archived_at, pattern, image_path, user_id").eq("slug", slug).maybeSingle()).data;
+    : (
+        await supabase
+          .from("exercises")
+          .select("slug, name, primary_muscle, secondary_muscles, equipment, mechanic, instructions, tracking_type, archived_at, pattern, image_path, user_id")
+          .eq("slug", slug)
+          .maybeSingle()
+      ).data;
   if (!lib && !custom) notFound();
   const ex = lib
-    ? { name: lib.name, muscle: lib.primaryMuscle, secondary: lib.secondaryMuscles, equipment: lib.equipment, instructions: lib.instructions, type: lib.trackingType }
+    ? {
+        name: lib.name,
+        muscle: lib.primaryMuscle,
+        secondary: lib.secondaryMuscles,
+        equipment: lib.equipment,
+        instructions: lib.instructions,
+        type: lib.trackingType,
+      }
     : {
         name: custom!.name,
         muscle: custom!.primary_muscle,
@@ -65,7 +78,15 @@ async function ExerciseContent({
   const [sessions, units, today] = await Promise.all([getExerciseSessions(supabase, slug), getUnits(supabase, userId), getUserToday()]);
   const points = exercisePoints(toPastSessions(sessions, ex.type), ex.type);
   // Phase 16: animated demo, or the custom exercise's own picture (10-minute link).
-  const demo = demoForExercise({ slug, name: ex.name, equipment: ex.equipment, mechanic: custom?.mechanic, pattern: custom?.pattern });
+  const demo = demoForExercise({
+    slug,
+    name: ex.name,
+    equipment: ex.equipment,
+    mechanic: custom?.mechanic,
+    pattern: custom?.pattern,
+    primaryMuscle: ex.muscle,
+    secondaryMuscles: ex.secondary,
+  });
   const imageUrl = custom?.image_path
     ? ((await supabase.storage.from(EXERCISE_IMAGE_BUCKET).createSignedUrl(custom.image_path, EXERCISE_IMAGE_URL_SECONDS)).data?.signedUrl ?? null)
     : null;
@@ -92,9 +113,7 @@ async function ExerciseContent({
           </p>
         )}
         <p className="text-[13px] leading-[18px] text-muted-foreground">Logged as: {TRACKING_LABELS[ex.type].name.toLowerCase()}</p>
-        {custom && (
-          <CustomExerciseActions exercise={customFromRow(custom)} archived={Boolean(custom.archived_at)} compact />
-        )}
+        {custom && <CustomExerciseActions exercise={customFromRow(custom)} archived={Boolean(custom.archived_at)} compact />}
       </div>
       <section aria-label="How to do it" className="grid gap-3">
         <ExerciseDemo spec={demo} name={ex.name} imageUrl={imageUrl} className="mx-auto w-full max-w-md" />

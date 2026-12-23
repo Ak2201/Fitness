@@ -17,6 +17,8 @@ const STROKE: Record<Tone, string> = {
   outline: "stroke-demo-outline",
   muscle: "stroke-demo-muscle",
   muscleFar: "stroke-demo-muscle-far",
+  muscleSoft: "stroke-demo-muscle-soft",
+  cushion: "stroke-demo-cushion",
   shadow: "stroke-none",
   floor: "stroke-none",
   gear: "stroke-brand-text",
@@ -34,6 +36,8 @@ const FILL: Record<Tone, string> = {
   outline: "fill-demo-outline",
   muscle: "fill-demo-muscle",
   muscleFar: "fill-demo-muscle-far",
+  muscleSoft: "fill-demo-muscle-soft",
+  cushion: "fill-demo-cushion",
   shadow: "fill-demo-shadow",
   floor: "fill-demo-floor",
   gear: "fill-brand-text",
@@ -44,9 +48,22 @@ const FILL: Record<Tone, string> = {
   cable: "fill-muted-foreground",
 };
 
+/** Figure tones are drawn as plain fills: their round joints and bands must line up exactly. */
+const FIGURE: ReadonlySet<Tone> = new Set(["body", "bodyFar", "bodyLight", "skin", "outline", "muscle", "muscleFar", "muscleSoft", "shadow", "floor"]);
+
 function ShapeEl({ s }: { s: Shape }) {
   if (s.type === "line") {
-    return <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} strokeWidth={s.w} strokeLinecap="round" className={cn(STROKE[s.tone], s.tone === "ground" && "opacity-60")} />;
+    return (
+      <line
+        x1={s.x1}
+        y1={s.y1}
+        x2={s.x2}
+        y2={s.y2}
+        strokeWidth={s.w}
+        strokeLinecap="round"
+        className={cn(STROKE[s.tone], s.tone === "ground" && "opacity-60")}
+      />
+    );
   }
   if (s.type === "circle") {
     return s.fill ? (
@@ -55,6 +72,7 @@ function ShapeEl({ s }: { s: Shape }) {
       <circle cx={s.cx} cy={s.cy} r={s.r} fill="none" strokeWidth={s.w ?? 1} className={STROKE[s.tone]} />
     );
   }
+  if (FIGURE.has(s.tone) && s.fill) return <polygon points={s.points.map((p) => `${p.x},${p.y}`).join(" ")} className={FILL[s.tone]} />;
   return (
     <polygon
       points={s.points.map((p) => `${p.x},${p.y}`).join(" ")}
@@ -65,15 +83,50 @@ function ShapeEl({ s }: { s: Shape }) {
   );
 }
 
+type Merged = { type: "path"; d: string; tone: Tone };
+const r2 = (n: number) => Math.round(n * 100) / 100;
+/** A polygon as a path, always clockwise, so overlapping parts of one colour join under the nonzero fill rule. */
+function polyPath(points: readonly { x: number; y: number }[]): string {
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  const pts = area < 0 ? [...points].reverse() : points;
+  return `M${pts.map((p) => `${r2(p.x)} ${r2(p.y)}`).join("L")}Z`;
+}
+/** A circle as a path, clockwise like polyPath. */
+const circlePath = (cx: number, cy: number, r: number) =>
+  `M${r2(cx - r)} ${r2(cy)}a${r2(r)} ${r2(r)} 0 1 1 ${r2(2 * r)} 0a${r2(r)} ${r2(r)} 0 1 1 ${r2(-2 * r)} 0Z`;
+
+/**
+ * Joins runs of filled figure shapes of one colour into a single path: the same picture with far fewer SVG elements
+ * (a list of thumbnails would otherwise draw tens of thousands).
+ */
+export function mergeShapes(shapes: readonly Shape[]): (Shape | Merged)[] {
+  const out: (Shape | Merged)[] = [];
+  for (const s of shapes) {
+    const filled = (s.type === "poly" || s.type === "circle") && s.fill && FIGURE.has(s.tone);
+    if (!filled) {
+      out.push(s);
+      continue;
+    }
+    const d = s.type === "poly" ? polyPath(s.points) : s.type === "circle" ? circlePath(s.cx, s.cy, s.r) : "";
+    const last = out[out.length - 1];
+    if (last && last.type === "path" && last.tone === s.tone) last.d += d;
+    else out.push({ type: "path", d, tone: s.tone });
+  }
+  return out;
+}
+
 /** The drawing for one moment of the loop. */
 export function DemoFrame({ spec, t, className, crop = false }: { spec: DemoSpec; t: number; className?: string; crop?: boolean | "stage" }) {
-  const shapes = useMemo(() => frame(spec, t).shapes, [spec, t]);
+  const shapes = useMemo(() => mergeShapes(frame(spec, t).shapes), [spec, t]);
   const box = useMemo(() => (crop === "stage" ? demoStage(spec) : crop ? demoBounds(spec) : { x: 0, y: 0, w: VIEW_W, h: VIEW_H }), [crop, spec]);
   return (
     <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} className={className} aria-hidden focusable="false">
-      {shapes.map((s, i) => (
-        <ShapeEl key={i} s={s} />
-      ))}
+      {shapes.map((s, i) => (s.type === "path" ? <path key={i} d={s.d} className={FILL[s.tone]} /> : <ShapeEl key={i} s={s} />))}
     </svg>
   );
 }
@@ -84,7 +137,7 @@ function prefersReducedMotion(): boolean {
 
 /**
  * Runs the loop while `playing` and returns the loop position (0–1). When it stops, the position stays where it was,
- * or goes back to `restAt` with `reset` (thumbnails return to their first frame). A new `restAt` always applies.
+ * or goes back to `restAt` with `reset` (thumbnails return to their resting pose). A new `restAt` always applies.
  */
 function useLoop(playing: boolean, duration: number, restAt: number, reset = false): number {
   const [live, setLive] = useState<{ t: number; base: number } | null>(null);
@@ -100,7 +153,7 @@ function useLoop(playing: boolean, duration: number, restAt: number, reset = fal
       // About 30 frames a second is plenty for a demo and kinder to batteries.
       if (now - last >= 33) {
         last = now;
-        const next = { t: Math.round(((((now - begin) / duration) % 1) + 1) % 1 * 1000) / 1000, base: restAt };
+        const next = { t: Math.round((((((now - begin) / duration) % 1) + 1) % 1) * 1000) / 1000, base: restAt };
         liveRef.current = next;
         setLive(next);
       }
@@ -214,7 +267,7 @@ export function ExerciseDemo({
 }
 
 /**
- * A small still thumbnail (first frame) for list rows. Decorative: the row already names the exercise. It plays
+ * A small still thumbnail (the working position) for list rows. Decorative: the row already names the exercise. It plays
  * while its row (the nearest `[data-demo-host]`) is hovered or has keyboard focus, unless motion is reduced.
  */
 export function ExerciseDemoThumb({ spec, imageUrl, className }: { spec: DemoSpec; imageUrl?: string | null; className?: string }) {
@@ -240,7 +293,8 @@ export function ExerciseDemoThumb({ spec, imageUrl, className }: { spec: DemoSpe
   // A link that expired (the logger stays open for a long time) or failed to load falls back to the drawing.
   const [broken, setBroken] = useState<string | null>(null);
   const picture = imageUrl && imageUrl !== broken ? imageUrl : null;
-  const t = useLoop(active && !picture, f.duration, 0, true);
+  // At rest a thumbnail shows the working position (the bottom of a squat), which reads better small than the start.
+  const t = useLoop(active && !picture, f.duration, STILL_AT(f), true);
   return (
     <span ref={ref} aria-hidden className={cn("block overflow-hidden rounded-lg bg-surface-2", className)}>
       {picture ? (

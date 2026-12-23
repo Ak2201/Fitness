@@ -15,7 +15,9 @@ test.afterAll(async () => {
   if (userId) await admin.auth.admin.deleteUser(userId);
 });
 
-const DEMOS = (process.env.DEMO_LIST ?? "barbell-back-squat,barbell-bench-press,push-up,plank,pull-up,leg-extension,dumbbell-lateral-raise,dumbbell-curl").split(",");
+const DEMOS = (
+  process.env.DEMO_LIST ?? "barbell-back-squat,barbell-bench-press,push-up,plank,pull-up,leg-extension,dumbbell-lateral-raise,dumbbell-curl"
+).split(",");
 const FRAMES = Number(process.env.FRAMES ?? 28);
 
 test("demo frames", async ({ page }) => {

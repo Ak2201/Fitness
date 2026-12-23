@@ -119,6 +119,8 @@ export type Tone =
   | "outline"
   | "muscle"
   | "muscleFar"
+  | "muscleSoft"
+  | "cushion"
   | "shadow"
   | "floor"
   | "gear"
@@ -165,4 +167,6 @@ export interface DemoSpec {
   source: "override" | "rule" | "pattern" | "muscle" | "fallback";
   /** The worked muscle, tinted on the figure (exercises.primary_muscle). Absent: nothing is tinted. */
   muscle?: string;
+  /** Other muscles worked (exercises.secondary_muscles), tinted more softly. */
+  otherMuscles?: readonly string[];
 }

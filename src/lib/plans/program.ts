@@ -44,3 +44,20 @@ export function programInputFromPlan(
       : {}),
   };
 }
+
+/**
+ * Whether a freshly built program uses exactly the stored program's exercises (same days, same order). Used by
+ * "Rebuild my plan" (Phase 19) so a rebuild that changes nothing doesn't add another identical plan version.
+ */
+export function sameProgramExercises(
+  built: { sessions: readonly { dayOfWeek: number; exercises: readonly { slug: string }[] }[] },
+  stored: readonly { day_of_week: number; exercises: readonly { exercise_slug: string }[] }[],
+): boolean {
+  const key = (rows: [number, string[]][]) =>
+    JSON.stringify([...rows].sort((a, b) => a[0] - b[0]));
+  return (
+    key(built.sessions.map((s) => [s.dayOfWeek, s.exercises.map((e) => e.slug)])) ===
+    key(stored.map((s) => [s.day_of_week, s.exercises.map((e) => e.exercise_slug)]))
+  );
+}
+

@@ -60,6 +60,19 @@ describe("Where you train (Phase 19)", () => {
     await waitFor(() => expect(rebuildPlanForEquipment).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/Your plan was rebuilt/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "See your plan" }).getAttribute("href")).toBe("/plan/11111111-1111-4111-8111-111111111111");
+    // The question goes once it's answered.
+    expect(screen.queryByRole("heading", { name: "Rebuild my plan?" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Not now" })).toBeNull();
+  });
+
+  it("says so when a rebuild wouldn't change anything", async () => {
+    saveWorkoutSettings.mockResolvedValue({ ok: true, offerRebuild: true });
+    rebuildPlanForEquipment.mockResolvedValue({ ok: true, planId: "p", unchanged: true });
+    render(<WorkoutSettingsForm initial={initial()} unit="kg" />);
+    save();
+    fireEvent.click(await screen.findByRole("button", { name: /Rebuild my plan/ }));
+    expect(await screen.findByText(/already uses the best options/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "See your plan" })).toBeNull();
   });
 
   it("Not now closes the offer; no offer when the server doesn't make one", async () => {

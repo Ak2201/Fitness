@@ -233,5 +233,5 @@ Single user first, but always multi-user safe (auth + RLS).
   original (never dropped; screens mark it via `canDo`, nothing stored). Default settings give byte-identical programs
   (`__fixtures__/programs-before-equipment.json` hashes, captured before the change). "Where you train" in Workout
   settings; a changed list offers "Rebuild my plan?" (`rebuildPlanForEquipment`: new plan version like a schedule change,
-  routines untouched); `EquipmentPlanNote` on Workout and the plan page. Replace picker (logger, routine editor; not the
+  routines untouched; no version when `sameProgramExercises` says nothing would change); `EquipmentPlanNote` on Workout and the plan page. Replace picker (logger, routine editor; not the
   past-workout editor) has "Only what I have" (on by default, shown only when something is marked).

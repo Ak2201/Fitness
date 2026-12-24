@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { RebuildPlanButton } from "@/components/training/RebuildPlanButton";
 import { Button } from "@/components/ui/button";
 import { chipClasses, chipRowWrap } from "@/components/ui/chip";
@@ -73,21 +73,32 @@ export function EquipmentFields({ value, onChange }: { value: EquipmentSetting; 
 
 /** After saving changed equipment: ask before rebuilding the plan (new plan version; routines are never changed). */
 export function RebuildOffer({ onDismiss }: { onDismiss: () => void }) {
+  const [done, setDone] = useState(false);
+  // The button stays mounted after it succeeds so its result message stays; the question around it goes.
   return (
-    <section aria-labelledby="ws-rebuild" className="grid gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card" data-testid="rebuild-offer">
-      <div className="grid gap-1">
-        <h2 id="ws-rebuild" className="text-base font-semibold">
-          Rebuild my plan?
-        </h2>
-        <p className={caption}>
-          Your current plan was built for different equipment. Rebuilding saves a new plan version with exercises you can do here; your previous version and
-          your routines stay as they are.
-        </p>
-      </div>
-      <RebuildPlanButton />
-      <Button type="button" variant="outline" onClick={onDismiss}>
-        Not now
-      </Button>
+    <section
+      aria-labelledby={done ? undefined : "ws-rebuild"}
+      aria-label={done ? "Plan rebuild" : undefined}
+      className={cn("grid gap-3", !done && "rounded-2xl border border-border/70 bg-card p-4 shadow-card")}
+      data-testid="rebuild-offer"
+    >
+      {!done && (
+        <div className="grid gap-1">
+          <h2 id="ws-rebuild" className="text-base font-semibold">
+            Rebuild my plan?
+          </h2>
+          <p className={caption}>
+            Your current plan was built for different equipment. Rebuilding saves a new plan version with exercises you can do here; your previous version and
+            your routines stay as they are.
+          </p>
+        </div>
+      )}
+      <RebuildPlanButton onSuccess={() => setDone(true)} />
+      {!done && (
+        <Button type="button" variant="outline" onClick={onDismiss}>
+          Not now
+        </Button>
+      )}
     </section>
   );
 }

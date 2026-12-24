@@ -20,7 +20,7 @@ import { requireUser } from "@/lib/auth/session";
 import { bodyWeightDelta, formatBodyWeight } from "@/lib/units";
 import { getUnits } from "@/lib/units/queries";
 import { DISCLAIMER } from "@/lib/config";
-import { ACTIVITY_LABELS, CARDIO_LABELS, GOAL_LABELS } from "@/lib/labels";
+import { ACTIVITY_LABELS, CARDIO_LABELS, FOCUS_LABELS, GOAL_LABELS } from "@/lib/labels";
 import {
   ACTIVITY_MULTIPLIERS,
   KCAL_PER_G,
@@ -30,7 +30,7 @@ import {
   type SafetyFlag,
 } from "@/lib/nutrition";
 import { getProfile } from "@/lib/plans/queries";
-import { sessionMinutes, SPLIT_LABELS, toWeekDays, type SplitId } from "@/lib/training";
+import { focusChanges, isTrainingFocus, sessionMinutes, SPLIT_LABELS, toWeekDays, type Level, type SplitId } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
 import { cn } from "@/lib/utils";
 
@@ -90,6 +90,9 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
     { label: "Carbs", g: plan.carb_g, kcal: plan.carb_g * KCAL_PER_G.carbs, color: "bg-macro-carbs" },
   ];
   const macroKcal = macros.reduce((s, m) => s + m.kcal, 0) || 1;
+  // Phase 19: training focus and what it does to sets × reps × rest (same level fallback as programInputFromPlan).
+  const focus = isTrainingFocus(plan.training_focus) ? plan.training_focus : "muscle";
+  const level: Level = (["beginner", "intermediate", "advanced"] as const).find((l) => l === profile?.experience_level) ?? "beginner";
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -216,6 +219,12 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
             <span className="font-medium">{plan.training_days} days</span> a week,{" "}
             <span className="font-medium">{plan.minutes_per_session} min</span> per session
           </p>
+          <div>
+            <p>
+              Focus: <span className="font-medium">{FOCUS_LABELS[focus].label}</span>
+            </p>
+            <p className="text-[13px] leading-[18px] text-muted-foreground">{focusChanges(focus, level)}</p>
+          </div>
           <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
             <Footprints className="size-4" aria-hidden /> Cardio:
             {plan.cardio_types.length ? (

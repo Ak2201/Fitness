@@ -1,5 +1,6 @@
 import { avoidedLast } from "./avoid";
 import { canDo, hasEverything, type EquipmentItem } from "./equipment";
+import type { TrainingFocus } from "./focus";
 import { allowedForLevel, EXERCISES, PROGRAM_EXERCISES, type Exercise, type Level } from "./library";
 import { SESSION_TEMPLATES, type SessionType } from "./templates";
 
@@ -95,20 +96,42 @@ export interface Prescription {
 /**
  * Sets × reps × rest for an exercise at a given position.
  * The first two compound lifts are the session's main lifts (heavier, fewer reps, longer rest).
+ * Training focus (Phase 19) changes only these numbers: "muscle" is exactly the original behaviour. Beginners keep their
+ * gentler ranges whatever the focus, except main lifts at 5–8 for Strength.
  */
-export function prescribe(exercise: Exercise, index: number, level: Level, minutes: number, extraSets = 0): Prescription {
+export function prescribe(exercise: Exercise, index: number, level: Level, minutes: number, extraSets = 0, focus: TrainingFocus = "muscle"): Prescription {
   const main = index < 2 && exercise.mechanic === "compound";
+  const compound = exercise.mechanic === "compound";
   const short = minutes <= 45;
   let p: Omit<Prescription, "slug">;
 
   if (level === "beginner") {
-    if (main) p = { sets: 3, repMin: 8, repMax: 10, restSeconds: 120 };
-    else if (exercise.mechanic === "compound") p = { sets: 3, repMin: 8, repMax: 12, restSeconds: 90 };
+    if (main) p = focus === "strength" ? { sets: 3, repMin: 5, repMax: 8, restSeconds: 120 } : { sets: 3, repMin: 8, repMax: 10, restSeconds: 120 };
+    else if (compound) p = { sets: 3, repMin: 8, repMax: 12, restSeconds: 90 };
     else p = { sets: 2, repMin: 12, repMax: 15, restSeconds: 60 };
   } else {
-    if (main) p = { sets: short ? 3 : 4, repMin: 6, repMax: 8, restSeconds: 150 };
-    else if (exercise.mechanic === "compound") p = { sets: 3, repMin: 8, repMax: 12, restSeconds: 120 };
-    else p = { sets: 3, repMin: 10, repMax: 15, restSeconds: 75 };
+    const mainSets = short ? 3 : 4;
+    switch (focus) {
+      case "strength":
+        if (main) p = { sets: mainSets + 1, repMin: 3, repMax: 5, restSeconds: 180 };
+        else if (compound) p = { sets: 3, repMin: 6, repMax: 8, restSeconds: 120 };
+        else p = { sets: 3, repMin: 8, repMax: 12, restSeconds: 75 };
+        break;
+      case "fat_loss":
+        if (main) p = { sets: mainSets, repMin: 8, repMax: 10, restSeconds: 120 };
+        else if (compound) p = { sets: 3, repMin: 10, repMax: 12, restSeconds: 90 };
+        else p = { sets: 3, repMin: 12, repMax: 15, restSeconds: 45 };
+        break;
+      case "general":
+        if (main) p = { sets: mainSets, repMin: 8, repMax: 12, restSeconds: 90 };
+        else if (compound) p = { sets: 3, repMin: 10, repMax: 12, restSeconds: 90 };
+        else p = { sets: 2, repMin: 12, repMax: 15, restSeconds: 60 };
+        break;
+      default:
+        if (main) p = { sets: mainSets, repMin: 6, repMax: 8, restSeconds: 150 };
+        else if (compound) p = { sets: 3, repMin: 8, repMax: 12, restSeconds: 120 };
+        else p = { sets: 3, repMin: 10, repMax: 15, restSeconds: 75 };
+    }
   }
 
   if (index < 4) p.sets += extraSets;

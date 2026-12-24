@@ -39,6 +39,7 @@ export function adjustedPlan(plan: Tables<"plans">, deltaKcal: number, sex: Sex,
     training_days: plan.training_days,
     minutes_per_session: plan.minutes_per_session,
     cardio_types: plan.cardio_types,
+    training_focus: plan.training_focus,
     ...dayTypeColumns(split),
   };
 }

@@ -9,3 +9,4 @@ export * from "./selectExercises";
 export * from "./buildProgram";
 export * from "./week";
 export * from "./format";
+export * from "./focus";

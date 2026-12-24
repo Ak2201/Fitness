@@ -60,4 +60,8 @@ describe("planWithSchedule", () => {
     // weekly total is preserved: 3 training + 4 rest days ≈ 7 × target
     expect(Math.abs(3 * next.training_day_calories! + 4 * next.rest_day_calories! - 7 * 2209)).toBeLessThan(10);
   });
+
+  it("keeps the training focus (Phase 19), so a schedule change or rebuild doesn't reset it to Muscle", () => {
+    expect(planWithSchedule({ ...plan, training_focus: "strength" }, { trainingDays: 3, cardioTypes: [] }, "male").training_focus).toBe("strength");
+  });
 });

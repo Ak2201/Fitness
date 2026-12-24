@@ -247,3 +247,10 @@ Single user first, but always multi-user safe (auth + RLS).
   sex/height/DOB, measurement rows and weigh-ins (nothing stored). Navy uses only days with all sites; FFMI takes the newer of the
   Navy estimate or a weigh-in body_fat_pct. Low results flagged (men < 6 %, women < 14 %, BMI < 18.5), never clamped; under 18:
   no adult range, no FFMI. `BodyEstimatesCard` (server-safe); the Navy trend is a table in the card, not on the per-site cm/in chart.
+  Training focus: `plans.training_focus` (muscle/strength/fat_loss/general, default 'muscle', check constraint; migration
+  `20261226000000_training_focus.sql`). Values + `focusChanges` in `src/lib/training/focus.ts`; it changes only `prescribe`
+  (sets × reps × rest; 'muscle' = the old numbers, proven against the golden hashes; beginners keep their ranges except
+  Strength main lifts 5–8). Chosen on the onboarding Training step (`trainingFocus`, zod default 'muscle'), stored by
+  `toPlanInsert`, carried to new versions by `planWithSchedule`/`adjustedPlan`, read back by `programInputFromPlan` (unknown
+  = muscle), shown in the plan page's Training card. Quick workouts stay on 'muscle'. No superset suggestions (programs have
+  no superset field).

@@ -29,7 +29,15 @@ describe("programInputFromPlan", () => {
       goal: "lose",
       experience: "advanced",
       cardioTypes: ["walking"],
+      focus: "muscle",
     });
+  });
+
+  it("carries the plan's training focus (Phase 19); missing or unknown means 'muscle'", () => {
+    expect(programInputFromPlan({ ...plan, training_focus: "strength" }, "advanced").focus).toBe("strength");
+    expect(programInputFromPlan({ ...plan, training_focus: "fat_loss" }, "advanced").focus).toBe("fat_loss");
+    expect(programInputFromPlan({ ...plan, training_focus: "yoga" }, "advanced").focus).toBe("muscle");
+    expect(programInputFromPlan({ ...plan, training_focus: null }, "advanced").focus).toBe("muscle");
   });
 
   it("falls back to beginner when experience is missing", () => {

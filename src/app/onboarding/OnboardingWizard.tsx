@@ -18,7 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DISCLAIMER } from "@/lib/config";
-import { ACTIVITY_LABELS, CARDIO_LABELS, EXPERIENCE_LABELS, GOAL_LABELS } from "@/lib/labels";
+import { ACTIVITY_LABELS, CARDIO_LABELS, EXPERIENCE_LABELS, FOCUS_LABELS, GOAL_LABELS } from "@/lib/labels";
 import { AGGRESSIVE_RATE_FRACTION, buildPlan, SAFETY_FLAG_MESSAGES, targetWeightFromBodyFat } from "@/lib/nutrition";
 import { toPlanInput } from "@/lib/plans/mapping";
 import { DAY_SHORT } from "@/lib/training/schedule";
@@ -32,6 +32,7 @@ import {
   makeOnboardingSchema,
   MAX_WEEKLY_RATE_KG,
   STEP_FIELDS,
+  TRAINING_FOCUSES,
   type OnboardingSchema,
   type OnboardingValues,
 } from "@/lib/validation/onboarding";
@@ -76,6 +77,7 @@ export function OnboardingWizard({ initial, today, unit = "kg" }: { initial: Par
       minutesPerSession: 60,
       cardioTypes: [],
       cardioDays: {},
+      trainingFocus: "muscle",
       ...initial,
     },
   });
@@ -381,6 +383,21 @@ export function OnboardingWizard({ initial, today, unit = "kg" }: { initial: Par
             />
             <Controller
               control={control}
+              name="trainingFocus"
+              render={({ field }) => (
+                <ChoiceCards
+                  name="trainingFocus"
+                  legend="What matters most in the gym?"
+                  options={TRAINING_FOCUSES.map((f) => ({ value: f, ...FOCUS_LABELS[f] }))}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={errors.trainingFocus?.message}
+                />
+              )}
+            />
+            <Controller
+              control={control}
               name="cardioTypes"
               render={({ field }) => (
                 <CheckboxChips
@@ -557,6 +574,7 @@ function ConfirmStep({ values, today, onEdit, unit }: { values: Watched; today: 
       rows: [
         ["Gym days", `${formatDays(values.gymDays)} · ${values.minutesPerSession} min`],
         ["Experience", values.experienceLevel ? EXPERIENCE_LABELS[values.experienceLevel].label : "—"],
+        ["Focus", FOCUS_LABELS[values.trainingFocus ?? "muscle"].label],
         [
           "Cardio",
           values.cardioTypes?.length

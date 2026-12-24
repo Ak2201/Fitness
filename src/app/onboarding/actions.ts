@@ -56,6 +56,7 @@ export async function createPlan(values: unknown, clientToday?: string): Promise
     cardioTypes: v.cardioTypes,
     gymDays: normalizeDays(v.gymDays),
     cardioDays: cardioDaysFor(v.cardioTypes, v.cardioDays),
+    focus: v.trainingFocus, // Phase 19: stored on the plan too (toPlanInsert)
     ...programPrefs(await getWorkoutSettings(supabase, userId)), // avoid list (Phase 16) + equipment (Phase 19)
   });
 

@@ -228,6 +228,20 @@ describe("constraints", () => {
     );
   });
 
+  it("training focus (Phase 19): defaults to 'muscle', takes the four app values, rejects anything else", async () => {
+    const { rows } = await as(A, (tx) =>
+      tx.query<{ id: string; training_focus: string }>(INSERT_PLAN.replace("returning id", "returning id, training_focus"), planValues(A, 60)),
+    );
+    expect(rows[0].training_focus).toBe("muscle");
+    const id = rows[0].id;
+    for (const focus of ["strength", "fat_loss", "general", "muscle"]) {
+      const res = await as(A, (tx) => tx.query<{ training_focus: string }>("update public.plans set training_focus = $1 where id = $2 returning training_focus", [focus, id]));
+      expect(res.rows[0].training_focus).toBe(focus);
+    }
+    await expectError(A, "update public.plans set training_focus = 'cardio' where id = $1", [id], /violates check constraint/);
+    await expectError(A, "update public.plans set training_focus = null where id = $1", [id], /null value/);
+  });
+
   it("accepts every value the app itself can produce", async () => {
     await as(A, (tx) =>
       tx.query(

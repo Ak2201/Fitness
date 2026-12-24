@@ -56,6 +56,7 @@ const valid: OnboardingValues = {
   gymDays: [1, 2, 4, 5],
   minutesPerSession: 60,
   experienceLevel: "intermediate",
+  trainingFocus: "muscle",
   cardioTypes: ["walking"],
 };
 
@@ -124,6 +125,29 @@ describe("createPlan", () => {
     expect(args.p_plan_id).toBe("plan-123");
     expect(args.p_program.split).toBe("upper_lower");
     expect(args.p_program.sessions.map((s) => s.name)).toEqual(["Upper A", "Lower A", "Upper B", "Lower B"]);
+  });
+
+  it("stores the training focus and builds the program with it (Phase 19); missing focus means Muscle", async () => {
+    type Args = [string, { p_program: { sessions: { kind: string; exercises: { repMin: number; repMax: number; restSeconds: number }[] }[] } }];
+    const firstLift = () => {
+      const [, args] = ops.find((o) => o.table === "rpc:create_program")!.calls[0][1] as Args;
+      return args.p_program.sessions.find((s) => s.kind === "lifting")!.exercises[0];
+    };
+
+    await run({ ...valid, trainingFocus: "strength" });
+    expect(call(opFor("plans", "insert"), "insert")?.[0]).toMatchObject({ training_focus: "strength" });
+    expect(firstLift()).toMatchObject({ repMin: 3, repMax: 5, restSeconds: 180 });
+
+    ops.length = 0;
+    await run({ ...valid, trainingFocus: undefined });
+    expect(call(opFor("plans", "insert"), "insert")?.[0]).toMatchObject({ training_focus: "muscle" });
+    expect(firstLift()).toMatchObject({ repMin: 6, repMax: 8, restSeconds: 150 });
+  });
+
+  it("rejects an unknown training focus", async () => {
+    const { result } = await run({ ...valid, trainingFocus: "cardio" });
+    expect(result?.fieldErrors?.trainingFocus).toBeDefined();
+    expect(ops.find((o) => o.table === "plans" && call(o, "insert"))).toBeUndefined();
   });
 
   it("saves the chosen gym and cardio days and builds the program on them", async () => {

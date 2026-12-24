@@ -116,6 +116,10 @@ describe("adjustedPlan", () => {
     expect(next.safety_flags).toEqual([]);
   });
 
+  it("keeps the training focus (Phase 19)", () => {
+    expect(adjustedPlan({ ...plan, training_focus: "general" } as Tables<"plans">, -150, "male", 30, 79).training_focus).toBe("general");
+  });
+
   it("flags a target below the safe minimum and moves fat only if carbs run out", () => {
     const low = adjustedPlan({ ...plan, calorie_target: 1550, carb_g: 20 } as Tables<"plans">, -100, "male", 30, 79);
     expect(low.safety_flags).toContain("BELOW_SAFE_MINIMUM");

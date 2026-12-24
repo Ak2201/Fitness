@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logFailure } from "@/lib/log";
 import { isDeloadWeek, type ProgressionRule } from "@/lib/training/progression";
 import { swapAvoidedPlanned } from "@/lib/training/avoidSwap";
+import { withFinisherTarget } from "@/lib/training/quick";
 import { getUnits } from "@/lib/units/queries";
 import { checkSetValues, type saveSetSchema, type finishWorkoutSchema } from "@/lib/validation/workout";
 import type { Database } from "@/types/database";
@@ -13,7 +14,7 @@ import { markRecords, RECORD_LABELS, type RecordKind } from "./records";
 import { getRoutine } from "./routineQueries";
 import { getWorkoutSettings } from "./settingsQueries";
 import { routineToWorkout, type RoutineWorkoutRow } from "./routines";
-import type { WorkoutExerciseRow } from "./start";
+import type { PlannedExercise, WorkoutExerciseRow } from "./start";
 import { setVolumeKg } from "./tracking";
 import { buildLoggerExercises, parseTargets } from "./viewModel";
 import { programWeekNumber } from "./week";
@@ -37,7 +38,15 @@ export interface WorkoutCtx {
  */
 export type LoggedFrom = "web" | "watch";
 
-export type StartRequest = { kind: "session"; id: string } | { kind: "routine"; id: string } | { kind: "empty" };
+/**
+ * "quick" (Phase 19): exercises the server just built with buildQuickWorkout from validated choices (never sent by the
+ * client). No session and no routine, so the plan queue is untouched.
+ */
+export type StartRequest =
+  | { kind: "session"; id: string }
+  | { kind: "routine"; id: string }
+  | { kind: "empty" }
+  | { kind: "quick"; name: string; planned: readonly PlannedExercise[]; finisher: { slug: string; minutes: number } | null };
 export type StartResult = { ok: true; id: string; resumed: boolean } | { ok: false; error: string };
 export type Result = { ok: true; id?: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
@@ -83,6 +92,15 @@ export async function startWorkoutFor(ctx: WorkoutCtx, req: StartRequest, from?:
   const { supabase, userId } = ctx;
 
   if (req.kind === "empty") return insertWorkoutRow(ctx, { session_id: null, name: "Workout", is_deload: false }, from);
+
+  if (req.kind === "quick") {
+    if (req.planned.length === 0) return { ok: false, error: "Nothing fits those choices. Try another focus or place." };
+    // Targets from overload history with the default rule, like an exercise added to an empty workout.
+    const rows = withFinisherTarget(await rowsFor(supabase, userId, req.planned, null, false, null), req.finisher);
+    const started = await insertWorkoutRow(ctx, { session_id: null, routine_id: null, name: req.name.slice(0, 40), is_deload: false }, from);
+    if (started.ok && !started.resumed) await saveExerciseRows(ctx, started.id, rows);
+    return started;
+  }
 
   if (req.kind === "routine") {
     const routine = await getRoutine(supabase, req.id);

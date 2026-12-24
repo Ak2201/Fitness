@@ -224,3 +224,33 @@ Single user first, but always multi-user safe (auth + RLS).
   figure shapes into one clockwise path (`mergeShapes`) so lists of thumbnails stay light; thumbnails rest on `STILL_AT`.
   Review sheets of all families: `E2E_SHOTS=<dir> npx playwright test tests/e2e/demo-sheet.shots.spec.ts` (SHEET_ONLY=ids);
   app frames: `tests/e2e/demos.shots.spec.ts` (DEMO_LIST, FRAMES, E2E_DARK).
+
+- Phase 19 (docs/phase-19-plan.md): My equipment: `profiles.workout_settings.equipment` (`{ place, items[] }`, lenient
+  `parseEquipment`; missing = big gym with everything, so nothing is filtered). Pure logic `src/lib/training/equipment.ts`
+  (`defaultsForPlace`, `canDo`/`needsFor`: own equipment + `EXTRA_NEEDS` by slug for bar/bench/station/load, tested against
+  every library slug; `markUnavailable`, `unavailableInPlan`). Every `buildProgram` call passes `programPrefs(settings)`
+  (avoid + equipment). `selectSessionExercises` per slot: owned → owned from the whole library → owned but avoided → the
+  original (never dropped; screens mark it via `canDo`, nothing stored). Default settings give byte-identical programs
+  (`__fixtures__/programs-before-equipment.json` hashes, captured before the change). "Where you train" in Workout
+  settings; a changed list offers "Rebuild my plan?" (`rebuildPlanForEquipment`: new plan version like a schedule change,
+  routines untouched; no version when `sameProgramExercises` says nothing would change); `EquipmentPlanNote` on Workout and the plan page. Replace picker (logger, routine editor; not the
+  past-workout editor) has "Only what I have" (on by default, shown only when something is marked).
+  Quick workout: pure `src/lib/training/quick.ts` (`buildQuickWorkout(choices, context)`; choices/labels/zod schema in
+  client-safe `quickChoices.ts`). Uses the plan builder's `candidates`/`rotatingPick`/`prescribe` (variant 0 = the plan's
+  picks; Shuffle = variant+1; a swap takes the n-th option not already in the workout, after that slot's pick), only doable + non-avoided moves (slot skipped if none, `short` flags
+  it; never a move you can't do), not-fresh recovery muscles deferred while another slot fits; trimmed to ≤ minutes + 3.
+  `previewQuickWorkout`/`startQuickWorkout` (`workout/quickActions.ts`) rebuild from validated choices on the server
+  (`quick.server.ts`: level, equipment, avoid, recovery) and start via `startWorkoutFor` kind "quick" (no session/routine:
+  the queue doesn't move; targets from overload history; finisher target/note = chosen minutes, `withFinisherTarget`). `QuickWorkoutSheet` in Quick start.
+  Body estimates (Progress → Body, under Measurements): pure `src/lib/progress/bodyEstimates.ts` (Navy body fat in cm or in,
+  men waist−neck, women +hips; BMI + adult 18.5–24.9 weight range; FFMI + 1.8 m normalised) computed on the page from profile
+  sex/height/DOB, measurement rows and weigh-ins (nothing stored). Navy uses only days with all sites; FFMI takes the newer of the
+  Navy estimate or a weigh-in body_fat_pct. Low results flagged (men < 6 %, women < 14 %, BMI < 18.5), never clamped; under 18:
+  no adult range, no FFMI. `BodyEstimatesCard` (server-safe); the Navy trend is a table in the card, not on the per-site cm/in chart.
+  Training focus: `plans.training_focus` (muscle/strength/fat_loss/general, default 'muscle', check constraint; migration
+  `20261226000000_training_focus.sql`). Values + `focusChanges` in `src/lib/training/focus.ts`; it changes only `prescribe`
+  (sets × reps × rest; 'muscle' = the old numbers, proven against the golden hashes; beginners keep their ranges except
+  Strength main lifts 5–8). Chosen on the onboarding Training step (`trainingFocus`, zod default 'muscle'), stored by
+  `toPlanInsert`, carried to new versions by `planWithSchedule`/`adjustedPlan`, read back by `programInputFromPlan` (unknown
+  = muscle), shown in the plan page's Training card. Quick workouts stay on 'muscle'. No superset suggestions (programs have
+  no superset field).

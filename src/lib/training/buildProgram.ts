@@ -1,5 +1,7 @@
 import type { Goal } from "@/lib/nutrition";
 import { buildCardioPlan, type CardioPlan, type CardioType } from "./cardio";
+import type { EquipmentItem } from "./equipment";
+import type { TrainingFocus } from "./focus";
 import { PROGRAM_EXERCISES, type Exercise, type Level } from "./library";
 import { defaultProgression, type ProgressionRule } from "./progression";
 import { liftingDays, recoveryDayFor } from "./schedule";
@@ -20,6 +22,10 @@ export interface ProgramInput {
   cardioDays?: Partial<Record<CardioType, readonly number[]>>;
   /** Exercises to avoid (slugs, from workout settings): left out wherever another option exists. */
   avoid?: readonly string[];
+  /** Your equipment (Phase 19, workout settings): exercises you can't do are left out wherever another option exists. */
+  equipment?: readonly EquipmentItem[];
+  /** Training focus (Phase 19, stored on the plan): changes only sets × reps × rest. Undefined = "muscle". */
+  focus?: TrainingFocus;
 }
 
 export interface ProgramSession {
@@ -58,8 +64,8 @@ export function buildProgram(input: ProgramInput, library: readonly Exercise[] =
   const avoid = new Set(input.avoid ?? []);
 
   const sessions: ProgramSession[] = split.sessions.map((planned, i) => {
-    const exercises = selectSessionExercises(planned.type, planned.variant, count, input.experience, library, avoid).map(
-      (e, idx) => prescribe(e, idx, input.experience, input.minutesPerSession, extra),
+    const exercises = selectSessionExercises(planned.type, planned.variant, count, input.experience, library, avoid, { equipment: input.equipment }).map(
+      (e, idx) => prescribe(e, idx, input.experience, input.minutesPerSession, extra, input.focus),
     );
     return {
       dayOfWeek: days[i],

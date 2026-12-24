@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { equipmentInputSchema, parseEquipment, type EquipmentItem } from "@/lib/training/equipment";
 import { PLATE_SETS } from "./plates";
 import { DEFAULT_WARMUP_STEPS } from "./warmup";
 
@@ -33,6 +34,8 @@ export const workoutSettingsSchema = z.object({
   keypad: z.enum(["system", "app"]).catch("system").default("system"),
   /** Exercises to avoid (slugs): left out of suggestions and swaps, marked in pickers (Phase 16). */
   avoidExercises: z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).max(50).catch([]).default([]),
+  /** Where you train and what's there (Phase 19); missing or damaged → big gym with everything (nothing filtered). */
+  equipment: z.unknown().optional().transform(parseEquipment),
   plates: z
     .object({
       kg: plateList.catch([...PLATE_SETS.kg.plates]).default([...PLATE_SETS.kg.plates]),
@@ -80,6 +83,7 @@ export const workoutSettingsInputSchema = z.object({
   restAlertPush: z.boolean(),
   keypad: z.enum(["system", "app"]),
   avoidExercises: z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).max(50, "Up to 50 exercises"),
+  equipment: equipmentInputSchema,
   plates: z.object({ kg: plateList, lb: plateList }),
   bars: z.object({ kg: bars, lb: bars }),
   warmupSteps: z
@@ -87,6 +91,11 @@ export const workoutSettingsInputSchema = z.object({
     .min(1, "Keep at least one warm-up step")
     .max(6, "Up to 6 warm-up steps"),
 });
+
+/** What the plan builder takes from workout settings: exercises to avoid (Phase 16) and your equipment (Phase 19). */
+export function programPrefs(settings: Pick<WorkoutSettings, "avoidExercises" | "equipment">): { avoid: string[]; equipment: EquipmentItem[] } {
+  return { avoid: [...settings.avoidExercises], equipment: [...settings.equipment.items] };
+}
 
 /** Rest to start after logging a set, from its type and the exercise's own rests (null/undefined = not set). */
 export function restAfterSet(

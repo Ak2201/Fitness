@@ -6,6 +6,7 @@ import { getTrainingSchedule } from "@/lib/plans/queries";
 import { planWithSchedule } from "@/lib/plans/schedule";
 import { buildProgram, type CardioType } from "@/lib/training";
 import { getWorkoutSettings } from "@/lib/workouts/settingsQueries"; // Phase 16: exercises to avoid
+import { programPrefs } from "@/lib/workouts/settings";
 import { normalizeDays, scheduleSchema } from "@/lib/validation/schedule";
 
 export type SaveScheduleResult = { ok: true; planId: string | null; changed: boolean } | { ok: false; error: string };
@@ -60,7 +61,7 @@ export async function saveSchedule(input: unknown): Promise<SaveScheduleResult> 
     console.error("[schedule] plan insert failed", error?.code ?? "unknown");
     return { ok: false, error: "Couldn't update your plan. Please try again." };
   }
-  const program = buildProgram({ ...programInputFromPlan(created, profile.experience_level, { gymDays, cardioDays }), avoid: (await getWorkoutSettings(supabase, userId)).avoidExercises });
+  const program = buildProgram({ ...programInputFromPlan(created, profile.experience_level, { gymDays, cardioDays }), ...programPrefs(await getWorkoutSettings(supabase, userId)) });
   const rpc = await supabase.rpc("create_program", { p_plan_id: created.id, p_program: program as never });
   if (rpc.error) console.error("[schedule] program failed", rpc.error.code ?? "unknown"); // plan page offers a retry
   return { ok: true, planId: created.id, changed: true };

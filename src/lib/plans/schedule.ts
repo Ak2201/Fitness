@@ -61,6 +61,7 @@ export function planWithSchedule(
     training_days: change.trainingDays,
     minutes_per_session: plan.minutes_per_session,
     cardio_types: [...change.cardioTypes],
+    training_focus: plan.training_focus,
     ...dayTypeColumns(split),
   };
 }

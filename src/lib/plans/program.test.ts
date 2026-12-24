@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayTypeColumns, dayTypesFor, programInputFromPlan } from "./program";
+import { dayTypeColumns, dayTypesFor, programInputFromPlan, sameProgramExercises } from "./program";
 
 describe("dayTypesFor", () => {
   it("uses lifting days, so 7 training days splits as 6 lifting + 1 rest", () => {
@@ -29,7 +29,15 @@ describe("programInputFromPlan", () => {
       goal: "lose",
       experience: "advanced",
       cardioTypes: ["walking"],
+      focus: "muscle",
     });
+  });
+
+  it("carries the plan's training focus (Phase 19); missing or unknown means 'muscle'", () => {
+    expect(programInputFromPlan({ ...plan, training_focus: "strength" }, "advanced").focus).toBe("strength");
+    expect(programInputFromPlan({ ...plan, training_focus: "fat_loss" }, "advanced").focus).toBe("fat_loss");
+    expect(programInputFromPlan({ ...plan, training_focus: "yoga" }, "advanced").focus).toBe("muscle");
+    expect(programInputFromPlan({ ...plan, training_focus: null }, "advanced").focus).toBe("muscle");
   });
 
   it("falls back to beginner when experience is missing", () => {
@@ -39,5 +47,27 @@ describe("programInputFromPlan", () => {
 
   it("rejects an unknown goal", () => {
     expect(() => programInputFromPlan({ ...plan, goal: "bulk" }, "beginner")).toThrow(RangeError);
+  });
+});
+
+describe("sameProgramExercises (Phase 19)", () => {
+  const built = {
+    sessions: [
+      { dayOfWeek: 1, exercises: [{ slug: "push-up" }, { slug: "bodyweight-squat" }] },
+      { dayOfWeek: 3, exercises: [{ slug: "wall-sit" }] },
+    ],
+  };
+  const stored = (slugs: Record<number, string[]>) =>
+    Object.entries(slugs).map(([day, list]) => ({ day_of_week: Number(day), exercises: list.map((exercise_slug) => ({ exercise_slug })) }));
+
+  it("is true when every day has the same exercises in the same order", () => {
+    expect(sameProgramExercises(built, stored({ 3: ["wall-sit"], 1: ["push-up", "bodyweight-squat"] }))).toBe(true);
+  });
+
+  it("is false when an exercise, the order or a day differs", () => {
+    expect(sameProgramExercises(built, stored({ 1: ["push-up", "goblet-squat"], 3: ["wall-sit"] }))).toBe(false);
+    expect(sameProgramExercises(built, stored({ 1: ["bodyweight-squat", "push-up"], 3: ["wall-sit"] }))).toBe(false);
+    expect(sameProgramExercises(built, stored({ 1: ["push-up", "bodyweight-squat"], 4: ["wall-sit"] }))).toBe(false);
+    expect(sameProgramExercises(built, stored({ 1: ["push-up", "bodyweight-squat"] }))).toBe(false);
   });
 });

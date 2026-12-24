@@ -74,6 +74,9 @@ describe("OnboardingWizard", () => {
     await waitFor(() => expect(heading()).toBe("Training"));
 
     await user.click(screen.getByRole("radio", { name: /Intermediate/ }));
+    // Training focus (Phase 19): Muscle is picked by default; choose Strength.
+    expect((screen.getByRole("radio", { name: /^Muscle/ }) as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole("radio", { name: /^Strength/ }));
     // Gym days: Mon, Tue, Thu, Fri by default → swap Friday for Saturday.
     const gym = within(screen.getByRole("group", { name: /Which days can you go to the gym/ }));
     await user.click(gym.getByRole("checkbox", { name: "Friday" }));
@@ -91,6 +94,7 @@ describe("OnboardingWizard", () => {
     expect(screen.getByText("This is not medical advice.")).toBeTruthy();
     expect(screen.getByText(/Mon, Tue, Thu, Sat · 60 min/)).toBeTruthy();
     expect(screen.getByText("Badminton (Sat, Sun)")).toBeTruthy();
+    expect(screen.getByText("Strength")).toBeTruthy();
 
     // A tap right as the step appears is ignored (no accidental skip past review)…
     await user.click(screen.getByRole("button", { name: "Generate my plan" }));
@@ -114,6 +118,7 @@ describe("OnboardingWizard", () => {
       trainingDays: 4,
       minutesPerSession: 60,
       experienceLevel: "intermediate",
+      trainingFocus: "strength",
       cardioTypes: ["badminton"],
       gymDays: [1, 2, 4, 6],
       cardioDays: { badminton: [6, 7] },

@@ -30,6 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import { caption, cardSection, fieldErrorText } from "../styles";
 import { saveWorkoutSettings } from "./actions";
+import { EquipmentFields, RebuildOffer } from "./EquipmentSection";
 
 type Step = { key: number; percent: number; reps: number };
 type Message = { ok: boolean; text: string } | null;
@@ -245,6 +246,7 @@ export function WorkoutSettingsForm({ initial, unit }: { initial: WorkoutSetting
   const [steps, setSteps] = useState<Step[]>(() => withKeys(initial.warmupSteps));
   const [plateUnit, setPlateUnit] = useState<WeightUnit>(unit);
   const [message, setMessage] = useState<Message>(null);
+  const [offerRebuild, setOfferRebuild] = useState(false);
   const [pending, start] = useTransition();
   const set = <K extends keyof WorkoutSettings>(k: K, v: WorkoutSettings[K]) => setS((p) => ({ ...p, [k]: v }));
 
@@ -256,6 +258,8 @@ export function WorkoutSettingsForm({ initial, unit }: { initial: WorkoutSetting
       setMessage(null);
       const r = await saveWorkoutSettings(checked.data);
       setMessage(r.ok ? { ok: true, text: "Saved. Your next workout uses these settings." } : { ok: false, text: r.error });
+      // Phase 19: equipment changed and there's a plan → ask "Rebuild my plan?".
+      setOfferRebuild(r.ok && r.offerRebuild === true);
     });
   };
 
@@ -275,6 +279,11 @@ export function WorkoutSettingsForm({ initial, unit }: { initial: WorkoutSetting
         save();
       }}
     >
+      {/* Phase 19: My equipment */}
+      <Section id="ws-equipment" title="Where you train" hint="Your plan, quick workouts and exercise swaps use what you have.">
+        <EquipmentFields value={s.equipment} onChange={(v) => set("equipment", v)} />
+      </Section>
+
       <Section id="ws-rest" title="Rest timer" hint="Used when an exercise has no rest time of its own.">
         <RestSelect id="ws-default-rest" label="Default rest" value={s.defaultRestSeconds} onChange={(v) => set("defaultRestSeconds", v ?? 0)} />
         <RestSelect
@@ -465,6 +474,7 @@ export function WorkoutSettingsForm({ initial, unit }: { initial: WorkoutSetting
           {message.text}
         </StatusMessage>
       )}
+      {offerRebuild && <RebuildOffer onDismiss={() => setOfferRebuild(false)} />}
       <StickyActionBar>
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Saving…" : "Save workout settings"}

@@ -44,6 +44,7 @@ export function toPlanInsert(v: OnboardingValues, n: PlanNumbers, userId: string
     training_days: v.trainingDays,
     minutes_per_session: v.minutesPerSession,
     cardio_types: v.cardioTypes,
+    training_focus: v.trainingFocus,
   };
 }
 

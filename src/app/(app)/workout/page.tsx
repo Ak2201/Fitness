@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IconTile } from "@/components/ui/icon-tile";
 import { RecoveryMapSection } from "@/components/workout/RecoveryMapSection";
 import { RoutineLibrary, type PlanSessionItem } from "@/components/workout/routines/RoutineLibrary";
+import { QuickWorkoutSheet } from "@/components/workout/QuickWorkoutSheet";
 import { StartWorkoutForm } from "@/components/workout/StartWorkoutForm";
 import { shortDay, UpcomingWeek } from "@/components/workout/UpcomingWeek";
 import { WorkoutCalendar } from "@/components/workout/WorkoutCalendar";
@@ -22,11 +23,15 @@ import { getLatestPlan } from "@/lib/plans/queries";
 import { getUserToday } from "@/lib/time/server";
 import { sessionMinutes, SPLIT_LABELS, type SplitId } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
+import { EquipmentPlanNoteForUser } from "@/components/training/EquipmentPlanNoteForUser";
 import { weekStreak } from "@/lib/workouts/calendar";
 import { getExerciseInfo, getOpenWorkout, getRecentWorkouts, getWorkoutsBetween } from "@/lib/workouts/queries";
 import { getUnits } from "@/lib/units/queries";
 import { HistoryList } from "@/components/workout/HistoryList";
 import { getRoutineLibrary } from "@/lib/workouts/routineQueries";
+import { PLACE_LABELS } from "@/lib/training/equipment";
+import { finisherTypesFor } from "@/lib/workouts/quick.server";
+import { getWorkoutSettings } from "@/lib/workouts/settingsQueries";
 import { getUpcoming } from "@/lib/workouts/upcoming";
 import { startEmptyWorkout } from "./actions";
 
@@ -132,6 +137,9 @@ async function WorkoutContent() {
         </section>
       )}
 
+      {/* Phase 19: plan exercises that need equipment you don't have */}
+      <EquipmentPlanNoteForUser slugs={loaded.sessions.flatMap((x) => x.exercises.map((e) => e.exercise_slug))} />
+
       <RecoveryMapSection />
 
       <Routines open={open} sessions={loaded.sessions.filter((x) => x.kind === "lifting" && x.exercises.length > 0)} />
@@ -236,8 +244,14 @@ async function Routines({
   );
 }
 
-/** One big "start from scratch" button, like a gym app's quick start. */
-function QuickStart() {
+/**
+ * "Start from scratch", plus a quick workout built for the time you have (Phase 19; not part of the plan queue).
+ * Only shown while no workout is open.
+ */
+async function QuickStart() {
+  const { supabase, userId } = await requireUser();
+  const [settings, finisherTypes] = await Promise.all([getWorkoutSettings(supabase, userId), finisherTypesFor(supabase, userId)]);
+  const place = settings.equipment.place;
   return (
     <section className="grid gap-3" aria-labelledby="quick-start">
       <SectionHeader id="quick-start" title="Quick start" />
@@ -246,6 +260,7 @@ function QuickStart() {
           <Plus className="text-brand-text" aria-hidden /> Start an empty workout
         </Button>
       </form>
+      <QuickWorkoutSheet placeLabel={place === "bodyweight" ? "My equipment" : PLACE_LABELS[place]} finisherTypes={finisherTypes} />
     </section>
   );
 }

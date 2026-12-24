@@ -20,6 +20,7 @@ const values: OnboardingValues = {
   gymDays: [1, 2, 4, 5],
   minutesPerSession: 60,
   experienceLevel: "intermediate",
+  trainingFocus: "strength",
   cardioTypes: ["walking", "badminton"],
 };
 
@@ -64,6 +65,7 @@ describe("row mapping", () => {
       training_days: 4,
       minutes_per_session: 60,
       cardio_types: ["walking", "badminton"],
+      training_focus: "strength",
     });
   });
 

@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { ageFromDob, parseISODate, targetWeightFromBodyFat } from "@/lib/nutrition";
+import { TRAINING_FOCUSES } from "@/lib/training/focus";
 
 
 export const SEXES = ["male", "female"] as const;
 export const ACTIVITY_LEVELS = ["sedentary", "light", "moderate", "very_active"] as const;
 export const GOALS = ["lose", "maintain", "gain"] as const;
 export const EXPERIENCE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
+export { TRAINING_FOCUSES };
 /** Keep in sync with the `plans.cardio_types` check constraint in the init migration. */
 export const CARDIO_TYPES = [
   "walking",
@@ -45,7 +47,7 @@ export const STEP_FIELDS = {
   about: ["displayName", "dateOfBirth", "sex", "heightCm", "activityLevel"],
   body: ["weightKg", "bodyFatPct"],
   goal: ["goal", "targetType", "targetWeightKg", "targetBodyFatPct", "timelineWeeks"],
-  training: ["gymDays", "trainingDays", "minutesPerSession", "experienceLevel", "cardioTypes", "cardioDays"],
+  training: ["gymDays", "trainingDays", "minutesPerSession", "experienceLevel", "trainingFocus", "cardioTypes", "cardioDays"],
 } as const;
 
 export interface GoalFields {
@@ -142,6 +144,8 @@ export function makeOnboardingSchema(today: string) {
       trainingDays: int(1, 7, "Training days"),
       minutesPerSession: int(15, 180, "Minutes"),
       experienceLevel: z.enum(EXPERIENCE_LEVELS, { error: "Choose one" }),
+      /** Phase 19: what matters most in the gym; changes only sets × reps × rest. Missing = "muscle" (today's numbers). */
+      trainingFocus: z.enum(TRAINING_FOCUSES, { error: "Choose one" }).default("muscle"),
       cardioTypes: z
         .array(z.enum(CARDIO_TYPES))
         .max(CARDIO_TYPES.length)

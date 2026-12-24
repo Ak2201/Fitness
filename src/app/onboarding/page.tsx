@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getUserToday } from "@/lib/time/server";
 import { APP_NAME } from "@/lib/config";
 import { getLatestPlan, getLatestWeight, getProfile, getTrainingSchedule } from "@/lib/plans/queries";
+import { isTrainingFocus } from "@/lib/training/focus";
 import { OnboardingWizard } from "./OnboardingWizard";
 
 export const metadata: Metadata = { title: "Set up your plan" };
@@ -57,6 +58,7 @@ async function OnboardingContent() {
       trainingDays: plan.training_days,
       minutesPerSession: plan.minutes_per_session,
       cardioTypes: plan.cardio_types as never,
+      ...(isTrainingFocus(plan.training_focus) && { trainingFocus: plan.training_focus }),
     }),
     ...(schedule && {
       gymDays: schedule.gymDays,

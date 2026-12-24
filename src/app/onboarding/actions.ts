@@ -7,6 +7,7 @@ import { resolveToday, toBodyMetricUpsert, toPlanInput, toPlanInsert, toProfileU
 import { dayTypeColumns, dayTypesFor } from "@/lib/plans/program";
 import { buildProgram } from "@/lib/training";
 import { getWorkoutSettings } from "@/lib/workouts/settingsQueries"; // Phase 16: exercises to avoid
+import { programPrefs } from "@/lib/workouts/settings";
 import { makeOnboardingSchema } from "@/lib/validation/onboarding";
 import { normalizeDays } from "@/lib/validation/schedule";
 
@@ -55,7 +56,8 @@ export async function createPlan(values: unknown, clientToday?: string): Promise
     cardioTypes: v.cardioTypes,
     gymDays: normalizeDays(v.gymDays),
     cardioDays: cardioDaysFor(v.cardioTypes, v.cardioDays),
-    avoid: (await getWorkoutSettings(supabase, userId)).avoidExercises, // Phase 16 (empty for a new user)
+    focus: v.trainingFocus, // Phase 19: stored on the plan too (toPlanInsert)
+    ...programPrefs(await getWorkoutSettings(supabase, userId)), // avoid list (Phase 16) + equipment (Phase 19)
   });
 
   const schedule = await supabase.from("training_schedule").upsert(

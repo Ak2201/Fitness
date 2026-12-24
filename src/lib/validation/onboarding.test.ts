@@ -20,6 +20,7 @@ const valid: OnboardingValues = {
   gymDays: [1, 2, 4, 5],
   minutesPerSession: 60,
   experienceLevel: "intermediate",
+  trainingFocus: "muscle",
   cardioTypes: ["walking", "badminton"],
 };
 
@@ -44,6 +45,13 @@ describe("onboarding schema", () => {
       schema.safeParse({ ...valid, targetType: "bodyFat", targetWeightKg: undefined, targetBodyFatPct: 15 })
         .success,
     ).toBe(true);
+  });
+
+  it("training focus (Phase 19): missing means 'muscle', the four values pass, anything else is rejected", () => {
+    const parsed = schema.safeParse({ ...valid, trainingFocus: undefined });
+    expect(parsed.success && parsed.data.trainingFocus).toBe("muscle");
+    for (const f of ["muscle", "strength", "fat_loss", "general"]) expect(schema.safeParse({ ...valid, trainingFocus: f }).success).toBe(true);
+    expect(issuesFor({ ...valid, trainingFocus: "cardio" })).toEqual(["trainingFocus"]);
   });
 
   it("allows an empty display name and no cardio", () => {

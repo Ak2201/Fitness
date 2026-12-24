@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { markAvoided } from "@/lib/training/avoid";
+import { markUnavailable } from "@/lib/training/equipment";
 import { EXERCISES } from "@/lib/training/library";
 import { customDemo } from "@/lib/exercises/images";
 import { getCustomExerciseDemos } from "@/lib/exercises/imageUrls.server";
@@ -126,12 +127,16 @@ export async function getEditorData(supabase: Client, userId: string) {
     getWorkoutSettings(supabase, userId), // Phase 16: avoided exercises are badged in the picker
     getCustomExerciseDemos(supabase), // Phase 17: your own pictures in the picker
   ]);
-  const library = markAvoided(
-    [
-      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, archived: Boolean(c.archived_at), ...customDemo(c, demos) })),
-      ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
-    ],
-    settings.avoidExercises,
+  // Phase 19: marked when they need equipment you don't have (the replace picker's "Only what I have").
+  const library = markUnavailable(
+    markAvoided(
+      [
+        ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, archived: Boolean(c.archived_at), ...customDemo(c, demos) })),
+        ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
+      ],
+      settings.avoidExercises,
+    ),
+    settings.equipment.items,
   );
   const types: Record<string, TrackingType> = Object.fromEntries([
     ...EXERCISES.map((e) => [e.slug, e.trackingType] as const),

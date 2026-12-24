@@ -24,6 +24,8 @@ export interface PickerExercise {
   archived?: boolean;
   /** On the user's avoid list (More → Workout settings): still selectable, marked with a badge. */
   avoided?: boolean;
+  /** Needs equipment you don't have (Phase 19, markUnavailable); hidden by "Only what I have" in the replace picker. */
+  unavailable?: boolean;
   /** Custom exercises: movement pattern and tracking type pick the drawn demo; imageUrl is the user's own picture (10-minute link). */
   pattern?: string | null;
   trackingType?: string | null;
@@ -47,6 +49,7 @@ export function ExercisePicker({
   onPickMany,
   recent = [],
   workoutId,
+  equipmentFilter = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -60,16 +63,24 @@ export function ExercisePicker({
   recent?: readonly string[];
   /** When set, a newly created custom exercise is added to this workout directly. */
   workoutId?: string;
+  /** Replace mode (Phase 19): an "Only what I have" chip, on by default, hides exercises marked unavailable. */
+  equipmentFilter?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState<string | null>(null);
   const [equipment, setEquipment] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [ownedOnly, setOwnedOnly] = useState(true);
+  const canFilterKit = equipmentFilter && exercises.some((e) => e.unavailable);
+  const hideUnavailable = canFilterKit && ownedOnly;
 
   const { muscles, equipment: kit } = useMemo(() => exerciseFacets(exercises), [exercises]);
   const needle = q.trim().toLowerCase();
-  const filtered = useMemo(() => filterExercises(exercises, { query: q, muscle, equipment, exclude }), [exercises, exclude, muscle, equipment, q]);
+  const filtered = useMemo(() => {
+    const list = filterExercises(exercises, { query: q, muscle, equipment, exclude });
+    return hideUnavailable ? list.filter((e) => !e.unavailable) : list;
+  }, [exercises, exclude, muscle, equipment, q, hideUnavailable]);
   const recentList = useMemo(() => {
     if (needle) return [];
     const bySlug = new Map(filtered.map((e) => [e.slug, e]));
@@ -125,6 +136,11 @@ export function ExercisePicker({
               {e.custom && " · yours"}
             </span>
           </span>
+          {canFilterKit && e.unavailable && (
+            <Badge variant="outline" className="shrink-0">
+              Needs equipment
+            </Badge>
+          )}
           {e.avoided && (
             <Badge variant="warning" className="shrink-0">
               Avoided
@@ -182,6 +198,11 @@ export function ExercisePicker({
             ))}
           </div>
           <div className={cn(chipRowScroll, "-my-1.5")} role="group" aria-label="Filter by equipment">
+            {canFilterKit && (
+              <button type="button" onClick={() => setOwnedOnly((v) => !v)} aria-pressed={ownedOnly} className={chipClasses({ selected: ownedOnly })}>
+                Only what I have
+              </button>
+            )}
             {[null, ...kit].map((m) => (
               <button key={m ?? "all"} type="button" onClick={() => setEquipment(m)} aria-pressed={equipment === m} className={chip(equipment === m)}>
                 {m ? label(m) : "All equipment"}
@@ -198,7 +219,16 @@ export function ExercisePicker({
             )}
             <ul className="grid divide-y divide-border/70">
               {list.map(row)}
-              {list.length === 0 && recentList.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted-foreground">No exercises match.</li>}
+              {list.length === 0 && recentList.length === 0 && (
+                <li className="grid justify-items-center gap-2 px-4 py-6 text-center text-sm text-muted-foreground">
+                  No exercises match.
+                  {hideUnavailable && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setOwnedOnly(false)}>
+                      Show all equipment
+                    </Button>
+                  )}
+                </li>
+              )}
             </ul>
           </div>
           {onPickMany && chosen.length > 0 ? (

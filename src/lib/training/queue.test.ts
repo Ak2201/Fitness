@@ -72,7 +72,7 @@ describe("planUpcoming", () => {
     expect(new Set(withSession.map((d) => d.date)).size).toBe(withSession.length);
   });
 
-  it("workouts outside the program (other sessions / empty workouts) don't advance the queue", () => {
+  it("workouts outside the program (other sessions / empty or quick workouts) don't advance the queue", () => {
     const up = lifting({ ...base, today: "2026-12-01", completed: [{ sessionId: null, performedOn: "2026-11-30" }] });
     expect(up[0]).toMatchObject({ session: { id: "A" }, movedFrom: "2026-11-30" });
   });

@@ -235,3 +235,10 @@ Single user first, but always multi-user safe (auth + RLS).
   settings; a changed list offers "Rebuild my plan?" (`rebuildPlanForEquipment`: new plan version like a schedule change,
   routines untouched; no version when `sameProgramExercises` says nothing would change); `EquipmentPlanNote` on Workout and the plan page. Replace picker (logger, routine editor; not the
   past-workout editor) has "Only what I have" (on by default, shown only when something is marked).
+  Quick workout: pure `src/lib/training/quick.ts` (`buildQuickWorkout(choices, context)`; choices/labels/zod schema in
+  client-safe `quickChoices.ts`). Uses the plan builder's `candidates`/`rotatingPick`/`prescribe` (variant 0 = the plan's
+  picks; Shuffle = variant+1, swap = per-slot offset), only doable + non-avoided moves (slot skipped if none, `short` flags
+  it; never a move you can't do), not-fresh recovery muscles deferred while another slot fits; trimmed to ≤ minutes + 3.
+  `previewQuickWorkout`/`startQuickWorkout` (`workout/quickActions.ts`) rebuild from validated choices on the server
+  (`quick.server.ts`: level, equipment, avoid, recovery) and start via `startWorkoutFor` kind "quick" (no session/routine:
+  the queue doesn't move; targets from overload history; finisher target = chosen minutes). `QuickWorkoutSheet` in Quick start.

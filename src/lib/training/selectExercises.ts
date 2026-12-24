@@ -10,7 +10,7 @@ const LEVEL_RANK: Record<Level, number> = { beginner: 0, intermediate: 1, advanc
  * For others, harder compound lifts come before easier compound options (library order between them);
  * isolation work always keeps library order, so niche advanced moves aren't the default.
  */
-function candidates(pattern: Exercise["pattern"], level: Level, library: readonly Exercise[]): Exercise[] {
+export function candidates(pattern: Exercise["pattern"], level: Level, library: readonly Exercise[]): Exercise[] {
   const allowed = library.filter((e) => e.pattern === pattern && allowedForLevel(e, level));
   if (level === "beginner") return allowed;
   const tier = (e: Exercise) => (e.mechanic === "compound" ? Math.min(LEVEL_RANK[e.level], 1) : 0);
@@ -20,8 +20,11 @@ function candidates(pattern: Exercise["pattern"], level: Level, library: readonl
     .map((x) => x.e);
 }
 
-/** Rotating pick (variant B starts one further down) among non-avoided candidates, skipping used ones. */
-function rotatingPick(list: readonly Exercise[], variant: 0 | 1, used: ReadonlySet<string>, avoid: ReadonlySet<string>): Exercise | undefined {
+/**
+ * Rotating pick (variant B starts one further down; quick workouts use any whole number) among non-avoided candidates,
+ * skipping used ones.
+ */
+export function rotatingPick(list: readonly Exercise[], variant: number, used: ReadonlySet<string>, avoid: ReadonlySet<string>): Exercise | undefined {
   const preferred = list.filter((e) => !avoid.has(e.slug));
   for (let k = 0; k < preferred.length; k++) {
     const c = preferred[(variant + k) % preferred.length];

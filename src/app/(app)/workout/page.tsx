@@ -22,6 +22,7 @@ import { getLatestPlan } from "@/lib/plans/queries";
 import { getUserToday } from "@/lib/time/server";
 import { sessionMinutes, SPLIT_LABELS, type SplitId } from "@/lib/training";
 import { getProgramForPlan } from "@/lib/training/queries";
+import { EquipmentPlanNoteForUser } from "@/components/training/EquipmentPlanNoteForUser";
 import { weekStreak } from "@/lib/workouts/calendar";
 import { getExerciseInfo, getOpenWorkout, getRecentWorkouts, getWorkoutsBetween } from "@/lib/workouts/queries";
 import { getUnits } from "@/lib/units/queries";
@@ -131,6 +132,9 @@ async function WorkoutContent() {
           )}
         </section>
       )}
+
+      {/* Phase 19: plan exercises that need equipment you don't have */}
+      <EquipmentPlanNoteForUser slugs={loaded.sessions.flatMap((x) => x.exercises.map((e) => e.exercise_slug))} />
 
       <RecoveryMapSection />
 

@@ -1,5 +1,6 @@
 import { avoidedLast } from "./avoid";
-import { allowedForLevel, PROGRAM_EXERCISES, type Exercise, type Level } from "./library";
+import { canDo, hasEverything, type EquipmentItem } from "./equipment";
+import { allowedForLevel, EXERCISES, PROGRAM_EXERCISES, type Exercise, type Level } from "./library";
 import { SESSION_TEMPLATES, type SessionType } from "./templates";
 
 const LEVEL_RANK: Record<Level, number> = { beginner: 0, intermediate: 1, advanced: 2 };
@@ -19,11 +20,32 @@ function candidates(pattern: Exercise["pattern"], level: Level, library: readonl
     .map((x) => x.e);
 }
 
+/** Rotating pick (variant B starts one further down) among non-avoided candidates, skipping used ones. */
+function rotatingPick(list: readonly Exercise[], variant: 0 | 1, used: ReadonlySet<string>, avoid: ReadonlySet<string>): Exercise | undefined {
+  const preferred = list.filter((e) => !avoid.has(e.slug));
+  for (let k = 0; k < preferred.length; k++) {
+    const c = preferred[(variant + k) % preferred.length];
+    if (!used.has(c.slug)) return c;
+  }
+  return undefined;
+}
+
+export interface SelectOptions {
+  /** Your equipment (Phase 19). Undefined or everything ticked: no filtering at all (picks exactly as before). */
+  equipment?: readonly EquipmentItem[];
+  /** Where to look when nothing in `library` fits your equipment: the whole library by default. */
+  fallbackLibrary?: readonly Exercise[];
+}
+
 /**
  * Fills the first `count` slots of a session template. Variant B starts one step further down each
  * candidate list, so A and B days differ. Exercises never repeat within a session.
  * Avoided exercises (Phase 16) are tried only after every other candidate for the slot, so they're left out
  * whenever there's another option; an empty avoid list gives exactly the same picks as before.
+ *
+ * Equipment (Phase 19), per slot: what you can do and don't avoid → the same from the whole library (so a home or
+ * bodyweight plan gets e.g. bodyweight squats) → what you can do but avoid → the exercise you'd get without the
+ * equipment filter. That last one is never dropped; screens mark it "needs equipment you don't have" via canDo.
  */
 export function selectSessionExercises(
   type: SessionType,
@@ -32,18 +54,24 @@ export function selectSessionExercises(
   level: Level,
   library: readonly Exercise[] = PROGRAM_EXERCISES,
   avoid: ReadonlySet<string> = new Set(),
+  options: SelectOptions = {},
 ): Exercise[] {
   const slots = SESSION_TEMPLATES[type].slice(0, count);
+  const filter = options.equipment && !hasEverything(options.equipment) ? new Set(options.equipment) : null;
   const used = new Set<string>();
   const picked: Exercise[] = [];
   for (const pattern of slots) {
     const all = candidates(pattern, level, library);
-    const preferred = all.filter((e) => !avoid.has(e.slug));
     let choice: Exercise | undefined;
-    for (let k = 0; k < preferred.length && !choice; k++) {
-      const c = preferred[(variant + k) % preferred.length];
-      if (!used.has(c.slug)) choice = c;
+    if (filter) {
+      const owned = all.filter((e) => canDo(e, filter));
+      const wider = candidates(pattern, level, options.fallbackLibrary ?? EXERCISES).filter((e) => canDo(e, filter));
+      choice =
+        rotatingPick(owned, variant, used, avoid) ??
+        rotatingPick(wider, variant, used, avoid) ??
+        [...owned, ...wider].find((c) => avoid.has(c.slug) && !used.has(c.slug));
     }
+    choice ??= rotatingPick(all, variant, used, avoid);
     // Only avoided ones left for this slot: take the first unused one rather than fail.
     choice ??= avoidedLast(all, avoid).find((c) => !used.has(c.slug));
     if (!choice) throw new Error(`No exercise available for ${pattern} at ${level}`);

@@ -224,3 +224,14 @@ Single user first, but always multi-user safe (auth + RLS).
   figure shapes into one clockwise path (`mergeShapes`) so lists of thumbnails stay light; thumbnails rest on `STILL_AT`.
   Review sheets of all families: `E2E_SHOTS=<dir> npx playwright test tests/e2e/demo-sheet.shots.spec.ts` (SHEET_ONLY=ids);
   app frames: `tests/e2e/demos.shots.spec.ts` (DEMO_LIST, FRAMES, E2E_DARK).
+
+- Phase 19 (docs/phase-19-plan.md): My equipment: `profiles.workout_settings.equipment` (`{ place, items[] }`, lenient
+  `parseEquipment`; missing = big gym with everything, so nothing is filtered). Pure logic `src/lib/training/equipment.ts`
+  (`defaultsForPlace`, `canDo`/`needsFor`: own equipment + `EXTRA_NEEDS` by slug for bar/bench/station/load, tested against
+  every library slug; `markUnavailable`, `unavailableInPlan`). Every `buildProgram` call passes `programPrefs(settings)`
+  (avoid + equipment). `selectSessionExercises` per slot: owned → owned from the whole library → owned but avoided → the
+  original (never dropped; screens mark it via `canDo`, nothing stored). Default settings give byte-identical programs
+  (`__fixtures__/programs-before-equipment.json` hashes, captured before the change). "Where you train" in Workout
+  settings; a changed list offers "Rebuild my plan?" (`rebuildPlanForEquipment`: new plan version like a schedule change,
+  routines untouched); `EquipmentPlanNote` on Workout and the plan page. Replace picker (logger, routine editor; not the
+  past-workout editor) has "Only what I have" (on by default, shown only when something is marked).

@@ -8,6 +8,7 @@ import { PlateauHintsProvider } from "@/components/workout/PlateauHint";
 import { UserPlateSettings } from "@/components/workout/UserPlateSettings";
 import { requireUser } from "@/lib/auth/session";
 import { markAvoided } from "@/lib/training/avoid";
+import { markUnavailable } from "@/lib/training/equipment";
 import { keptAvoided } from "@/lib/training/avoidSwap";
 import { getPlateauHints } from "@/lib/training/plateauQueries.server";
 import { getUserToday } from "@/lib/time/server";
@@ -78,12 +79,16 @@ async function LogContent({ params }: { params: Promise<{ id: string }> }) {
   }
 
   // Phase 16: exercises on the avoid list get an "Avoided" badge in the picker.
-  const library: PickerExercise[] = markAvoided(
-    [
-      ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, ...customDemo(c, demos) })),
-      ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
-    ],
-    settings.avoidExercises,
+  // Phase 19: ones that need equipment you don't have are marked; the replace picker hides them ("Only what I have").
+  const library: PickerExercise[] = markUnavailable(
+    markAvoided(
+      [
+        ...custom.map((c) => ({ slug: c.slug, name: c.name, primaryMuscle: c.primary_muscle, equipment: c.equipment, custom: true, ...customDemo(c, demos) })),
+        ...EXERCISES.map((e) => ({ slug: e.slug, name: e.name, primaryMuscle: e.primaryMuscle, equipment: e.equipment })),
+      ],
+      settings.avoidExercises,
+    ),
+    settings.equipment.items,
   );
 
   return (

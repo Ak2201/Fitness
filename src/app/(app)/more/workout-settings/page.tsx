@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Workout settings" };
 export default function WorkoutSettingsPage() {
   return (
     <div className={pageGrid}>
-      <PageHeader title="Workout settings" description="Rest timer, workout screen, your plates and bars, and warm-ups." back={{ href: "/more", label: "More" }} />
+      <PageHeader title="Workout settings" description="Where you train, rest timer, workout screen, your plates and bars, and warm-ups." back={{ href: "/more", label: "More" }} />
       <Suspense fallback={<PageSkeleton hero={false} cards={3} />}>
         <WorkoutSettingsContent />
       </Suspense>

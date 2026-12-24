@@ -377,6 +377,7 @@ export function RoutineEditor({
         exclude={inWorkout}
         onPick={pick}
         onPickMany={picker?.mode === "add" ? pickMany : undefined}
+        equipmentFilter={picker?.mode === "replace"}
       />
     </div>
   );

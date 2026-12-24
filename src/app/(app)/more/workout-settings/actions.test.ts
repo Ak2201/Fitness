@@ -6,13 +6,14 @@ type Op = { table: string; calls: [string, unknown[]][] };
 const ops: Op[] = [];
 let updateError: { code: string } | null = null;
 let stored: Record<string, unknown> | null = null;
+let hasPlan = true;
 
 const fake = {
   from(table: string) {
     const op: Op = { table, calls: [] };
     ops.push(op);
     const b: Record<string, unknown> = {};
-    for (const m of ["update", "eq", "select"]) {
+    for (const m of ["update", "eq", "select", "order", "limit"]) {
       b[m] = (...args: unknown[]) => {
         op.calls.push([m, args]);
         return b;
@@ -20,7 +21,8 @@ const fake = {
     }
     b.then = (resolve: (v: unknown) => void) => resolve({ data: null, error: updateError });
     // The stored settings read (Phase 16: the avoid list is kept from the database).
-    b.maybeSingle = async () => ({ data: { workout_settings: stored }, error: null });
+    b.maybeSingle = async () =>
+      table === "plans" ? { data: hasPlan ? { id: "plan-1" } : null, error: null } : { data: { workout_settings: stored }, error: null };
     return b;
   },
 };
@@ -40,6 +42,7 @@ beforeEach(() => {
   ops.length = 0;
   updateError = null;
   stored = null;
+  hasPlan = true;
   revalidatePath.mockReset();
   logFailure.mockReset();
 });
@@ -94,5 +97,28 @@ describe("saveWorkoutSettings", () => {
     expect(await saveWorkoutSettings(valid())).toEqual({ ok: false, error: "Couldn't save that. Please try again." });
     expect(logFailure).toHaveBeenCalledWith("workout-settings", "save", updateError);
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  // Phase 19: My equipment
+  it("saves where you train (items tidied) and offers a rebuild only when the items changed and there's a plan", async () => {
+    const r = await saveWorkoutSettings({ ...valid(), equipment: { place: "home_gym", items: ["bench", "dumbbell", "bench"] } });
+    expect(r).toEqual({ ok: true, offerRebuild: true });
+    expect(payload()!.workout_settings.equipment).toEqual({ place: "home_gym", items: ["dumbbell", "bench"] });
+
+    ops.length = 0;
+    stored = { equipment: { place: "home_gym", items: ["dumbbell", "bench"] } };
+    expect(await saveWorkoutSettings({ ...valid(), equipment: { place: "home_gym", items: ["bench", "dumbbell"] } })).toEqual({ ok: true });
+
+    ops.length = 0;
+    stored = null;
+    hasPlan = false;
+    expect(await saveWorkoutSettings({ ...valid(), equipment: { place: "bodyweight", items: [] } })).toEqual({ ok: true });
+  });
+
+  it("refuses unknown places or items", async () => {
+    expect((await saveWorkoutSettings({ ...valid(), equipment: { place: "moon", items: [] } })).ok).toBe(false);
+    expect((await saveWorkoutSettings({ ...valid(), equipment: { place: "big_gym", items: ["laser"] } })).ok).toBe(false);
+    expect((await saveWorkoutSettings({ ...valid(), equipment: undefined })).ok).toBe(false);
+    expect(ops).toHaveLength(0);
   });
 });

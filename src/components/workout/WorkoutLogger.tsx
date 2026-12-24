@@ -584,6 +584,7 @@ function LoggerBody({
         onPickMany={picker?.mode === "add" ? pick : undefined}
         recent={recent}
         workoutId={picker?.mode === "add" ? workoutId : undefined}
+        equipmentFilter={picker?.mode === "replace"}
       />
 
       <RestTimer

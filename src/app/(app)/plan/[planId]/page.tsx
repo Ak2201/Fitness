@@ -8,6 +8,7 @@ import { SectionHeader } from "@/components/layout/SectionHeader";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { CardioPlanCard } from "@/components/training/CardioPlanCard";
 import { DayTypeTargets } from "@/components/training/DayTypeTargets";
+import { EquipmentPlanNoteForUser } from "@/components/training/EquipmentPlanNoteForUser";
 import { GenerateScheduleForm } from "@/components/training/GenerateScheduleForm";
 import { WeekList } from "@/components/training/WeekList";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -239,6 +240,8 @@ async function PlanContent({ params }: { params: Promise<{ planId: string }> }) 
               action={<p className="min-w-0 truncate text-sm text-muted-foreground">{SPLIT_LABELS[loaded.program.split as SplitId] ?? loaded.program.split}</p>}
             />
             <WeekList days={week} />
+            {/* Phase 19: exercises that need equipment you don't have */}
+            <EquipmentPlanNoteForUser slugs={loaded.sessions.flatMap((x) => x.exercises.map((e) => e.exercise_slug))} />
             <p className="text-sm text-muted-foreground">
               Add weight when you hit the top of the rep range on every set. Every {loaded.program.deload_every_weeks}th
               week is a lighter deload week.

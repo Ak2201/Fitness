@@ -1,3 +1,4 @@
+import { normaliseItems } from "@/lib/training/equipment";
 import { formatDuration } from "@/lib/units";
 import { sortPlates } from "./plates";
 import type { WorkoutSettings } from "./settings";
@@ -59,6 +60,7 @@ export function normaliseWorkoutSettings(s: WorkoutSettings): WorkoutSettings {
     plates: { kg: sortPlates(s.plates.kg), lb: sortPlates(s.plates.lb) },
     bars: { kg: uniq(s.bars.kg), lb: uniq(s.bars.lb) },
     warmupSteps: s.warmupSteps.map((w) => ({ percent: w.percent, reps: w.reps })),
+    equipment: { place: s.equipment.place, items: normaliseItems(s.equipment.items) },
   };
 }
 

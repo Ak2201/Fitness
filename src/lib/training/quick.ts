@@ -48,7 +48,7 @@ export interface QuickExercise {
   restSeconds: number;
   /** Its main muscle is still recovering (only when nothing else fitted). */
   recovering: boolean;
-  /** Another exercise could take this slot. */
+  /** An exercise that isn't in the workout yet could take this slot. */
   canSwap: boolean;
 }
 
@@ -146,7 +146,7 @@ export function buildQuickWorkout(
       return !avoid.has(e.slug) && canDo(e, items);
     });
   });
-  const offset = (slot: number) => choices.variant + (choices.swaps[slot] ?? 0);
+  const offset = () => choices.variant;
 
   const used = new Set<string>();
   const picks = new Map<number, { exercise: Exercise; recovering: boolean }>();
@@ -155,7 +155,7 @@ export function buildQuickWorkout(
   for (let s = 0; s < slots.length && picks.size < wanted; s++) {
     if (options[s].length === 0) continue;
     const ready = options[s].filter((e) => !notReady.has(e.primaryMuscle));
-    const pick = rotatingPick(ready, offset(s), used, none);
+    const pick = rotatingPick(ready, offset(), used, none);
     if (pick) {
       used.add(pick.slug);
       picks.set(s, { exercise: pick, recovering: false });
@@ -165,16 +165,34 @@ export function buildQuickWorkout(
   const skipped: Muscle[] = [];
   for (const s of deferred) {
     if (picks.size < wanted) {
-      const pick = rotatingPick(options[s], offset(s), used, none);
+      const pick = rotatingPick(options[s], offset(), used, none);
       if (pick) {
         used.add(pick.slug);
         picks.set(s, { exercise: pick, recovering: true });
         continue;
       }
     }
-    const muscle = rotatingPick(options[s], offset(s), used, none)?.primaryMuscle;
+    const muscle = rotatingPick(options[s], offset(), used, none)?.primaryMuscle;
     if (muscle && !skipped.includes(muscle)) skipped.push(muscle);
   }
+
+  // Swaps: after every slot has its pick, a swapped slot takes the n-th option not already in the workout, counting
+  // on from its own pick (so slots sharing a pattern don't just trade places). Other slots stay as they are.
+  const inWorkout = () => new Set([...picks.values()].map((p) => p.exercise.slug));
+  for (const [s, pick] of [...picks.entries()].sort((a, b) => a[0] - b[0])) {
+    const n = choices.swaps[s] ?? 0;
+    if (n <= 0) continue;
+    const taken = inWorkout();
+    taken.delete(pick.exercise.slug);
+    const list = options[s];
+    const from = list.findIndex((e) => e.slug === pick.exercise.slug);
+    // Options after its own pick, wrapping round to it last, so tapping on cycles back.
+    const cycle = Array.from({ length: list.length }, (_, k) => list[(from + 1 + k) % list.length]).filter((e) => !taken.has(e.slug));
+    const next = cycle[(n - 1) % cycle.length];
+    if (!next || next.slug === pick.exercise.slug) continue;
+    picks.set(s, { exercise: next, recovering: notReady.has(next.primaryMuscle) });
+  }
+  const finalSlugs = inWorkout();
 
   const ordered = [...picks.entries()].sort((a, b) => a[0] - b[0]);
   const extra = extraSetsForMinutes(choices.minutes);
@@ -192,7 +210,7 @@ export function buildQuickWorkout(
       repMax: p.repMax,
       restSeconds: p.restSeconds,
       recovering,
-      canSwap: options[slot].length > 1,
+      canSwap: options[slot].some((e) => !finalSlugs.has(e.slug)),
     };
   });
   const short = exercises.length < wanted;
@@ -243,11 +261,20 @@ export function buildQuickWorkout(
 }
 
 /** The finisher's target is the time you chose (one effort, no distance asked): set after targets are planned. */
-export function withFinisherTarget<T extends { exercise_slug: string; targets: SetTarget[] }>(rows: readonly T[], finisher: { slug: string; minutes: number } | null): T[] {
+export function withFinisherTarget<T extends { exercise_slug: string; targets: SetTarget[]; target_reason?: string; target_note?: string }>(
+  rows: readonly T[],
+  finisher: { slug: string; minutes: number } | null,
+): T[] {
   if (!finisher) return [...rows];
   return rows.map((r) =>
     r.exercise_slug === finisher.slug
-      ? { ...r, targets: [{ setNumber: 1, weightKg: null, reps: null, distanceM: null, durationSeconds: finisher.minutes * 60 }] }
+      ? {
+          ...r,
+          targets: [{ setNumber: 1, weightKg: null, reps: null, distanceM: null, durationSeconds: finisher.minutes * 60 }],
+          // The planner's note would describe last time's distance; this target is only the time you chose.
+          target_reason: "finisher",
+          target_note: `Cardio finisher: about ${finisher.minutes} minutes at a pace you can keep.`,
+        }
       : r,
   );
 }

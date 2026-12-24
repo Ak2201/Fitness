@@ -120,6 +120,27 @@ describe("buildQuickWorkout: rules", () => {
     expect(b.exercises.filter((_, i) => i !== 2).map((e) => e.slug)).toEqual(a.exercises.filter((_, i) => i !== 2).map((e) => e.slug));
   });
 
+  it("a swap gives a new exercise even where a pattern repeats (Push, Pull, muscle picks), other rows unchanged", () => {
+    const cases: Partial<QuickChoices>[] = [{ focus: "push" }, { focus: "pull" }, { focus: "muscles", muscles: ["arms"] }, { focus: "muscles", muscles: ["abs"] }];
+    for (const c of cases) {
+      for (const variant of [0, 3]) {
+        const base = buildQuickWorkout(choices({ ...c, minutes: 60, variant }), ctx());
+        for (const [i, e] of base.exercises.entries()) {
+          if (!e.canSwap) continue;
+          const swaps = Array.from({ length: e.slot + 1 }, (_, k) => (k === e.slot ? 1 : 0));
+          const swapped = buildQuickWorkout(choices({ ...c, minutes: 60, variant, swaps }), ctx());
+          const label = `${JSON.stringify(c)} v${variant} slot ${e.slot}`;
+          expect(slugs(base), label).not.toContain(swapped.exercises[i].slug);
+          expect(swapped.exercises[i].slot, label).toBe(e.slot);
+          expect(swapped.exercises.filter((_, k) => k !== i).map((x) => x.slug), label).toEqual(base.exercises.filter((_, k) => k !== i).map((x) => x.slug));
+          // a second tap moves on again
+          const twice = buildQuickWorkout(choices({ ...c, minutes: 60, variant, swaps: swaps.map((x) => x * 2) }), ctx());
+          if (swapped.exercises[i].canSwap) expect(twice.exercises[i].slug, label).not.toBe(swapped.exercises[i].slug);
+        }
+      }
+    }
+  });
+
   it("leaves out avoided exercises", () => {
     const a = buildQuickWorkout(choices({ focus: "upper", minutes: 60 }), ctx());
     const avoid = slugs(a).slice(0, 3);
@@ -217,5 +238,6 @@ describe("withFinisherTarget", () => {
     const out = withFinisherTarget(rows, { slug: "treadmill-run", minutes: 10 });
     expect(out[0]).toBe(rows[0]);
     expect(out[1].targets).toEqual([{ setNumber: 1, weightKg: null, reps: null, distanceM: null, durationSeconds: 600 }]);
+    expect(out[1]).toMatchObject({ target_reason: "finisher", target_note: "Cardio finisher: about 10 minutes at a pace you can keep." });
   });
 });

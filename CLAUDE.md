@@ -237,8 +237,8 @@ Single user first, but always multi-user safe (auth + RLS).
   past-workout editor) has "Only what I have" (on by default, shown only when something is marked).
   Quick workout: pure `src/lib/training/quick.ts` (`buildQuickWorkout(choices, context)`; choices/labels/zod schema in
   client-safe `quickChoices.ts`). Uses the plan builder's `candidates`/`rotatingPick`/`prescribe` (variant 0 = the plan's
-  picks; Shuffle = variant+1, swap = per-slot offset), only doable + non-avoided moves (slot skipped if none, `short` flags
+  picks; Shuffle = variant+1; a swap takes the n-th option not already in the workout, after that slot's pick), only doable + non-avoided moves (slot skipped if none, `short` flags
   it; never a move you can't do), not-fresh recovery muscles deferred while another slot fits; trimmed to ≤ minutes + 3.
   `previewQuickWorkout`/`startQuickWorkout` (`workout/quickActions.ts`) rebuild from validated choices on the server
   (`quick.server.ts`: level, equipment, avoid, recovery) and start via `startWorkoutFor` kind "quick" (no session/routine:
-  the queue doesn't move; targets from overload history; finisher target = chosen minutes). `QuickWorkoutSheet` in Quick start.
+  the queue doesn't move; targets from overload history; finisher target/note = chosen minutes, `withFinisherTarget`). `QuickWorkoutSheet` in Quick start.

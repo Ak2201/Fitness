@@ -96,10 +96,13 @@ export function BodyEstimatesCard({ estimates, unit }: { estimates: BodyEstimate
 
         <Item label="Lean mass index (FFMI)" value={ffmi.status === "ok" ? ffmi.ffmi : undefined}>
           {ffmi.status === "ok" && (
-            <Note>
-              About {formatBodyWeight(ffmi.leanKg, unit)} lean mass, from {ffmi.source === "navy" ? "the Navy estimate" : "the body fat you entered"} (
-              {ffmi.bodyFatPct} %, {formatGoalDate(ffmi.date)}). Adjusted to 1.8 m tall: {ffmi.normalized}.
-            </Note>
+            <>
+              <Note>
+                About {formatBodyWeight(ffmi.leanKg, unit)} lean mass, from {ffmi.source === "navy" ? "the Navy estimate" : "the body fat you entered"} (
+                {ffmi.bodyFatPct} %, {formatGoalDate(ffmi.date)}). Adjusted to 1.8 m tall: {ffmi.normalized}.
+              </Note>
+              {ffmi.doubtful && <Flag>Based on a body-fat number lower than a body can be. Check your measurements.</Flag>}
+            </>
           )}
           {ffmi.status === "minor" && <Note>Not shown under 18.</Note>}
           {ffmi.status === "missing" &&

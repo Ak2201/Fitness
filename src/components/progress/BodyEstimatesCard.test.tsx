@@ -39,7 +39,7 @@ describe("BodyEstimatesCard", () => {
     expect(screen.getByText("24.7")).toBeTruthy();
     expect(screen.getByText(/Healthy range for your height: 59\.9 kg–80\.7 kg/)).toBeTruthy();
     expect(screen.getByText(/BMI ignores muscle/)).toBeTruthy();
-    expect(screen.getByText(/from the Navy estimate/)).toBeTruthy();
+    expect(screen.getByText(/from the Navy estimate \(18\.4 %, 10 Dec 2026\)/)).toBeTruthy();
     expect(screen.getByText("Body fat over time")).toBeTruthy();
     expect(screen.getAllByRole("row")).toHaveLength(3);
     expect(screen.getByText(/This is not medical advice\./)).toBeTruthy();
@@ -75,6 +75,10 @@ describe("BodyEstimatesCard", () => {
   it("flags low results instead of hiding them", () => {
     show({ measurements: [row("2026-12-10", { waist: 72, neck: 40 })], weighIns: [{ date: "2026-12-20", weightKg: 55, bodyFatPct: null }] });
     expect(screen.getAllByText(/Below the usual healthy range/)).toHaveLength(2);
+    expect(screen.queryByText(/lower than a body can be/)).toBeNull();
+    cleanup();
+    show({ measurements: [row("2026-12-10", { waist: 68, neck: 42 })] });
+    expect(screen.getAllByText(/lower than a body can be/)).toHaveLength(2); // the Navy row and the FFMI built on it
   });
 
   it("flags measurements that can't give an estimate", () => {

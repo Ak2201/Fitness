@@ -17,7 +17,8 @@ const row = (date: string, v: Partial<Omit<MeasurementRow, "date">>): Measuremen
 });
 
 /*
- * Worked examples from the published US Navy (Hodgdon & Beckett 1984) equations:
+ * Expected Navy values are computed from the published US Navy (Hodgdon & Beckett 1984) equations below and
+ * cross-checked between the cm and inch forms (no third-party calculator result was available to copy offline):
  *   men, inches:   %BF = 86.010·log10(waist − neck) − 70.041·log10(height) + 36.76
  *   women, inches: %BF = 163.205·log10(waist + hips − neck) − 97.684·log10(height) − 78.387
  *   men, cm:       %BF = 495 / (1.0324 − 0.19077·log10(waist − neck) + 0.15456·log10(height)) − 450
@@ -138,6 +139,9 @@ describe("bodyEstimates", () => {
     expect(lean.navy.status === "ok" && lean.navy.low).toBe(true);
     expect(lean.navy.status === "ok" && lean.navy.pct).toBeLessThan(6);
     expect(lean.bmi).toMatchObject({ status: "ok", bmi: 17, band: "below" });
+    // An impossible body-fat number still gives an FFMI, but it is marked doubtful (lean mass would exceed weight).
+    expect(lean.ffmi).toMatchObject({ status: "ok", doubtful: true });
+    expect(bodyEstimates(base).ffmi).toMatchObject({ doubtful: false });
     const woman = bodyEstimates({ ...base, sex: "female", measurements: [row("2026-12-10", { waist: 60, hips: 82, neck: 34 })] });
     expect(woman.navy.status === "ok" && woman.navy.pct).toBeLessThan(14);
     expect(woman.navy.status === "ok" && woman.navy.low).toBe(true);

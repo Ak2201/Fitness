@@ -74,7 +74,7 @@ export type BmiResult =
   | { status: "ok"; bmi: number; weightDate: string; adult: boolean; healthyKg: [number, number] | null; band: "below" | "healthy" | "above" | null }
   | { status: "missing"; need: ("height" | "weight")[] };
 export type FfmiResult =
-  | { status: "ok"; ffmi: number; normalized: number; leanKg: number; bodyFatPct: number; source: "navy" | "entered"; date: string }
+  | { status: "ok"; ffmi: number; normalized: number; leanKg: number; bodyFatPct: number; source: "navy" | "entered"; date: string; doubtful: boolean }
   | { status: "missing"; need: ("height" | "weight" | "bodyFat")[] }
   | { status: "minor" };
 export type BodyEstimates = {
@@ -162,6 +162,8 @@ export function bodyEstimates(input: BodyEstimateInput): BodyEstimates {
         bodyFatPct: pick.pct,
         source: pick.source,
         date: pick.date,
+        // Under 2 % no body can be: the FFMI is shown but marked, so the tape gets checked.
+        doubtful: pick.pct < 2,
       };
     }
   }

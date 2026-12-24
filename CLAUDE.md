@@ -242,3 +242,8 @@ Single user first, but always multi-user safe (auth + RLS).
   `previewQuickWorkout`/`startQuickWorkout` (`workout/quickActions.ts`) rebuild from validated choices on the server
   (`quick.server.ts`: level, equipment, avoid, recovery) and start via `startWorkoutFor` kind "quick" (no session/routine:
   the queue doesn't move; targets from overload history; finisher target/note = chosen minutes, `withFinisherTarget`). `QuickWorkoutSheet` in Quick start.
+  Body estimates (Progress → Body, under Measurements): pure `src/lib/progress/bodyEstimates.ts` (Navy body fat in cm or in,
+  men waist−neck, women +hips; BMI + adult 18.5–24.9 weight range; FFMI + 1.8 m normalised) computed on the page from profile
+  sex/height/DOB, measurement rows and weigh-ins (nothing stored). Navy uses only days with all sites; FFMI takes the newer of the
+  Navy estimate or a weigh-in body_fat_pct. Low results flagged (men < 6 %, women < 14 %, BMI < 18.5), never clamped; under 18:
+  no adult range, no FFMI. `BodyEstimatesCard` (server-safe); the Navy trend is a table in the card, not on the per-site cm/in chart.
